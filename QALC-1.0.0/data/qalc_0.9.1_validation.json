@@ -1,0 +1,144 @@
+{
+  "release": "0.9.1",
+  "unified_test_suite": {
+    "tests": 210,
+    "failures": 0,
+    "errors": 0,
+    "status": "PASS"
+  },
+  "clean_source_distribution_test_suite": {
+    "tests": 210,
+    "failures": 0,
+    "errors": 0,
+    "status": "PASS"
+  },
+  "clean_zip_test_suite": {
+    "tests": 210,
+    "failures": 0,
+    "errors": 0,
+    "status": "PASS"
+  },
+  "wheel_isolated_install": {
+    "status": "PASS",
+    "api_version": "0.9.1",
+    "imports": [
+      "qalc_statistics",
+      "qalc_class_d",
+      "stage11_statistical_audit"
+    ]
+  },
+  "compileall": {
+    "status": "PASS"
+  },
+  "compact_stage10_integration": {
+    "pfaffian_fhs_parity_agreements": 8,
+    "pfaffian_fhs_parity_count": 8,
+    "twist_samples": 9,
+    "twist_phs_max_residual": 0.0,
+    "twist_hermiticity_max_residual": 0.0,
+    "twist_two_pi_periodicity_residual": 5.2700407312043535e-17,
+    "disorder_samples": 8,
+    "disorder_defined_bott_samples": 8,
+    "critical_window_samples": 8,
+    "critical_window_defined_bott_samples": 8,
+    "statistical_ensemble_groups": 4,
+    "adjacent_size_crossing_pairs": 1
+  },
+  "stage11_audit": {
+    "input_records": 120,
+    "ensemble_groups": 12,
+    "matched_seed_crossing_results": [
+      {
+        "size_a": 6,
+        "size_b": 8,
+        "disorder_bracket": [
+          3.5,
+          4.0
+        ],
+        "observed_linear_crossing": 3.9,
+        "bootstrap_crossing_median_conditional": 3.875,
+        "bootstrap_crossing_percentile_ci_conditional": [
+          3.5,
+          4.0
+        ],
+        "bootstrap_replicates": 4000,
+        "replicates_with_crossing": 3198,
+        "crossing_detection_fraction": 0.7995,
+        "crossing_detection_wilson_ci": [
+          0.7868077649788536,
+          0.8116175284906153
+        ],
+        "matched_seed_count": 10,
+        "method": "matched-seed cluster bootstrap; linear interpolation between bracket endpoints",
+        "scope_warning": "conditional finite-size curve crossing only; not a thermodynamic critical point or exponent estimate"
+      },
+      {
+        "size_a": 8,
+        "size_b": 10,
+        "disorder_bracket": [
+          3.5,
+          4.0
+        ],
+        "observed_linear_crossing": 3.8333333333333335,
+        "bootstrap_crossing_median_conditional": 3.8333333333333335,
+        "bootstrap_crossing_percentile_ci_conditional": [
+          3.5,
+          4.0
+        ],
+        "bootstrap_replicates": 4000,
+        "replicates_with_crossing": 2808,
+        "crossing_detection_fraction": 0.702,
+        "crossing_detection_wilson_ci": [
+          0.6876375912614067,
+          0.7159747936495539
+        ],
+        "matched_seed_count": 10,
+        "method": "matched-seed cluster bootstrap; linear interpolation between bracket endpoints",
+        "scope_warning": "conditional finite-size curve crossing only; not a thermodynamic critical point or exponent estimate"
+      },
+      {
+        "size_a": 10,
+        "size_b": 12,
+        "disorder_bracket": [
+          3.5,
+          4.0
+        ],
+        "observed_linear_crossing": null,
+        "bootstrap_crossing_median_conditional": 4.0,
+        "bootstrap_crossing_percentile_ci_conditional": [
+          3.5,
+          4.0
+        ],
+        "bootstrap_replicates": 4000,
+        "replicates_with_crossing": 626,
+        "crossing_detection_fraction": 0.1565,
+        "crossing_detection_wilson_ci": [
+          0.14557068048118665,
+          0.1680884570588383
+        ],
+        "matched_seed_count": 10,
+        "method": "matched-seed cluster bootstrap; linear interpolation between bracket endpoints",
+        "scope_warning": "conditional finite-size curve crossing only; not a thermodynamic critical point or exponent estimate"
+      }
+    ],
+    "figures": [
+      "FIG12_disorder_fraction_uncertainty.png",
+      "FIG13_pairwise_crossing_bootstrap.png"
+    ]
+  },
+  "corrected_classification": "Nontrivial means any defined nonzero Bott index, including +1 and -1. The prior Stage 10 table counted +1 only; the audit keeps both signs and undefined outcomes separate.",
+  "scientific_scope": [
+    "Wilson intervals quantify binomial realization uncertainty at each finite (L,W) point.",
+    "Gap intervals use realization-level percentile bootstrap and assume sampled disorder realizations are independent.",
+    "Pairwise crossing intervals are conditional on a crossing being present in the matched-seed bootstrap replicate.",
+    "Crossing detection rates and conditional intervals are finite-size diagnostics, not thermodynamic critical-point confidence intervals.",
+    "The analysis does not establish a mobility gap, localization transition, universality class, or critical exponent."
+  ],
+  "clean_zip_reproduction": {
+    "internal_sha256_entries_verified": 276,
+    "stage11_input_records": 120,
+    "stage11_ensemble_groups": 12,
+    "stage10_compact_statistical_groups": 4,
+    "compileall": "PASS"
+  }
+}

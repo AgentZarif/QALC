@@ -1,0 +1,76 @@
+{
+  "release": "0.9.2",
+  "stage": "12",
+  "realization_count": 60,
+  "summary_group_count": 20,
+  "convergence_probe_realization_count": 27,
+  "convergence_probe_summary_count": 9,
+  "clean_strip_band_gaps": [
+    {
+      "transverse_width": 1,
+      "minimum_positive_energy_sampled": 0.5,
+      "direct_gap_sampled": 1.0,
+      "minimizing_momentum": 0.0,
+      "mesh_size": 4001,
+      "method": "uniform-grid minimum of the clean finite-width strip Bloch spectrum",
+      "scope_warning": "sampled finite-width band gap; refine the momentum grid near small gaps"
+    },
+    {
+      "transverse_width": 2,
+      "minimum_positive_energy_sampled": 0.2928932188134528,
+      "direct_gap_sampled": 0.5857864376269056,
+      "minimizing_momentum": 0.0,
+      "mesh_size": 4001,
+      "method": "uniform-grid minimum of the clean finite-width strip Bloch spectrum",
+      "scope_warning": "sampled finite-width band gap; refine the momentum grid near small gaps"
+    },
+    {
+      "transverse_width": 3,
+      "minimum_positive_energy_sampled": 0.24326761131925742,
+      "direct_gap_sampled": 0.48653522263851484,
+      "minimizing_momentum": 0.0,
+      "mesh_size": 4001,
+      "method": "uniform-grid minimum of the clean finite-width strip Bloch spectrum",
+      "scope_warning": "sampled finite-width band gap; refine the momentum grid near small gaps"
+    },
+    {
+      "transverse_width": 4,
+      "minimum_positive_energy_sampled": 0.015491874437916034,
+      "direct_gap_sampled": 0.03098374887583207,
+      "minimizing_momentum": 0.0,
+      "mesh_size": 4001,
+      "method": "uniform-grid minimum of the clean finite-width strip Bloch spectrum",
+      "scope_warning": "sampled finite-width band gap; refine the momentum grid near small gaps"
+    }
+  ],
+  "widths": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "disorder_amplitudes": [
+    0.0,
+    0.5,
+    1.0,
+    1.5,
+    2.0
+  ],
+  "seeds": [
+    11,
+    29,
+    47
+  ],
+  "iterations_per_realization": 1500,
+  "burn_in_per_realization": 200,
+  "analytic_kitaev_chain_gamma": 0.5493061443340549,
+  "measured_kitaev_chain_gamma": 0.5493061443340645,
+  "analytic_kitaev_chain_absolute_error": 9.658940314238862e-15,
+  "max_zero_energy_exponent_pairing_residual": 0.0005573235844272828,
+  "figures": [
+    "FIG14_transfer_matrix_normalized_localization.png",
+    "FIG15_transfer_matrix_lyapunov_exponents.png",
+    "FIG16_transfer_matrix_iteration_convergence.png"
+  ],
+  "scope": "finite-width quasi-1D diagnostics; not a 2D thermodynamic transition claim"
+}

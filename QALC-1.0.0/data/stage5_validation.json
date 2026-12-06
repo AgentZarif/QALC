@@ -1,0 +1,205 @@
+{
+  "checks": {
+    "T11_rashba_only": {
+      "gapless_zero_mass_case": {
+        "bott": null,
+        "chern": 0,
+        "defined": false,
+        "reason": "Fermi level is not separated from the spectrum by the requested gap tolerance",
+        "spectral_gap": null,
+        "time_reversal_residual": 4.2168083929209326e-16
+      },
+      "gapped_sweep": [
+        {
+          "chern": 0,
+          "defined": true,
+          "lambda_r_eV": 0.0,
+          "spectral_gap_eV": 0.9999999999999984,
+          "time_reversal_residual": 4.2685225699631686e-16
+        },
+        {
+          "chern": 0,
+          "defined": true,
+          "lambda_r_eV": 0.05,
+          "spectral_gap_eV": 1.0000000000000004,
+          "time_reversal_residual": 4.2653345914663356e-16
+        },
+        {
+          "chern": 0,
+          "defined": true,
+          "lambda_r_eV": 0.2,
+          "spectral_gap_eV": 0.9999999999999991,
+          "time_reversal_residual": 4.218948227114211e-16
+        },
+        {
+          "chern": 0,
+          "defined": true,
+          "lambda_r_eV": 0.7,
+          "spectral_gap_eV": 0.9999999999999979,
+          "time_reversal_residual": 4.435122277823073e-16
+        },
+        {
+          "chern": 0,
+          "defined": true,
+          "lambda_r_eV": 1.5,
+          "spectral_gap_eV": 0.999999999999998,
+          "time_reversal_residual": 3.0623579689227555e-16
+        },
+        {
+          "chern": 0,
+          "defined": true,
+          "lambda_r_eV": 2.0,
+          "spectral_gap_eV": 0.9999999999999962,
+          "time_reversal_residual": 3.382907734511587e-16
+        }
+      ],
+      "status": "PASS"
+    },
+    "T12_kane_mele": {
+      "formulation": "Huang-Liu spin Bott index: Bs=(B_plus-B_minus)/2; Z2=Bs mod 2",
+      "intrinsic_only": {
+        "minus_bott": -1,
+        "plus_bott": 1,
+        "spectral_gap_eV": 0.6235382907247944,
+        "spin_bott": 1,
+        "spin_gap": 0.9999999999999915,
+        "time_reversal_residual": 4.261106005875837e-16,
+        "z2": 1
+      },
+      "status": "PASS",
+      "with_weak_rashba": {
+        "spectral_gap_eV": 0.4735382907247958,
+        "spin_bott": 1,
+        "spin_gap": 0.9950371902099837,
+        "time_reversal_residual": 4.257689972952504e-16,
+        "z2": 1
+      }
+    },
+    "T13_trs_breaking_haldane": {
+      "critical_mass_eV": 0.7794228634059948,
+      "model_note": "The acceptance test uses one active spin Haldane block plus an empty positive-energy spin spectator, giving total Chern +/-1. A conventional spin-degenerate Haldane term has two occupied spin copies and gives total Chern +/-2, as tested separately.",
+      "spin_degenerate_reference_total_chern_pm2": [
+        {
+          "chern_per_spin": 1,
+          "chern_total": 2,
+          "t2_eV": 0.15
+        },
+        {
+          "chern_per_spin": -1,
+          "chern_total": -2,
+          "t2_eV": -0.15
+        }
+      ],
+      "spin_selective_sweep_total_chern_pm1": [
+        {
+          "boundary_factor": 0.99,
+          "chern": 1,
+          "critical_mass_eV": 0.7794228634059948,
+          "expected_chern": 1,
+          "mass_eV": 0.7716286347719348,
+          "spectral_gap_eV": 0.01558845726811876,
+          "t2_eV": 0.15,
+          "time_reversal_residual": 1.4142135623730954
+        },
+        {
+          "boundary_factor": 1.01,
+          "chern": 0,
+          "critical_mass_eV": 0.7794228634059948,
+          "expected_chern": 0,
+          "mass_eV": 0.7872170920400547,
+          "spectral_gap_eV": 0.015588457268120982,
+          "t2_eV": 0.15,
+          "time_reversal_residual": 1.414213562373095
+        },
+        {
+          "boundary_factor": 0.99,
+          "chern": -1,
+          "critical_mass_eV": 0.7794228634059948,
+          "expected_chern": -1,
+          "mass_eV": 0.7716286347719348,
+          "spectral_gap_eV": 0.015588457268119027,
+          "t2_eV": -0.15,
+          "time_reversal_residual": 1.4142135623730951
+        },
+        {
+          "boundary_factor": 1.01,
+          "chern": 0,
+          "critical_mass_eV": 0.7794228634059948,
+          "expected_chern": 0,
+          "mass_eV": 0.7872170920400547,
+          "spectral_gap_eV": 0.015588457268120925,
+          "t2_eV": -0.15,
+          "time_reversal_residual": 1.414213562373095
+        }
+      ],
+      "status": "PASS"
+    },
+    "model_integrity": {
+      "bloch_time_reversal_residual": 0.0,
+      "dimension_rule": "n_spinful_basis = 2 * n_spinless_basis",
+      "full_bloch_reconstruction_error": 1.884208441610411e-15,
+      "status": "PASS",
+      "symmetry_models": {
+        "Kane-Mele": {
+          "charge_chern_invariant": "forced zero for a gapped TRS insulator",
+          "class": "AII",
+          "time_reversal_preserved": true,
+          "time_reversal_residual": 4.261106005875837e-16,
+          "time_reversal_square": -1,
+          "time_reversal_square_residual": 0.0,
+          "z2_invariant": "spin Bott, requiring a projected-spin gap"
+        },
+        "Rashba-only": {
+          "charge_chern_invariant": "forced zero for a gapped TRS insulator",
+          "class": "AII",
+          "time_reversal_preserved": true,
+          "time_reversal_residual": 4.218948227114211e-16,
+          "time_reversal_square": -1,
+          "time_reversal_square_residual": 0.0,
+          "z2_invariant": "spin Bott, requiring a projected-spin gap"
+        },
+        "spin-selective Haldane": {
+          "charge_chern_invariant": "integer Chern",
+          "class": "A",
+          "time_reversal_preserved": false,
+          "time_reversal_residual": 1.414213562373095,
+          "time_reversal_square": -1,
+          "time_reversal_square_residual": 0.0,
+          "z2_invariant": "not applicable"
+        }
+      },
+      "time_reversal_square_residual": 0.0
+    }
+  },
+  "references": [
+    "Kane and Mele, PRL 95, 226801 (2005), DOI:10.1103/PhysRevLett.95.226801",
+    "Kane and Mele, PRL 95, 146802 (2005), DOI:10.1103/PhysRevLett.95.146802",
+    "Huang and Liu, PRB 98, 125130 (2018), DOI:10.1103/PhysRevB.98.125130",
+    "Huang and Liu, PRL 121, 126401 (2018), DOI:10.1103/PhysRevLett.121.126401"
+  ],
+  "stage": 5,
+  "status": "PASS",
+  "symmetry_classes": {
+    "A": {
+      "invariant": "Integer charge Chern number",
+      "models": [
+        "spin-selective Haldane",
+        "spin-independent Haldane"
+      ],
+      "symmetry": "No time-reversal symmetry"
+    },
+    "AII": {
+      "invariant": "Z2; spin Bott when the projected-spin gap is open",
+      "models": [
+        "Rashba-only",
+        "Kane-Mele"
+      ],
+      "symmetry": "Spinful time reversal with T^2=-1"
+    }
+  },
+  "units": {
+    "energy": "eV",
+    "hbar": 1,
+    "length": "lattice units"
+  }
+}

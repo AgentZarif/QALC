@@ -1,0 +1,1053 @@
+{
+  "release": "0.9.1",
+  "model": "spinless square-lattice chiral p-wave class-D BdG",
+  "pfaffian_parity_sweep": [
+    {
+      "chemical_potential": -5.0,
+      "fhs_chern": 0,
+      "fhs_chern_parity": 0,
+      "pfaffian_parity_sign": 1,
+      "pfaffian_chern_parity": 0,
+      "parity_agreement": true,
+      "minimum_direct_band_gap": 2.0,
+      "pfaffian_trim_values": [
+        1.0,
+        5.0,
+        5.0,
+        9.0
+      ]
+    },
+    {
+      "chemical_potential": -3.0,
+      "fhs_chern": 1,
+      "fhs_chern_parity": 1,
+      "pfaffian_parity_sign": -1,
+      "pfaffian_chern_parity": 1,
+      "parity_agreement": true,
+      "minimum_direct_band_gap": 1.6348193422383825,
+      "pfaffian_trim_values": [
+        -1.0,
+        3.0,
+        3.0,
+        7.0
+      ]
+    },
+    {
+      "chemical_potential": -2.0,
+      "fhs_chern": 1,
+      "fhs_chern_parity": 1,
+      "pfaffian_parity_sign": -1,
+      "pfaffian_chern_parity": 1,
+      "parity_agreement": true,
+      "minimum_direct_band_gap": 2.0076812644562456,
+      "pfaffian_trim_values": [
+        -2.0,
+        2.0,
+        2.0,
+        6.0
+      ]
+    },
+    {
+      "chemical_potential": -1.0,
+      "fhs_chern": 1,
+      "fhs_chern_parity": 1,
+      "pfaffian_parity_sign": -1,
+      "pfaffian_chern_parity": 1,
+      "parity_agreement": true,
+      "minimum_direct_band_gap": 1.6438944873942094,
+      "pfaffian_trim_values": [
+        -3.0,
+        1.0,
+        1.0,
+        5.0
+      ]
+    },
+    {
+      "chemical_potential": 1.0,
+      "fhs_chern": -1,
+      "fhs_chern_parity": 1,
+      "pfaffian_parity_sign": -1,
+      "pfaffian_chern_parity": 1,
+      "parity_agreement": true,
+      "minimum_direct_band_gap": 1.6568103336157984,
+      "pfaffian_trim_values": [
+        -5.0,
+        -1.0,
+        -1.0,
+        3.0
+      ]
+    },
+    {
+      "chemical_potential": 2.0,
+      "fhs_chern": -1,
+      "fhs_chern_parity": 1,
+      "pfaffian_parity_sign": -1,
+      "pfaffian_chern_parity": 1,
+      "parity_agreement": true,
+      "minimum_direct_band_gap": 2.015894266681159,
+      "pfaffian_trim_values": [
+        -6.0,
+        -2.0,
+        -2.0,
+        2.0
+      ]
+    },
+    {
+      "chemical_potential": 3.0,
+      "fhs_chern": -1,
+      "fhs_chern_parity": 1,
+      "pfaffian_parity_sign": -1,
+      "pfaffian_chern_parity": 1,
+      "parity_agreement": true,
+      "minimum_direct_band_gap": 1.6508617868574715,
+      "pfaffian_trim_values": [
+        -7.0,
+        -3.0,
+        -3.0,
+        1.0
+      ]
+    },
+    {
+      "chemical_potential": 5.0,
+      "fhs_chern": 0,
+      "fhs_chern_parity": 0,
+      "pfaffian_parity_sign": 1,
+      "pfaffian_chern_parity": 0,
+      "parity_agreement": true,
+      "minimum_direct_band_gap": 2.0610062135681737,
+      "pfaffian_trim_values": [
+        -9.0,
+        -5.0,
+        -5.0,
+        -1.0
+      ]
+    }
+  ],
+  "finite_size_clean": {
+    "records": [
+      {
+        "linear_size": 4,
+        "n_sites": 16,
+        "bdg_dimension": 32,
+        "disorder_amplitude": 0.0,
+        "seed": null,
+        "bott_index": 1,
+        "bott_defined": true,
+        "occupied_unoccupied_gap": 1.9999999999999958,
+        "minimum_positive_energy": 0.9999999999999979,
+        "reason": null
+      },
+      {
+        "linear_size": 6,
+        "n_sites": 36,
+        "bdg_dimension": 72,
+        "disorder_amplitude": 0.0,
+        "seed": null,
+        "bott_index": 1,
+        "bott_defined": true,
+        "occupied_unoccupied_gap": 2.449489742783175,
+        "minimum_positive_energy": 1.2247448713915876,
+        "reason": null
+      },
+      {
+        "linear_size": 8,
+        "n_sites": 64,
+        "bdg_dimension": 128,
+        "disorder_amplitude": 0.0,
+        "seed": null,
+        "bott_index": 1,
+        "bott_defined": true,
+        "occupied_unoccupied_gap": 1.9999999999999967,
+        "minimum_positive_energy": 0.9999999999999983,
+        "reason": null
+      }
+    ],
+    "size_summaries": [
+      {
+        "linear_size": 4,
+        "sample_count": 1,
+        "defined_fraction": 1.0,
+        "bott_indices": [
+          1
+        ],
+        "index_mode": 1,
+        "index_mode_fraction": 1.0,
+        "minimum_positive_energy_min": 0.9999999999999979,
+        "minimum_positive_energy_median": 0.9999999999999979
+      },
+      {
+        "linear_size": 6,
+        "sample_count": 1,
+        "defined_fraction": 1.0,
+        "bott_indices": [
+          1
+        ],
+        "index_mode": 1,
+        "index_mode_fraction": 1.0,
+        "minimum_positive_energy_min": 1.2247448713915876,
+        "minimum_positive_energy_median": 1.2247448713915876
+      },
+      {
+        "linear_size": 8,
+        "sample_count": 1,
+        "defined_fraction": 1.0,
+        "bott_indices": [
+          1
+        ],
+        "index_mode": 1,
+        "index_mode_fraction": 1.0,
+        "minimum_positive_energy_min": 0.9999999999999983,
+        "minimum_positive_energy_median": 0.9999999999999983
+      }
+    ],
+    "model": "square-lattice spinless chiral p-wave class-D BdG",
+    "interpretation": "finite-size scaling data only; no thermodynamic extrapolation is asserted"
+  },
+  "finite_size_disordered": {
+    "records": [
+      {
+        "linear_size": 4,
+        "n_sites": 16,
+        "bdg_dimension": 32,
+        "disorder_amplitude": 0.5,
+        "seed": 11,
+        "bott_index": 1,
+        "bott_defined": true,
+        "occupied_unoccupied_gap": 1.7439008466369548,
+        "minimum_positive_energy": 0.8719504233184774,
+        "reason": null
+      },
+      {
+        "linear_size": 4,
+        "n_sites": 16,
+        "bdg_dimension": 32,
+        "disorder_amplitude": 0.5,
+        "seed": 29,
+        "bott_index": 1,
+        "bott_defined": true,
+        "occupied_unoccupied_gap": 1.7767927194883102,
+        "minimum_positive_energy": 0.8883963597441551,
+        "reason": null
+      },
+      {
+        "linear_size": 6,
+        "n_sites": 36,
+        "bdg_dimension": 72,
+        "disorder_amplitude": 0.5,
+        "seed": 11,
+        "bott_index": 1,
+        "bott_defined": true,
+        "occupied_unoccupied_gap": 2.1728481711638508,
+        "minimum_positive_energy": 1.0864240855819254,
+        "reason": null
+      },
+      {
+        "linear_size": 6,
+        "n_sites": 36,
+        "bdg_dimension": 72,
+        "disorder_amplitude": 0.5,
+        "seed": 29,
+        "bott_index": 1,
+        "bott_defined": true,
+        "occupied_unoccupied_gap": 2.116505347084539,
+        "minimum_positive_energy": 1.0582526735422695,
+        "reason": null
+      }
+    ],
+    "size_summaries": [
+      {
+        "linear_size": 4,
+        "sample_count": 2,
+        "defined_fraction": 1.0,
+        "bott_indices": [
+          1,
+          1
+        ],
+        "index_mode": 1,
+        "index_mode_fraction": 1.0,
+        "minimum_positive_energy_min": 0.8719504233184774,
+        "minimum_positive_energy_median": 0.8801733915313162
+      },
+      {
+        "linear_size": 6,
+        "sample_count": 2,
+        "defined_fraction": 1.0,
+        "bott_indices": [
+          1,
+          1
+        ],
+        "index_mode": 1,
+        "index_mode_fraction": 1.0,
+        "minimum_positive_energy_min": 1.0582526735422695,
+        "minimum_positive_energy_median": 1.0723383795620975
+      }
+    ],
+    "model": "square-lattice spinless chiral p-wave class-D BdG",
+    "interpretation": "finite-size scaling data only; no thermodynamic extrapolation is asserted"
+  },
+  "disorder_sweep": {
+    "records": [
+      {
+        "disorder_amplitude": 0.0,
+        "seed": 11,
+        "bott_index": 1,
+        "bott_defined": true,
+        "occupied_unoccupied_gap": 2.449489742783175,
+        "minimum_positive_energy": 1.2247448713915876,
+        "bott_reason": null,
+        "mean_near_zero_ipr": 0.033752842965090755,
+        "mean_near_zero_participation_sites": 29.67245734437571,
+        "mean_ipr_times_n_sites": 1.2151023467432673,
+        "localization_state_count": 8
+      },
+      {
+        "disorder_amplitude": 0.0,
+        "seed": 29,
+        "bott_index": 1,
+        "bott_defined": true,
+        "occupied_unoccupied_gap": 2.449489742783175,
+        "minimum_positive_energy": 1.2247448713915876,
+        "bott_reason": null,
+        "mean_near_zero_ipr": 0.033752842965090755,
+        "mean_near_zero_participation_sites": 29.67245734437571,
+        "mean_ipr_times_n_sites": 1.2151023467432673,
+        "localization_state_count": 8
+      },
+      {
+        "disorder_amplitude": 1.0,
+        "seed": 11,
+        "bott_index": 1,
+        "bott_defined": true,
+        "occupied_unoccupied_gap": 1.8172310516901353,
+        "minimum_positive_energy": 0.9086155258450677,
+        "bott_reason": null,
+        "mean_near_zero_ipr": 0.04920262379893591,
+        "mean_near_zero_participation_sites": 20.406608224704193,
+        "mean_ipr_times_n_sites": 1.7712944567616926,
+        "localization_state_count": 8
+      },
+      {
+        "disorder_amplitude": 1.0,
+        "seed": 29,
+        "bott_index": 1,
+        "bott_defined": true,
+        "occupied_unoccupied_gap": 1.6899905227417313,
+        "minimum_positive_energy": 0.8449952613708657,
+        "bott_reason": null,
+        "mean_near_zero_ipr": 0.05105554898057135,
+        "mean_near_zero_participation_sites": 19.918799556904318,
+        "mean_ipr_times_n_sites": 1.8379997633005687,
+        "localization_state_count": 8
+      },
+      {
+        "disorder_amplitude": 2.0,
+        "seed": 11,
+        "bott_index": 1,
+        "bott_defined": true,
+        "occupied_unoccupied_gap": 1.0469723612017843,
+        "minimum_positive_energy": 0.5234861806008921,
+        "bott_reason": null,
+        "mean_near_zero_ipr": 0.0580079034699936,
+        "mean_near_zero_participation_sites": 17.559268935762184,
+        "mean_ipr_times_n_sites": 2.0882845249197692,
+        "localization_state_count": 8
+      },
+      {
+        "disorder_amplitude": 2.0,
+        "seed": 29,
+        "bott_index": 1,
+        "bott_defined": true,
+        "occupied_unoccupied_gap": 0.8412170989707392,
+        "minimum_positive_energy": 0.4206085494853696,
+        "bott_reason": null,
+        "mean_near_zero_ipr": 0.05480541758427924,
+        "mean_near_zero_participation_sites": 18.658220895057774,
+        "mean_ipr_times_n_sites": 1.9729950330340527,
+        "localization_state_count": 8
+      },
+      {
+        "disorder_amplitude": 3.0,
+        "seed": 11,
+        "bott_index": 1,
+        "bott_defined": true,
+        "occupied_unoccupied_gap": 0.416003876386305,
+        "minimum_positive_energy": 0.2080019381931525,
+        "bott_reason": null,
+        "mean_near_zero_ipr": 0.06058901183630814,
+        "mean_near_zero_participation_sites": 16.680164585119673,
+        "mean_ipr_times_n_sites": 2.181204426107093,
+        "localization_state_count": 8
+      },
+      {
+        "disorder_amplitude": 3.0,
+        "seed": 29,
+        "bott_index": 1,
+        "bott_defined": true,
+        "occupied_unoccupied_gap": 0.1861665509114564,
+        "minimum_positive_energy": 0.0930832754557282,
+        "bott_reason": null,
+        "mean_near_zero_ipr": 0.05453467054232701,
+        "mean_near_zero_participation_sites": 18.84243035850998,
+        "mean_ipr_times_n_sites": 1.9632481395237724,
+        "localization_state_count": 8
+      }
+    ],
+    "disorder_summaries": [
+      {
+        "disorder_amplitude": 0.0,
+        "sample_count": 2,
+        "defined_fraction": 1.0,
+        "topological_index_fraction": 1.0,
+        "bott_indices": [
+          1,
+          1
+        ],
+        "minimum_positive_energy_min": 1.2247448713915876,
+        "minimum_positive_energy_median": 1.2247448713915876,
+        "mean_near_zero_ipr": 0.033752842965090755
+      },
+      {
+        "disorder_amplitude": 1.0,
+        "sample_count": 2,
+        "defined_fraction": 1.0,
+        "topological_index_fraction": 1.0,
+        "bott_indices": [
+          1,
+          1
+        ],
+        "minimum_positive_energy_min": 0.8449952613708657,
+        "minimum_positive_energy_median": 0.8768053936079667,
+        "mean_near_zero_ipr": 0.050129086389753635
+      },
+      {
+        "disorder_amplitude": 2.0,
+        "sample_count": 2,
+        "defined_fraction": 1.0,
+        "topological_index_fraction": 1.0,
+        "bott_indices": [
+          1,
+          1
+        ],
+        "minimum_positive_energy_min": 0.4206085494853696,
+        "minimum_positive_energy_median": 0.47204736504313083,
+        "mean_near_zero_ipr": 0.056406660527136415
+      },
+      {
+        "disorder_amplitude": 3.0,
+        "sample_count": 2,
+        "defined_fraction": 1.0,
+        "topological_index_fraction": 1.0,
+        "bott_indices": [
+          1,
+          1
+        ],
+        "minimum_positive_energy_min": 0.0930832754557282,
+        "minimum_positive_energy_median": 0.15054260682444034,
+        "mean_near_zero_ipr": 0.05756184118931758
+      }
+    ],
+    "interpretation": "Bott/gap results are finite-size topology diagnostics; IPR is only a localization proxy. Neither an IPR trend nor a nonzero spectral gap alone establishes a thermodynamic mobility gap."
+  },
+  "critical_window_finite_size_scan": {
+    "records": [
+      {
+        "linear_size": 4,
+        "n_sites": 16,
+        "disorder_amplitude": 3.5,
+        "seed": 11,
+        "bott_index": 0,
+        "bott_defined": true,
+        "occupied_unoccupied_gap": 0.28236845577668923,
+        "minimum_positive_energy": 0.14118422788834462,
+        "reason": null
+      },
+      {
+        "linear_size": 4,
+        "n_sites": 16,
+        "disorder_amplitude": 3.5,
+        "seed": 29,
+        "bott_index": 0,
+        "bott_defined": true,
+        "occupied_unoccupied_gap": 0.4711908067323597,
+        "minimum_positive_energy": 0.23559540336617985,
+        "reason": null
+      },
+      {
+        "linear_size": 4,
+        "n_sites": 16,
+        "disorder_amplitude": 4.0,
+        "seed": 11,
+        "bott_index": 0,
+        "bott_defined": true,
+        "occupied_unoccupied_gap": 0.14648569373120146,
+        "minimum_positive_energy": 0.07324284686560073,
+        "reason": null
+      },
+      {
+        "linear_size": 4,
+        "n_sites": 16,
+        "disorder_amplitude": 4.0,
+        "seed": 29,
+        "bott_index": 0,
+        "bott_defined": true,
+        "occupied_unoccupied_gap": 0.31885994007590757,
+        "minimum_positive_energy": 0.15942997003795378,
+        "reason": null
+      },
+      {
+        "linear_size": 6,
+        "n_sites": 36,
+        "disorder_amplitude": 3.5,
+        "seed": 11,
+        "bott_index": 0,
+        "bott_defined": true,
+        "occupied_unoccupied_gap": 0.2007767147820206,
+        "minimum_positive_energy": 0.1003883573910103,
+        "reason": null
+      },
+      {
+        "linear_size": 6,
+        "n_sites": 36,
+        "disorder_amplitude": 3.5,
+        "seed": 29,
+        "bott_index": 0,
+        "bott_defined": true,
+        "occupied_unoccupied_gap": 0.12069885198199459,
+        "minimum_positive_energy": 0.060349425990997296,
+        "reason": null
+      },
+      {
+        "linear_size": 6,
+        "n_sites": 36,
+        "disorder_amplitude": 4.0,
+        "seed": 11,
+        "bott_index": 1,
+        "bott_defined": true,
+        "occupied_unoccupied_gap": 0.007582858176604514,
+        "minimum_positive_energy": 0.003791429088302257,
+        "reason": null
+      },
+      {
+        "linear_size": 6,
+        "n_sites": 36,
+        "disorder_amplitude": 4.0,
+        "seed": 29,
+        "bott_index": 0,
+        "bott_defined": true,
+        "occupied_unoccupied_gap": 0.3108265943309784,
+        "minimum_positive_energy": 0.1554132971654892,
+        "reason": null
+      }
+    ],
+    "summaries": [
+      {
+        "linear_size": 4,
+        "disorder_amplitude": 3.5,
+        "sample_count": 2,
+        "defined_fraction": 1.0,
+        "topological_index_fraction": 0.0,
+        "trivial_index_fraction": 1.0,
+        "undefined_fraction": 0.0,
+        "bott_indices": [
+          0,
+          0
+        ],
+        "median_minimum_positive_energy": 0.18838981562726223,
+        "minimum_positive_energy": 0.14118422788834462
+      },
+      {
+        "linear_size": 4,
+        "disorder_amplitude": 4.0,
+        "sample_count": 2,
+        "defined_fraction": 1.0,
+        "topological_index_fraction": 0.0,
+        "trivial_index_fraction": 1.0,
+        "undefined_fraction": 0.0,
+        "bott_indices": [
+          0,
+          0
+        ],
+        "median_minimum_positive_energy": 0.11633640845177726,
+        "minimum_positive_energy": 0.07324284686560073
+      },
+      {
+        "linear_size": 6,
+        "disorder_amplitude": 3.5,
+        "sample_count": 2,
+        "defined_fraction": 1.0,
+        "topological_index_fraction": 0.0,
+        "trivial_index_fraction": 1.0,
+        "undefined_fraction": 0.0,
+        "bott_indices": [
+          0,
+          0
+        ],
+        "median_minimum_positive_energy": 0.08036889169100381,
+        "minimum_positive_energy": 0.060349425990997296
+      },
+      {
+        "linear_size": 6,
+        "disorder_amplitude": 4.0,
+        "sample_count": 2,
+        "defined_fraction": 1.0,
+        "topological_index_fraction": 0.5,
+        "trivial_index_fraction": 0.5,
+        "undefined_fraction": 0.0,
+        "bott_indices": [
+          1,
+          0
+        ],
+        "median_minimum_positive_energy": 0.07960236312689574,
+        "minimum_positive_energy": 0.003791429088302257
+      }
+    ],
+    "interpretation": "finite-size disorder crossover resolved over matched seeds; no universal critical W is inferred"
+  },
+  "statistical_analysis": {
+    "summaries": [
+      {
+        "linear_size": 4,
+        "disorder_amplitude": 3.5,
+        "sample_count": 2,
+        "defined_count": 2,
+        "undefined_count": 0,
+        "defined_fraction": 1.0,
+        "defined_fraction_wilson_ci": [
+          0.34238022750665303,
+          1.0
+        ],
+        "bott_index_counts": {
+          "minus_one": 0,
+          "zero": 2,
+          "plus_one": 0,
+          "other_nonzero": 0
+        },
+        "nontrivial_count": 0,
+        "nontrivial_fraction_conditional_on_defined": 0.0,
+        "nontrivial_fraction_wilson_ci": [
+          0.0,
+          0.6576197724933469
+        ],
+        "positive_fraction_conditional_on_defined": 0.0,
+        "positive_fraction_wilson_ci": [
+          0.0,
+          0.6576197724933469
+        ],
+        "negative_fraction_conditional_on_defined": 0.0,
+        "negative_fraction_wilson_ci": [
+          0.0,
+          0.6576197724933469
+        ],
+        "verified_nontrivial_fraction_of_all_attempts": 0.0,
+        "median_minimum_positive_energy": 0.18838981562726223,
+        "median_minimum_positive_energy_bootstrap_ci": [
+          0.14118422788834462,
+          0.23559540336617985
+        ],
+        "gap_bootstrap": {
+          "estimate": 0.18838981562726223,
+          "lower": 0.14118422788834462,
+          "upper": 0.23559540336617985,
+          "bootstrap_standard_error": 0.03314729556784433,
+          "confidence": 0.95,
+          "method": "percentile bootstrap of median",
+          "sample_count": 2,
+          "resamples": 3000,
+          "seed": 20261129
+        }
+      },
+      {
+        "linear_size": 4,
+        "disorder_amplitude": 4.0,
+        "sample_count": 2,
+        "defined_count": 2,
+        "undefined_count": 0,
+        "defined_fraction": 1.0,
+        "defined_fraction_wilson_ci": [
+          0.34238022750665303,
+          1.0
+        ],
+        "bott_index_counts": {
+          "minus_one": 0,
+          "zero": 2,
+          "plus_one": 0,
+          "other_nonzero": 0
+        },
+        "nontrivial_count": 0,
+        "nontrivial_fraction_conditional_on_defined": 0.0,
+        "nontrivial_fraction_wilson_ci": [
+          0.0,
+          0.6576197724933469
+        ],
+        "positive_fraction_conditional_on_defined": 0.0,
+        "positive_fraction_wilson_ci": [
+          0.0,
+          0.6576197724933469
+        ],
+        "negative_fraction_conditional_on_defined": 0.0,
+        "negative_fraction_wilson_ci": [
+          0.0,
+          0.6576197724933469
+        ],
+        "verified_nontrivial_fraction_of_all_attempts": 0.0,
+        "median_minimum_positive_energy": 0.11633640845177726,
+        "median_minimum_positive_energy_bootstrap_ci": [
+          0.07324284686560073,
+          0.15942997003795378
+        ],
+        "gap_bootstrap": {
+          "estimate": 0.11633640845177726,
+          "lower": 0.07324284686560073,
+          "upper": 0.15942997003795378,
+          "bootstrap_standard_error": 0.030585131215681984,
+          "confidence": 0.95,
+          "method": "percentile bootstrap of median",
+          "sample_count": 2,
+          "resamples": 3000,
+          "seed": 20261130
+        }
+      },
+      {
+        "linear_size": 6,
+        "disorder_amplitude": 3.5,
+        "sample_count": 2,
+        "defined_count": 2,
+        "undefined_count": 0,
+        "defined_fraction": 1.0,
+        "defined_fraction_wilson_ci": [
+          0.34238022750665303,
+          1.0
+        ],
+        "bott_index_counts": {
+          "minus_one": 0,
+          "zero": 2,
+          "plus_one": 0,
+          "other_nonzero": 0
+        },
+        "nontrivial_count": 0,
+        "nontrivial_fraction_conditional_on_defined": 0.0,
+        "nontrivial_fraction_wilson_ci": [
+          0.0,
+          0.6576197724933469
+        ],
+        "positive_fraction_conditional_on_defined": 0.0,
+        "positive_fraction_wilson_ci": [
+          0.0,
+          0.6576197724933469
+        ],
+        "negative_fraction_conditional_on_defined": 0.0,
+        "negative_fraction_wilson_ci": [
+          0.0,
+          0.6576197724933469
+        ],
+        "verified_nontrivial_fraction_of_all_attempts": 0.0,
+        "median_minimum_positive_energy": 0.08036889169100381,
+        "median_minimum_positive_energy_bootstrap_ci": [
+          0.060349425990997296,
+          0.1003883573910103
+        ],
+        "gap_bootstrap": {
+          "estimate": 0.08036889169100381,
+          "lower": 0.060349425990997296,
+          "upper": 0.1003883573910103,
+          "bootstrap_standard_error": 0.014287541754015804,
+          "confidence": 0.95,
+          "method": "percentile bootstrap of median",
+          "sample_count": 2,
+          "resamples": 3000,
+          "seed": 20261131
+        }
+      },
+      {
+        "linear_size": 6,
+        "disorder_amplitude": 4.0,
+        "sample_count": 2,
+        "defined_count": 2,
+        "undefined_count": 0,
+        "defined_fraction": 1.0,
+        "defined_fraction_wilson_ci": [
+          0.34238022750665303,
+          1.0
+        ],
+        "bott_index_counts": {
+          "minus_one": 0,
+          "zero": 1,
+          "plus_one": 1,
+          "other_nonzero": 0
+        },
+        "nontrivial_count": 1,
+        "nontrivial_fraction_conditional_on_defined": 0.5,
+        "nontrivial_fraction_wilson_ci": [
+          0.09453120573423074,
+          0.9054687942657693
+        ],
+        "positive_fraction_conditional_on_defined": 0.5,
+        "positive_fraction_wilson_ci": [
+          0.09453120573423074,
+          0.9054687942657693
+        ],
+        "negative_fraction_conditional_on_defined": 0.0,
+        "negative_fraction_wilson_ci": [
+          0.0,
+          0.6576197724933469
+        ],
+        "verified_nontrivial_fraction_of_all_attempts": 0.5,
+        "median_minimum_positive_energy": 0.07960236312689574,
+        "median_minimum_positive_energy_bootstrap_ci": [
+          0.003791429088302257,
+          0.1554132971654892
+        ],
+        "gap_bootstrap": {
+          "estimate": 0.07960236312689574,
+          "lower": 0.003791429088302257,
+          "upper": 0.1554132971654892,
+          "bootstrap_standard_error": 0.05388063219295113,
+          "confidence": 0.95,
+          "method": "percentile bootstrap of median",
+          "sample_count": 2,
+          "resamples": 3000,
+          "seed": 20261132
+        }
+      }
+    ],
+    "classification_rule": "nontrivial iff defined Bott index != 0; +/- signs are retained separately",
+    "undefined_rule": "undefined Bott outcomes are reported separately, not silently classified as trivial",
+    "proportion_interval": "Wilson score interval",
+    "gap_interval": "percentile bootstrap over independent realization-level gaps",
+    "scope": "finite-ensemble uncertainty summaries; not thermodynamic critical-point inference",
+    "adjacent_size_crossings": [
+      {
+        "size_a": 4,
+        "size_b": 6,
+        "disorder_bracket": [
+          3.5,
+          4.0
+        ],
+        "observed_linear_crossing": 3.5,
+        "bootstrap_crossing_median_conditional": 3.5,
+        "bootstrap_crossing_percentile_ci_conditional": [
+          3.5,
+          3.5
+        ],
+        "bootstrap_replicates": 3000,
+        "replicates_with_crossing": 2237,
+        "crossing_detection_fraction": 0.7456666666666667,
+        "crossing_detection_wilson_ci": [
+          0.7297759219546869,
+          0.760929070371603
+        ],
+        "matched_seed_count": 2,
+        "method": "matched-seed cluster bootstrap; linear interpolation between bracket endpoints",
+        "scope_warning": "conditional finite-size curve crossing only; not a thermodynamic critical point or exponent estimate"
+      }
+    ],
+    "crossing_warning": "crossing estimates are exploratory finite-size diagnostics; no unique thermodynamic critical point is inferred"
+  },
+  "boundary_twist_spectral_flow": {
+    "direction": "x",
+    "angles": [
+      0.0,
+      0.7853981633974483,
+      1.5707963267948966,
+      2.356194490192345,
+      3.141592653589793,
+      3.9269908169872414,
+      4.71238898038469,
+      5.497787143782138,
+      6.283185307179586
+    ],
+    "records": [
+      {
+        "twist_angle": 0.0,
+        "minimum_positive_energy": 1.224744871391585,
+        "occupied_unoccupied_gap": 2.44948974278317,
+        "near_zero_count": 0,
+        "levels_nearest_zero": [
+          1.224744871391585,
+          -1.224744871391588,
+          -1.224744871391588,
+          1.2247448713915898,
+          1.2247448713915903,
+          1.2247448713915912,
+          -1.2247448713915914,
+          -1.224744871391592
+        ],
+        "particle_hole_residual": 0.0,
+        "hermiticity_residual": 0.0
+      },
+      {
+        "twist_angle": 0.7853981633974483,
+        "minimum_positive_energy": 0.6687973248781786,
+        "occupied_unoccupied_gap": 1.3375946497563571,
+        "near_zero_count": 0,
+        "levels_nearest_zero": [
+          -0.6687973248781778,
+          0.6687973248781786,
+          0.7643585016679619,
+          -0.7643585016679632,
+          -0.983421987308392,
+          0.9834219873083941,
+          -1.284880700819985,
+          1.284880700819986
+        ],
+        "particle_hole_residual": 0.0,
+        "hermiticity_residual": 0.0
+      },
+      {
+        "twist_angle": 1.5707963267948966,
+        "minimum_positive_energy": 0.06663422075990104,
+        "occupied_unoccupied_gap": 0.13326844151980208,
+        "near_zero_count": 0,
+        "levels_nearest_zero": [
+          0.06663422075990104,
+          -0.0666342207599019,
+          0.21398098618865005,
+          -0.21398098618865188,
+          -0.7337676161680037,
+          0.7337676161680049,
+          1.239573184851607,
+          -1.2395731848516072
+        ],
+        "particle_hole_residual": 0.0,
+        "hermiticity_residual": 0.0
+      },
+      {
+        "twist_angle": 2.356194490192345,
+        "minimum_positive_energy": 0.58771891479654,
+        "occupied_unoccupied_gap": 1.17543782959308,
+        "near_zero_count": 0,
+        "levels_nearest_zero": [
+          0.58771891479654,
+          -0.5877189147965437,
+          0.722536827435862,
+          -0.7225368274358622,
+          -1.0449871285613717,
+          1.044987128561374,
+          1.1664736338301738,
+          -1.1664736338301749
+        ],
+        "particle_hole_residual": 0.0,
+        "hermiticity_residual": 0.0
+      },
+      {
+        "twist_angle": 3.141592653589793,
+        "minimum_positive_energy": 1.0000000000000007,
+        "occupied_unoccupied_gap": 2.0000000000000013,
+        "near_zero_count": 0,
+        "levels_nearest_zero": [
+          -0.9999999999999962,
+          -0.9999999999999973,
+          1.0000000000000007,
+          1.0000000000000027,
+          -1.239313674927473,
+          -1.239313674927475,
+          1.2393136749274758,
+          -1.239313674927476
+        ],
+        "particle_hole_residual": 0.0,
+        "hermiticity_residual": 0.0
+      },
+      {
+        "twist_angle": 3.9269908169872414,
+        "minimum_positive_energy": 0.587718914796541,
+        "occupied_unoccupied_gap": 1.175437829593082,
+        "near_zero_count": 0,
+        "levels_nearest_zero": [
+          0.587718914796541,
+          -0.5877189147965441,
+          -0.7225368274358613,
+          0.7225368274358613,
+          -1.044987128561373,
+          1.0449871285613745,
+          -1.1664736338301736,
+          1.1664736338301755
+        ],
+        "particle_hole_residual": 0.0,
+        "hermiticity_residual": 0.0
+      },
+      {
+        "twist_angle": 4.71238898038469,
+        "minimum_positive_energy": 0.06663422075990198,
+        "occupied_unoccupied_gap": 0.13326844151980397,
+        "near_zero_count": 0,
+        "levels_nearest_zero": [
+          -0.06663422075990055,
+          0.06663422075990198,
+          -0.21398098618865072,
+          0.2139809861886525,
+          0.7337676161680051,
+          -0.733767616168006,
+          -1.2395731848516058,
+          1.2395731848516065
+        ],
+        "particle_hole_residual": 0.0,
+        "hermiticity_residual": 0.0
+      },
+      {
+        "twist_angle": 5.497787143782138,
+        "minimum_positive_energy": 0.6687973248781771,
+        "occupied_unoccupied_gap": 1.3375946497563542,
+        "near_zero_count": 0,
+        "levels_nearest_zero": [
+          0.6687973248781771,
+          -0.6687973248781796,
+          0.7643585016679617,
+          -0.7643585016679634,
+          -0.9834219873083921,
+          0.983421987308393,
+          1.2848807008199852,
+          -1.2848807008199858
+        ],
+        "particle_hole_residual": 0.0,
+        "hermiticity_residual": 0.0
+      },
+      {
+        "twist_angle": 6.283185307179586,
+        "minimum_positive_energy": 1.224744871391588,
+        "occupied_unoccupied_gap": 2.449489742783176,
+        "near_zero_count": 0,
+        "levels_nearest_zero": [
+          -1.2247448713915854,
+          -1.2247448713915863,
+          -1.2247448713915872,
+          1.224744871391588,
+          1.2247448713915885,
+          -1.2247448713915885,
+          1.2247448713915887,
+          1.2247448713915887
+        ],
+        "particle_hole_residual": 0.0,
+        "hermiticity_residual": 0.0
+      }
+    ],
+    "minimum_positive_energy_over_scan": 0.06663422075990104,
+    "minimum_gap_angle": 1.5707963267948966,
+    "maximum_positive_energy_over_scan": 1.224744871391588,
+    "zero_crossing_samples": [],
+    "two_pi_periodicity_relative_residual": 5.2700407312043535e-17,
+    "twist_convention": "oriented seam hopping and p-wave pairing bonds both carry exp(i theta); pairing field otherwise fixed",
+    "interpretation": "finite-size boundary-twist spectral sensitivity; not a quantized response or protection invariant"
+  },
+  "validation_summary": {
+    "pfaffian_fhs_parity_agreements": 8,
+    "pfaffian_fhs_parity_count": 8,
+    "twist_samples": 9,
+    "twist_phs_max_residual": 0.0,
+    "twist_hermiticity_max_residual": 0.0,
+    "twist_two_pi_periodicity_residual": 5.2700407312043535e-17,
+    "disorder_samples": 8,
+    "disorder_defined_bott_samples": 8,
+    "critical_window_samples": 8,
+    "critical_window_defined_bott_samples": 8,
+    "statistical_ensemble_groups": 4,
+    "adjacent_size_crossing_pairs": 1
+  },
+  "scientific_scope": "Finite-size diagnostics on a non-interacting mean-field model. The Pfaffian product checks Chern parity for this two-band lattice model; twist scans are spectral-sensitivity diagnostics; IPR is a localization proxy only. No thermodynamic mobility-gap claim or material prediction is made.",
+  "figures": [
+    "FIG7_class_d_pfaffian_crosscheck.png",
+    "FIG8_class_d_finite_size_scaling.png",
+    "FIG9_class_d_disorder_transition_scan.png",
+    "FIG11_class_d_critical_window_scaling.png",
+    "FIG10_boundary_twist_spectral_flow.png"
+  ]
+}

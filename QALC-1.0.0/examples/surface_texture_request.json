@@ -1,0 +1,9 @@
+{
+  "model": "surface_texture",
+  "order": 2,
+  "mass_offset": 0.5,
+  "exchange_eV": 30.0,
+  "hopping_eV": 0.1,
+  "steps": 20,
+  "dt": 0.02
+}

@@ -1,0 +1,38 @@
+{
+  "release": "0.8.1",
+  "date": "2026-11-28",
+  "unified_tests": {
+    "passed": 94,
+    "failed": 0,
+    "errors": 0,
+    "components": {
+      "stage_1_to_7": 57,
+      "hamiltonian_core": 18,
+      "geometry_modeling": 19
+    }
+  },
+  "analytic_spectrum_checks": {
+    "open_chain_9_sites_max_abs_error": 2.220446049250313e-15,
+    "periodic_chain_7_sites_max_abs_error": 1.5543122344752192e-15,
+    "open_square_lattice_3x4_max_abs_error": 3.219646771412954e-15,
+    "energy_unit": "same as supplied model hopping and onsite values"
+  },
+  "quickstart": {
+    "graph_chain_max_relative_eigenpair_residual": 1.8333712237206954e-15,
+    "status": "passed"
+  },
+  "geometry_checks": {
+    "rectangular_3x4_sites": 12,
+    "rectangular_3x4_edges": 17,
+    "coordinate_operators": "sparse diagonal CSR per spatial dimension"
+  },
+  "package_checks": {
+    "wheel_build": "passed",
+    "sdist_build": "passed",
+    "isolated_wheel_import": "passed",
+    "clean_zip_extract_test": "passed",
+    "clean_zip_test_count": 94,
+    "clean_zip_quickstart": "passed"
+  },
+  "scope_note": "These checks validate implemented software behaviours and small analytical benchmarks. They do not establish physical novelty, general ab-initio capability, or universal model coverage."
+}

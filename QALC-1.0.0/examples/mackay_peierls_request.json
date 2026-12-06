@@ -1,0 +1,8 @@
+{
+  "model": "mackay_peierls",
+  "order": 2,
+  "hopping_eV": 0.1,
+  "flux_density": 0.3,
+  "steps": 20,
+  "dt": 0.02
+}

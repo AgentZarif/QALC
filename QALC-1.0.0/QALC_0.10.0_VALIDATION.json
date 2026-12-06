@@ -1,0 +1,260 @@
+{
+  "release": "0.10.0",
+  "stage": 20,
+  "date": "2026-11-30",
+  "environment": {
+    "python": "3.13.5",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "sympy": "1.14.0",
+    "matplotlib": "3.10.8",
+    "numba": "0.65.1",
+    "setuptools": "82.0.1"
+  },
+  "tests": {
+    "working_tree": {
+      "passed": 281,
+      "failed": 0,
+      "status": "passed"
+    },
+    "clean_zip_extraction": {
+      "passed": 281,
+      "failed": 0,
+      "status": "passed"
+    },
+    "clean_source_archive_extraction": {
+      "passed": 281,
+      "failed": 0,
+      "status": "passed"
+    },
+    "wheel_isolated_install_and_stage20_smoke": {
+      "status": "passed",
+      "version": "0.10.0"
+    },
+    "zip_integrity": "passed",
+    "source_archive_listing": "passed"
+  },
+  "stage20": {
+    "model": "real spinless Kitaev chain mapped to 1D Anderson equation",
+    "hopping": 1.0,
+    "pairing": 0.5,
+    "effective_anderson_hopping": 0.8660254037844386,
+    "clean_majorana_lyapunov_offset": -0.5493061443340549,
+    "lengths": [
+      4096,
+      8192,
+      16384
+    ],
+    "sigmas": [
+      0.025,
+      0.04,
+      0.055,
+      0.07,
+      0.085,
+      0.1,
+      0.12,
+      0.14
+    ],
+    "seed_count": 64,
+    "bootstrap_resamples": 2000,
+    "k_over_pi": [
+      0.655,
+      0.677,
+      0.76
+    ],
+    "disorder_models": [
+      {
+        "name": "box_iid",
+        "kind": "box_iid",
+        "rho": null
+      },
+      {
+        "name": "gaussian_iid",
+        "kind": "gaussian_iid",
+        "rho": null
+      },
+      {
+        "name": "binary_iid",
+        "kind": "binary_iid",
+        "rho": null
+      },
+      {
+        "name": "gaussian_ar1_rho_p0p5",
+        "kind": "gaussian_ar1",
+        "rho": 0.5
+      },
+      {
+        "name": "gaussian_ar1_rho_p0p8",
+        "kind": "gaussian_ar1",
+        "rho": 0.8
+      },
+      {
+        "name": "gaussian_ar1_rho_m0p5",
+        "kind": "gaussian_ar1",
+        "rho": -0.5
+      },
+      {
+        "name": "gaussian_ar1_rho_m0p8",
+        "kind": "gaussian_ar1",
+        "rho": -0.8
+      }
+    ],
+    "counts": {
+      "transfer_samples": 32256,
+      "summary_rows": 504,
+      "born_rows": 21,
+      "fit_rows": 21,
+      "mapping_rows": 504
+    },
+    "numba_acceleration_used": true,
+    "formula": "gamma_A = sigma^2 S(2k)/(8 J^2 sin(k)^2) + o(sigma^2)",
+    "maximum_finite_length_mapping_residual": 0.0002497464835493358,
+    "born_coefficients_inside_seed_bootstrap_95_interval_at_L16384": 20,
+    "total_model_wave_number_comparisons_at_L16384": 21,
+    "nonconcordant_comparisons": [
+      {
+        "model": "gaussian_ar1_rho_p0p8",
+        "rho": 0.8,
+        "k_over_pi": 0.655,
+        "chemical_potential": 0.8104782126755806,
+        "observed_c2": 0.03560384437892734,
+        "bootstrap_95_interval": [
+          0.0304829501369838,
+          0.040934960459256764
+        ],
+        "born_c2": 0.03025222412125221,
+        "relative_error": 0.17690005985099175
+      }
+    ],
+    "model_average_fit_summary": [
+      {
+        "model": "binary_iid",
+        "mean_fitted_c2": 0.27231379440395137,
+        "mean_born_c2": 0.2666983146369017,
+        "born_inside_seed_bootstrap_95_interval": 3,
+        "comparisons": 3
+      },
+      {
+        "model": "box_iid",
+        "mean_fitted_c2": 0.27324162328842394,
+        "mean_born_c2": 0.2666983146369017,
+        "born_inside_seed_bootstrap_95_interval": 3,
+        "comparisons": 3
+      },
+      {
+        "model": "gaussian_ar1_rho_m0p5",
+        "mean_fitted_c2": 0.22495101962668282,
+        "mean_born_c2": 0.21683228777185584,
+        "born_inside_seed_bootstrap_95_interval": 3,
+        "comparisons": 3
+      },
+      {
+        "model": "gaussian_ar1_rho_m0p8",
+        "mean_fitted_c2": 0.08791585219356214,
+        "mean_born_c2": 0.08885549749955202,
+        "born_inside_seed_bootstrap_95_interval": 3,
+        "comparisons": 3
+      },
+      {
+        "model": "gaussian_ar1_rho_p0p5",
+        "mean_fitted_c2": 0.14056130325023947,
+        "mean_born_c2": 0.1384568985094223,
+        "born_inside_seed_bootstrap_95_interval": 3,
+        "comparisons": 3
+      },
+      {
+        "model": "gaussian_ar1_rho_p0p8",
+        "mean_fitted_c2": 0.05421888076729465,
+        "mean_born_c2": 0.0496123633506198,
+        "born_inside_seed_bootstrap_95_interval": 2,
+        "comparisons": 3
+      },
+      {
+        "model": "gaussian_iid",
+        "mean_fitted_c2": 0.2677677331876037,
+        "mean_born_c2": 0.2666983146369017,
+        "born_inside_seed_bootstrap_95_interval": 3,
+        "comparisons": 3
+      }
+    ],
+    "profile_audit": [
+      {
+        "model": "box_iid",
+        "target_variance": "1.0",
+        "mean_empirical_variance": "1.0008248135877247",
+        "std_empirical_variance": "0.0069900665685099055",
+        "mean_empirical_lag1_correlation": "0.0018874983582560117",
+        "target_lag1_correlation": "0.0",
+        "seed_count": "64",
+        "max_length": "16384"
+      },
+      {
+        "model": "gaussian_iid",
+        "target_variance": "1.0",
+        "mean_empirical_variance": "0.9987858023563325",
+        "std_empirical_variance": "0.010372948177927768",
+        "mean_empirical_lag1_correlation": "0.000590980051972958",
+        "target_lag1_correlation": "0.0",
+        "seed_count": "64",
+        "max_length": "16384"
+      },
+      {
+        "model": "binary_iid",
+        "target_variance": "1.0",
+        "mean_empirical_variance": "0.9999283195938915",
+        "std_empirical_variance": "0.00011117141692228723",
+        "mean_empirical_lag1_correlation": "-0.0006269040817105285",
+        "target_lag1_correlation": "0.0",
+        "seed_count": "64",
+        "max_length": "16384"
+      },
+      {
+        "model": "gaussian_ar1_rho_p0p5",
+        "target_variance": "1.0",
+        "mean_empirical_variance": "1.0004913186620874",
+        "std_empirical_variance": "0.014996030280959593",
+        "mean_empirical_lag1_correlation": "0.4996726525004328",
+        "target_lag1_correlation": "0.5",
+        "seed_count": "64",
+        "max_length": "16384"
+      },
+      {
+        "model": "gaussian_ar1_rho_p0p8",
+        "target_variance": "1.0",
+        "mean_empirical_variance": "0.9970809681486634",
+        "std_empirical_variance": "0.01798953232599578",
+        "mean_empirical_lag1_correlation": "0.7991379742567556",
+        "target_lag1_correlation": "0.8",
+        "seed_count": "64",
+        "max_length": "16384"
+      },
+      {
+        "model": "gaussian_ar1_rho_m0p5",
+        "target_variance": "1.0",
+        "mean_empirical_variance": "0.9997848807571299",
+        "std_empirical_variance": "0.01452052736342849",
+        "mean_empirical_lag1_correlation": "-0.5001950129531046",
+        "target_lag1_correlation": "-0.5",
+        "seed_count": "64",
+        "max_length": "16384"
+      },
+      {
+        "model": "gaussian_ar1_rho_m0p8",
+        "target_variance": "1.0",
+        "mean_empirical_variance": "0.999315470620393",
+        "std_empirical_variance": "0.024122768974503238",
+        "mean_empirical_lag1_correlation": "-0.7995876870946352",
+        "target_lag1_correlation": "-0.8",
+        "seed_count": "64",
+        "max_length": "16384"
+      }
+    ],
+    "caveats": [
+      "The leading Born expression is used only at generic in-band wave numbers; exact band-centre, band-edge, and low-denominator commensurability anomalies are excluded.",
+      "The Born prediction is the leading c2*sigma^2 term; the numerical fit includes a finite-window c4*sigma^4 correction.",
+      "The numerical direct-Anderson and Majorana calculations are related by an exact similarity transform and are an implementation audit, not independent physical invariants.",
+      "Finite-length ensemble data do not establish a disorder-driven thermodynamic phase boundary or universality class."
+    ]
+  },
+  "scope": "Finite-length numerical validation of an established generic-energy weak-disorder formula; no novel localization law, thermodynamic critical point, or universality claim."
+}

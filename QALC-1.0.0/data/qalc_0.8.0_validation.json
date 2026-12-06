@@ -1,0 +1,46 @@
+{
+  "release": "0.8.0",
+  "test_suite": {
+    "previous_stage_regressions": 57,
+    "new_hamiltonian_core_tests": 18,
+    "total": 75,
+    "result": "PASS",
+    "failures": 0,
+    "errors": 0,
+    "log": "reports/qalc_0.8.0_unified_test_run.log"
+  },
+  "environment": {
+    "python": "3.13.5",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "platform": "Linux-6.18.57-x86_64-with-glibc2.41"
+  },
+  "reference_checks": {
+    "periodic_chain_10_site_max_abs_eigenvalue_error_eV": 3.1086244689504383e-15,
+    "periodic_chain_10_site_max_relative_residual": 2.6940339357875003e-15,
+    "periodic_chain_10_site_orthogonality_residual": 1.6149895373185852e-15,
+    "generalized_diagonal_eigenvalues": [
+      0.9999999999999998,
+      3.999999999999999,
+      5.000000000000001
+    ],
+    "generalized_diagonal_max_relative_residual": 1.0255800994045671e-16,
+    "generalized_diagonal_orthogonality_residual": 2.220446049250313e-16,
+    "random_generalized_whitening_max_abs_eigenvalue_error": 2.4424906541753444e-15,
+    "random_generalized_max_relative_residual": 1.4004155599393366e-15,
+    "random_generalized_orthogonality_residual": 9.544188555729113e-16,
+    "sparse_generalized_lowest_five_eigenvalues": [
+      -5.714285714285728,
+      -5.286343612334775,
+      -4.882226980728061,
+      -4.499999999999992,
+      -4.137931034482763
+    ],
+    "sparse_generalized_max_abs_eigenvalue_error": 2.5757174171303632e-14,
+    "sparse_generalized_max_relative_residual": 2.0840250435102826e-13,
+    "sparse_generalized_orthogonality_residual": 1.4245583176329827e-15,
+    "quickstart_max_relative_residual": 1.7632721114621195e-15,
+    "quickstart_orthogonality_residual": 1.9798646783286315e-16
+  },
+  "scope_note": "Software validation only. These checks do not establish a new physical discovery or validate arbitrary user-supplied Hamiltonians."
+}

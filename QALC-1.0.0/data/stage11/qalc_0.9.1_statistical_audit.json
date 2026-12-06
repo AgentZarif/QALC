@@ -1,0 +1,713 @@
+{
+  "release": "0.9.1",
+  "input_file": "stage10_critical_window_finite_size.csv",
+  "input_record_count": 120,
+  "analysis": {
+    "summaries": [
+      {
+        "linear_size": 6,
+        "disorder_amplitude": 3.5,
+        "sample_count": 10,
+        "defined_count": 10,
+        "undefined_count": 0,
+        "defined_fraction": 1.0,
+        "defined_fraction_wilson_ci": [
+          0.7224672001371107,
+          1.0
+        ],
+        "bott_index_counts": {
+          "minus_one": 0,
+          "zero": 8,
+          "plus_one": 2,
+          "other_nonzero": 0
+        },
+        "nontrivial_count": 2,
+        "nontrivial_fraction_conditional_on_defined": 0.2,
+        "nontrivial_fraction_wilson_ci": [
+          0.05668215145437519,
+          0.5098375284633583
+        ],
+        "positive_fraction_conditional_on_defined": 0.2,
+        "positive_fraction_wilson_ci": [
+          0.05668215145437519,
+          0.5098375284633583
+        ],
+        "negative_fraction_conditional_on_defined": 0.0,
+        "negative_fraction_wilson_ci": [
+          0.0,
+          0.2775327998628892
+        ],
+        "verified_nontrivial_fraction_of_all_attempts": 0.2,
+        "median_minimum_positive_energy": 0.09473810031769293,
+        "median_minimum_positive_energy_bootstrap_ci": [
+          0.042631077122575606,
+          0.14935924619004276
+        ],
+        "gap_bootstrap": {
+          "estimate": 0.09473810031769293,
+          "lower": 0.042631077122575606,
+          "upper": 0.14935924619004276,
+          "bootstrap_standard_error": 0.025392850061799626,
+          "confidence": 0.95,
+          "method": "percentile bootstrap of median",
+          "sample_count": 10,
+          "resamples": 4000,
+          "seed": 20261129
+        }
+      },
+      {
+        "linear_size": 6,
+        "disorder_amplitude": 4.0,
+        "sample_count": 10,
+        "defined_count": 10,
+        "undefined_count": 0,
+        "defined_fraction": 1.0,
+        "defined_fraction_wilson_ci": [
+          0.7224672001371107,
+          1.0
+        ],
+        "bott_index_counts": {
+          "minus_one": 1,
+          "zero": 7,
+          "plus_one": 2,
+          "other_nonzero": 0
+        },
+        "nontrivial_count": 3,
+        "nontrivial_fraction_conditional_on_defined": 0.3,
+        "nontrivial_fraction_wilson_ci": [
+          0.10779126740630099,
+          0.6032218525388546
+        ],
+        "positive_fraction_conditional_on_defined": 0.2,
+        "positive_fraction_wilson_ci": [
+          0.05668215145437519,
+          0.5098375284633583
+        ],
+        "negative_fraction_conditional_on_defined": 0.1,
+        "negative_fraction_wilson_ci": [
+          0.017876213095072896,
+          0.4041500267952385
+        ],
+        "verified_nontrivial_fraction_of_all_attempts": 0.3,
+        "median_minimum_positive_energy": 0.06017243996517383,
+        "median_minimum_positive_energy_bootstrap_ci": [
+          0.008952878010045929,
+          0.11650694761200314
+        ],
+        "gap_bootstrap": {
+          "estimate": 0.06017243996517383,
+          "lower": 0.008952878010045929,
+          "upper": 0.11650694761200314,
+          "bootstrap_standard_error": 0.03385409878197751,
+          "confidence": 0.95,
+          "method": "percentile bootstrap of median",
+          "sample_count": 10,
+          "resamples": 4000,
+          "seed": 20261130
+        }
+      },
+      {
+        "linear_size": 6,
+        "disorder_amplitude": 4.5,
+        "sample_count": 10,
+        "defined_count": 10,
+        "undefined_count": 0,
+        "defined_fraction": 1.0,
+        "defined_fraction_wilson_ci": [
+          0.7224672001371107,
+          1.0
+        ],
+        "bott_index_counts": {
+          "minus_one": 0,
+          "zero": 10,
+          "plus_one": 0,
+          "other_nonzero": 0
+        },
+        "nontrivial_count": 0,
+        "nontrivial_fraction_conditional_on_defined": 0.0,
+        "nontrivial_fraction_wilson_ci": [
+          0.0,
+          0.2775327998628892
+        ],
+        "positive_fraction_conditional_on_defined": 0.0,
+        "positive_fraction_wilson_ci": [
+          0.0,
+          0.2775327998628892
+        ],
+        "negative_fraction_conditional_on_defined": 0.0,
+        "negative_fraction_wilson_ci": [
+          0.0,
+          0.2775327998628892
+        ],
+        "verified_nontrivial_fraction_of_all_attempts": 0.0,
+        "median_minimum_positive_energy": 0.0467667162333105,
+        "median_minimum_positive_energy_bootstrap_ci": [
+          0.010761491425706076,
+          0.07982490230530148
+        ],
+        "gap_bootstrap": {
+          "estimate": 0.0467667162333105,
+          "lower": 0.010761491425706076,
+          "upper": 0.07982490230530148,
+          "bootstrap_standard_error": 0.01676376386984377,
+          "confidence": 0.95,
+          "method": "percentile bootstrap of median",
+          "sample_count": 10,
+          "resamples": 4000,
+          "seed": 20261131
+        }
+      },
+      {
+        "linear_size": 8,
+        "disorder_amplitude": 3.5,
+        "sample_count": 10,
+        "defined_count": 10,
+        "undefined_count": 0,
+        "defined_fraction": 1.0,
+        "defined_fraction_wilson_ci": [
+          0.7224672001371107,
+          1.0
+        ],
+        "bott_index_counts": {
+          "minus_one": 0,
+          "zero": 4,
+          "plus_one": 6,
+          "other_nonzero": 0
+        },
+        "nontrivial_count": 6,
+        "nontrivial_fraction_conditional_on_defined": 0.6,
+        "nontrivial_fraction_wilson_ci": [
+          0.31267376973365824,
+          0.8318196702937638
+        ],
+        "positive_fraction_conditional_on_defined": 0.6,
+        "positive_fraction_wilson_ci": [
+          0.31267376973365824,
+          0.8318196702937638
+        ],
+        "negative_fraction_conditional_on_defined": 0.0,
+        "negative_fraction_wilson_ci": [
+          0.0,
+          0.2775327998628892
+        ],
+        "verified_nontrivial_fraction_of_all_attempts": 0.6,
+        "median_minimum_positive_energy": 0.052399671711338164,
+        "median_minimum_positive_energy_bootstrap_ci": [
+          0.030527879679921946,
+          0.09014756645619734
+        ],
+        "gap_bootstrap": {
+          "estimate": 0.052399671711338164,
+          "lower": 0.030527879679921946,
+          "upper": 0.09014756645619734,
+          "bootstrap_standard_error": 0.015653512664191845,
+          "confidence": 0.95,
+          "method": "percentile bootstrap of median",
+          "sample_count": 10,
+          "resamples": 4000,
+          "seed": 20261132
+        }
+      },
+      {
+        "linear_size": 8,
+        "disorder_amplitude": 4.0,
+        "sample_count": 10,
+        "defined_count": 10,
+        "undefined_count": 0,
+        "defined_fraction": 1.0,
+        "defined_fraction_wilson_ci": [
+          0.7224672001371107,
+          1.0
+        ],
+        "bott_index_counts": {
+          "minus_one": 0,
+          "zero": 8,
+          "plus_one": 2,
+          "other_nonzero": 0
+        },
+        "nontrivial_count": 2,
+        "nontrivial_fraction_conditional_on_defined": 0.2,
+        "nontrivial_fraction_wilson_ci": [
+          0.05668215145437519,
+          0.5098375284633583
+        ],
+        "positive_fraction_conditional_on_defined": 0.2,
+        "positive_fraction_wilson_ci": [
+          0.05668215145437519,
+          0.5098375284633583
+        ],
+        "negative_fraction_conditional_on_defined": 0.0,
+        "negative_fraction_wilson_ci": [
+          0.0,
+          0.2775327998628892
+        ],
+        "verified_nontrivial_fraction_of_all_attempts": 0.2,
+        "median_minimum_positive_energy": 0.02581720839758398,
+        "median_minimum_positive_energy_bootstrap_ci": [
+          0.017515129314976778,
+          0.05293421067759532
+        ],
+        "gap_bootstrap": {
+          "estimate": 0.02581720839758398,
+          "lower": 0.017515129314976778,
+          "upper": 0.05293421067759532,
+          "bootstrap_standard_error": 0.010196969189048045,
+          "confidence": 0.95,
+          "method": "percentile bootstrap of median",
+          "sample_count": 10,
+          "resamples": 4000,
+          "seed": 20261133
+        }
+      },
+      {
+        "linear_size": 8,
+        "disorder_amplitude": 4.5,
+        "sample_count": 10,
+        "defined_count": 10,
+        "undefined_count": 0,
+        "defined_fraction": 1.0,
+        "defined_fraction_wilson_ci": [
+          0.7224672001371107,
+          1.0
+        ],
+        "bott_index_counts": {
+          "minus_one": 0,
+          "zero": 10,
+          "plus_one": 0,
+          "other_nonzero": 0
+        },
+        "nontrivial_count": 0,
+        "nontrivial_fraction_conditional_on_defined": 0.0,
+        "nontrivial_fraction_wilson_ci": [
+          0.0,
+          0.2775327998628892
+        ],
+        "positive_fraction_conditional_on_defined": 0.0,
+        "positive_fraction_wilson_ci": [
+          0.0,
+          0.2775327998628892
+        ],
+        "negative_fraction_conditional_on_defined": 0.0,
+        "negative_fraction_wilson_ci": [
+          0.0,
+          0.2775327998628892
+        ],
+        "verified_nontrivial_fraction_of_all_attempts": 0.0,
+        "median_minimum_positive_energy": 0.023899309195254802,
+        "median_minimum_positive_energy_bootstrap_ci": [
+          0.00802168083031576,
+          0.04056302523717489
+        ],
+        "gap_bootstrap": {
+          "estimate": 0.023899309195254802,
+          "lower": 0.00802168083031576,
+          "upper": 0.04056302523717489,
+          "bootstrap_standard_error": 0.008109343691868522,
+          "confidence": 0.95,
+          "method": "percentile bootstrap of median",
+          "sample_count": 10,
+          "resamples": 4000,
+          "seed": 20261134
+        }
+      },
+      {
+        "linear_size": 10,
+        "disorder_amplitude": 3.5,
+        "sample_count": 10,
+        "defined_count": 10,
+        "undefined_count": 0,
+        "defined_fraction": 1.0,
+        "defined_fraction_wilson_ci": [
+          0.7224672001371107,
+          1.0
+        ],
+        "bott_index_counts": {
+          "minus_one": 0,
+          "zero": 2,
+          "plus_one": 8,
+          "other_nonzero": 0
+        },
+        "nontrivial_count": 8,
+        "nontrivial_fraction_conditional_on_defined": 0.8,
+        "nontrivial_fraction_wilson_ci": [
+          0.49016247153664183,
+          0.9433178485456247
+        ],
+        "positive_fraction_conditional_on_defined": 0.8,
+        "positive_fraction_wilson_ci": [
+          0.49016247153664183,
+          0.9433178485456247
+        ],
+        "negative_fraction_conditional_on_defined": 0.0,
+        "negative_fraction_wilson_ci": [
+          0.0,
+          0.2775327998628892
+        ],
+        "verified_nontrivial_fraction_of_all_attempts": 0.8,
+        "median_minimum_positive_energy": 0.013971228107891316,
+        "median_minimum_positive_energy_bootstrap_ci": [
+          0.007568850956954295,
+          0.03741910079070414
+        ],
+        "gap_bootstrap": {
+          "estimate": 0.013971228107891316,
+          "lower": 0.007568850956954295,
+          "upper": 0.03741910079070414,
+          "bootstrap_standard_error": 0.007201892405266185,
+          "confidence": 0.95,
+          "method": "percentile bootstrap of median",
+          "sample_count": 10,
+          "resamples": 4000,
+          "seed": 20261135
+        }
+      },
+      {
+        "linear_size": 10,
+        "disorder_amplitude": 4.0,
+        "sample_count": 10,
+        "defined_count": 10,
+        "undefined_count": 0,
+        "defined_fraction": 1.0,
+        "defined_fraction_wilson_ci": [
+          0.7224672001371107,
+          1.0
+        ],
+        "bott_index_counts": {
+          "minus_one": 0,
+          "zero": 9,
+          "plus_one": 1,
+          "other_nonzero": 0
+        },
+        "nontrivial_count": 1,
+        "nontrivial_fraction_conditional_on_defined": 0.1,
+        "nontrivial_fraction_wilson_ci": [
+          0.017876213095072896,
+          0.4041500267952385
+        ],
+        "positive_fraction_conditional_on_defined": 0.1,
+        "positive_fraction_wilson_ci": [
+          0.017876213095072896,
+          0.4041500267952385
+        ],
+        "negative_fraction_conditional_on_defined": 0.0,
+        "negative_fraction_wilson_ci": [
+          0.0,
+          0.2775327998628892
+        ],
+        "verified_nontrivial_fraction_of_all_attempts": 0.1,
+        "median_minimum_positive_energy": 0.01483427639373296,
+        "median_minimum_positive_energy_bootstrap_ci": [
+          0.006230365632746429,
+          0.03887493485622101
+        ],
+        "gap_bootstrap": {
+          "estimate": 0.01483427639373296,
+          "lower": 0.006230365632746429,
+          "upper": 0.03887493485622101,
+          "bootstrap_standard_error": 0.008195310424136727,
+          "confidence": 0.95,
+          "method": "percentile bootstrap of median",
+          "sample_count": 10,
+          "resamples": 4000,
+          "seed": 20261136
+        }
+      },
+      {
+        "linear_size": 10,
+        "disorder_amplitude": 4.5,
+        "sample_count": 10,
+        "defined_count": 10,
+        "undefined_count": 0,
+        "defined_fraction": 1.0,
+        "defined_fraction_wilson_ci": [
+          0.7224672001371107,
+          1.0
+        ],
+        "bott_index_counts": {
+          "minus_one": 0,
+          "zero": 10,
+          "plus_one": 0,
+          "other_nonzero": 0
+        },
+        "nontrivial_count": 0,
+        "nontrivial_fraction_conditional_on_defined": 0.0,
+        "nontrivial_fraction_wilson_ci": [
+          0.0,
+          0.2775327998628892
+        ],
+        "positive_fraction_conditional_on_defined": 0.0,
+        "positive_fraction_wilson_ci": [
+          0.0,
+          0.2775327998628892
+        ],
+        "negative_fraction_conditional_on_defined": 0.0,
+        "negative_fraction_wilson_ci": [
+          0.0,
+          0.2775327998628892
+        ],
+        "verified_nontrivial_fraction_of_all_attempts": 0.0,
+        "median_minimum_positive_energy": 0.012088344411995619,
+        "median_minimum_positive_energy_bootstrap_ci": [
+          0.007086434413446481,
+          0.02354172613139663
+        ],
+        "gap_bootstrap": {
+          "estimate": 0.012088344411995619,
+          "lower": 0.007086434413446481,
+          "upper": 0.02354172613139663,
+          "bootstrap_standard_error": 0.004638078368833919,
+          "confidence": 0.95,
+          "method": "percentile bootstrap of median",
+          "sample_count": 10,
+          "resamples": 4000,
+          "seed": 20261137
+        }
+      },
+      {
+        "linear_size": 12,
+        "disorder_amplitude": 3.5,
+        "sample_count": 10,
+        "defined_count": 10,
+        "undefined_count": 0,
+        "defined_fraction": 1.0,
+        "defined_fraction_wilson_ci": [
+          0.7224672001371107,
+          1.0
+        ],
+        "bott_index_counts": {
+          "minus_one": 0,
+          "zero": 0,
+          "plus_one": 10,
+          "other_nonzero": 0
+        },
+        "nontrivial_count": 10,
+        "nontrivial_fraction_conditional_on_defined": 1.0,
+        "nontrivial_fraction_wilson_ci": [
+          0.7224672001371107,
+          1.0
+        ],
+        "positive_fraction_conditional_on_defined": 1.0,
+        "positive_fraction_wilson_ci": [
+          0.7224672001371107,
+          1.0
+        ],
+        "negative_fraction_conditional_on_defined": 0.0,
+        "negative_fraction_wilson_ci": [
+          0.0,
+          0.2775327998628892
+        ],
+        "verified_nontrivial_fraction_of_all_attempts": 1.0,
+        "median_minimum_positive_energy": 0.0191357913914044,
+        "median_minimum_positive_energy_bootstrap_ci": [
+          0.007591223215021328,
+          0.02090478633450778
+        ],
+        "gap_bootstrap": {
+          "estimate": 0.0191357913914044,
+          "lower": 0.007591223215021328,
+          "upper": 0.02090478633450778,
+          "bootstrap_standard_error": 0.004388719445947956,
+          "confidence": 0.95,
+          "method": "percentile bootstrap of median",
+          "sample_count": 10,
+          "resamples": 4000,
+          "seed": 20261138
+        }
+      },
+      {
+        "linear_size": 12,
+        "disorder_amplitude": 4.0,
+        "sample_count": 10,
+        "defined_count": 10,
+        "undefined_count": 0,
+        "defined_fraction": 1.0,
+        "defined_fraction_wilson_ci": [
+          0.7224672001371107,
+          1.0
+        ],
+        "bott_index_counts": {
+          "minus_one": 0,
+          "zero": 7,
+          "plus_one": 3,
+          "other_nonzero": 0
+        },
+        "nontrivial_count": 3,
+        "nontrivial_fraction_conditional_on_defined": 0.3,
+        "nontrivial_fraction_wilson_ci": [
+          0.10779126740630099,
+          0.6032218525388546
+        ],
+        "positive_fraction_conditional_on_defined": 0.3,
+        "positive_fraction_wilson_ci": [
+          0.10779126740630099,
+          0.6032218525388546
+        ],
+        "negative_fraction_conditional_on_defined": 0.0,
+        "negative_fraction_wilson_ci": [
+          0.0,
+          0.2775327998628892
+        ],
+        "verified_nontrivial_fraction_of_all_attempts": 0.3,
+        "median_minimum_positive_energy": 0.007800122600285765,
+        "median_minimum_positive_energy_bootstrap_ci": [
+          0.00471728604424743,
+          0.021316039623080395
+        ],
+        "gap_bootstrap": {
+          "estimate": 0.007800122600285765,
+          "lower": 0.00471728604424743,
+          "upper": 0.021316039623080395,
+          "bootstrap_standard_error": 0.003801745273846841,
+          "confidence": 0.95,
+          "method": "percentile bootstrap of median",
+          "sample_count": 10,
+          "resamples": 4000,
+          "seed": 20261139
+        }
+      },
+      {
+        "linear_size": 12,
+        "disorder_amplitude": 4.5,
+        "sample_count": 10,
+        "defined_count": 10,
+        "undefined_count": 0,
+        "defined_fraction": 1.0,
+        "defined_fraction_wilson_ci": [
+          0.7224672001371107,
+          1.0
+        ],
+        "bott_index_counts": {
+          "minus_one": 0,
+          "zero": 10,
+          "plus_one": 0,
+          "other_nonzero": 0
+        },
+        "nontrivial_count": 0,
+        "nontrivial_fraction_conditional_on_defined": 0.0,
+        "nontrivial_fraction_wilson_ci": [
+          0.0,
+          0.2775327998628892
+        ],
+        "positive_fraction_conditional_on_defined": 0.0,
+        "positive_fraction_wilson_ci": [
+          0.0,
+          0.2775327998628892
+        ],
+        "negative_fraction_conditional_on_defined": 0.0,
+        "negative_fraction_wilson_ci": [
+          0.0,
+          0.2775327998628892
+        ],
+        "verified_nontrivial_fraction_of_all_attempts": 0.0,
+        "median_minimum_positive_energy": 0.014422826386536665,
+        "median_minimum_positive_energy_bootstrap_ci": [
+          0.01081843779413457,
+          0.019295936186575487
+        ],
+        "gap_bootstrap": {
+          "estimate": 0.014422826386536665,
+          "lower": 0.01081843779413457,
+          "upper": 0.019295936186575487,
+          "bootstrap_standard_error": 0.002241648032403564,
+          "confidence": 0.95,
+          "method": "percentile bootstrap of median",
+          "sample_count": 10,
+          "resamples": 4000,
+          "seed": 20261140
+        }
+      }
+    ],
+    "classification_rule": "nontrivial iff defined Bott index != 0; +/- signs are retained separately",
+    "undefined_rule": "undefined Bott outcomes are reported separately, not silently classified as trivial",
+    "proportion_interval": "Wilson score interval",
+    "gap_interval": "percentile bootstrap over independent realization-level gaps",
+    "scope": "finite-ensemble uncertainty summaries; not thermodynamic critical-point inference",
+    "adjacent_size_crossings": [
+      {
+        "size_a": 6,
+        "size_b": 8,
+        "disorder_bracket": [
+          3.5,
+          4.0
+        ],
+        "observed_linear_crossing": 3.9,
+        "bootstrap_crossing_median_conditional": 3.875,
+        "bootstrap_crossing_percentile_ci_conditional": [
+          3.5,
+          4.0
+        ],
+        "bootstrap_replicates": 4000,
+        "replicates_with_crossing": 3198,
+        "crossing_detection_fraction": 0.7995,
+        "crossing_detection_wilson_ci": [
+          0.7868077649788536,
+          0.8116175284906153
+        ],
+        "matched_seed_count": 10,
+        "method": "matched-seed cluster bootstrap; linear interpolation between bracket endpoints",
+        "scope_warning": "conditional finite-size curve crossing only; not a thermodynamic critical point or exponent estimate"
+      },
+      {
+        "size_a": 8,
+        "size_b": 10,
+        "disorder_bracket": [
+          3.5,
+          4.0
+        ],
+        "observed_linear_crossing": 3.8333333333333335,
+        "bootstrap_crossing_median_conditional": 3.8333333333333335,
+        "bootstrap_crossing_percentile_ci_conditional": [
+          3.5,
+          4.0
+        ],
+        "bootstrap_replicates": 4000,
+        "replicates_with_crossing": 2808,
+        "crossing_detection_fraction": 0.702,
+        "crossing_detection_wilson_ci": [
+          0.6876375912614067,
+          0.7159747936495539
+        ],
+        "matched_seed_count": 10,
+        "method": "matched-seed cluster bootstrap; linear interpolation between bracket endpoints",
+        "scope_warning": "conditional finite-size curve crossing only; not a thermodynamic critical point or exponent estimate"
+      },
+      {
+        "size_a": 10,
+        "size_b": 12,
+        "disorder_bracket": [
+          3.5,
+          4.0
+        ],
+        "observed_linear_crossing": null,
+        "bootstrap_crossing_median_conditional": 4.0,
+        "bootstrap_crossing_percentile_ci_conditional": [
+          3.5,
+          4.0
+        ],
+        "bootstrap_replicates": 4000,
+        "replicates_with_crossing": 626,
+        "crossing_detection_fraction": 0.1565,
+        "crossing_detection_wilson_ci": [
+          0.14557068048118665,
+          0.1680884570588383
+        ],
+        "matched_seed_count": 10,
+        "method": "matched-seed cluster bootstrap; linear interpolation between bracket endpoints",
+        "scope_warning": "conditional finite-size curve crossing only; not a thermodynamic critical point or exponent estimate"
+      }
+    ],
+    "crossing_warning": "crossing estimates are exploratory finite-size diagnostics; no unique thermodynamic critical point is inferred"
+  },
+  "classification_correction": "Nontrivial means any defined nonzero Bott index, including +1 and -1. The prior Stage 10 table counted +1 only; the audit keeps both signs and undefined outcomes separate.",
+  "limitations": [
+    "Wilson intervals quantify binomial realization uncertainty at each finite (L,W) point.",
+    "Gap intervals use realization-level percentile bootstrap and assume sampled disorder realizations are independent.",
+    "Pairwise crossing intervals are conditional on a crossing being present in the matched-seed bootstrap replicate.",
+    "Crossing detection rates and conditional intervals are finite-size diagnostics, not thermodynamic critical-point confidence intervals.",
+    "The analysis does not establish a mobility gap, localization transition, universality class, or critical exponent."
+  ],
+  "figures": [
+    "FIG12_disorder_fraction_uncertainty.png",
+    "FIG13_pairwise_crossing_bootstrap.png"
+  ]
+}

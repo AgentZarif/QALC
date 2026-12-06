@@ -1,0 +1,30 @@
+{
+  "GET /health": {
+    "status_code": 200,
+    "status": "ok"
+  },
+  "POST /simulate periodic_chain": {
+    "status_code": 200,
+    "completed": true
+  },
+  "POST /simulate mackay_peierls": {
+    "status_code": 200,
+    "topology_status": "UNDEFINED"
+  },
+  "POST /simulate surface_texture": {
+    "status_code": 200,
+    "surface_chern": 1
+  },
+  "POST /simulate sentinel halt": {
+    "status_code": 422,
+    "code": "norm_conservation"
+  },
+  "POST /simulate texture gap closing": {
+    "status_code": 422,
+    "code": "physical_model_invalid"
+  },
+  "POST /simulate nonfinite request": {
+    "status_code": 422,
+    "sanitized": true
+  }
+}

@@ -1,0 +1,6 @@
+n_sites,mu,critical_disorder_estimate,critical_estimate_status,bootstrap_95pct_ci_lower_conditional_on_resolved_crossing,bootstrap_95pct_ci_upper_conditional_on_resolved_crossing,bootstrap_fraction_with_resolved_crossing,bootstrap_fraction_no_resolved_window_in_scan,bootstrap_fraction_crossing_outside_scan,bootstrap_fraction_with_multiple_sign_changes,mean_curve_sign_changes,seed_count,bootstrap_resamples
+256,0.0,3.539292547482312,INTERPOLATED_ZERO_CROSSING,3.5037521127641873,3.573818798690913,1.0,0.0,0.0,0.0,1,128,5000
+512,0.0,3.5606084139141085,INTERPOLATED_ZERO_CROSSING,3.5368724353136423,3.5855909763629055,1.0,0.0,0.0,0.0,1,128,5000
+1024,0.0,3.569206869233786,INTERPOLATED_ZERO_CROSSING,3.551880381488726,3.5876123450342767,1.0,0.0,0.0,0.0,1,128,5000
+2048,0.0,3.5724278043410647,INTERPOLATED_ZERO_CROSSING,3.5591152575822895,3.5860652897154313,1.0,0.0,0.0,0.0,1,128,5000
+4096,0.0,3.5628542091193207,INTERPOLATED_ZERO_CROSSING,3.553451049248367,3.572936698228675,1.0,0.0,0.0,0.0,1,128,5000

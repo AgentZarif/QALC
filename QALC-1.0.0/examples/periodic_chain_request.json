@@ -1,0 +1,8 @@
+{
+  "model": "periodic_chain",
+  "n_sites": 16,
+  "hopping_eV": 0.1,
+  "lattice_spacing": 1.0,
+  "steps": 100,
+  "dt": 0.05
+}

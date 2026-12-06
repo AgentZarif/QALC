@@ -1,0 +1,37 @@
+{
+  "release": "0.8.3",
+  "unified_test_count": 126,
+  "unified_tests_passed": 126,
+  "unified_test_failures": 0,
+  "focused_physics_test_count": 17,
+  "builds": {
+    "wheel": "passed",
+    "sdist": "passed"
+  },
+  "isolated_wheel_import": "passed",
+  "quickstart": "passed",
+  "numerical_checks": {
+    "default_electron_zeeman_diagonal_eV_at_1T": [
+      5.788381806e-05,
+      -5.788381806e-05
+    ],
+    "rashba_time_reversal_frobenius_residual": 0.0,
+    "intrinsic_soc_time_reversal_frobenius_residual": 0.0,
+    "pure_gauge_unitary_covariance_frobenius_residual": 2.063081476116683e-16,
+    "si_1nm_square_1T_flux_phase_error": 2.168404344971009e-19
+  },
+  "scope_limitations": [
+    "Rashba operator currently requires planar 2D geometry.",
+    "Intrinsic SOC chirality is supplied explicitly per oriented edge; it is not inferred from graph connectivity.",
+    "Peierls line integrals use straight links and Gauss-Legendre quadrature.",
+    "No BdG/Nambu solver, many-body interactions, continuum discretizer, DFT engine, or material-specific parameter fitting is included.",
+    "The new physical operator builders are library APIs and are not exposed as additional HTTP endpoints."
+  ],
+  "remote_ci": "workflow configured; not executed/verified remotely in this release session",
+  "clean_archive_validation": "passed: exact release ZIP extracted; embedded SHA-256 manifest verified; 126/126 unified tests passed",
+  "clean_archive_quickstarts": {
+    "physical_operators": "passed",
+    "basis_block_modeling": "passed",
+    "graph_modeling": "passed"
+  }
+}

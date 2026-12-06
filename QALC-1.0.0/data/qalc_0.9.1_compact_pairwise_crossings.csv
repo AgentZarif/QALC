@@ -1,0 +1,2 @@
+size_a,size_b,disorder_bracket,observed_linear_crossing,bootstrap_crossing_median_conditional,bootstrap_crossing_percentile_ci_conditional,bootstrap_replicates,replicates_with_crossing,crossing_detection_fraction,crossing_detection_wilson_ci,matched_seed_count,method,scope_warning
+4,6,"[3.5, 4.0]",3.5,3.5,"[3.5, 3.5]",3000,2237,0.7456666666666667,"[0.7297759219546869, 0.760929070371603]",2,matched-seed cluster bootstrap; linear interpolation between bracket endpoints,conditional finite-size curve crossing only; not a thermodynamic critical point or exponent estimate

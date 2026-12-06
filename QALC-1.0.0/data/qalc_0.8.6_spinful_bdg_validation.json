@@ -1,0 +1,35 @@
+{
+  "release": "0.8.6",
+  "scope": "static spinful BdG matrix validation; not a self-consistent or interacting solver",
+  "basis": {
+    "n_sites": 2,
+    "n_internal": 2,
+    "electron_dimension": 4
+  },
+  "bdg_dimension": 8,
+  "checks": {
+    "onsite_singlet_antisymmetry_residual": 0.0,
+    "bond_singlet_antisymmetry_residual": 0.0,
+    "real_triplet_antisymmetry_residual": 0.0,
+    "singlet_bdg_hermiticity_residual": 0.0,
+    "singlet_particle_hole_residual": 0.0,
+    "bond_singlet_particle_hole_residual": 0.0,
+    "real_triplet_particle_hole_residual": 0.0,
+    "singlet_time_reversal_residual": 0.0,
+    "bond_singlet_time_reversal_residual": 0.0,
+    "real_triplet_time_reversal_residual": 0.3922322702763681,
+    "imaginary_triplet_time_reversal_residual": 0.0,
+    "isolated_site_spectrum_max_abs_error": 0.0
+  },
+  "expectations": {
+    "singlet_preserves_time_reversal": true,
+    "real_triplet_breaks_time_reversal_in_test_model": true,
+    "imaginary_triplet_preserves_time_reversal_in_test_model": true,
+    "isolated_singlet_site_spectrum": [
+      -1.0,
+      -1.0,
+      1.0,
+      1.0
+    ]
+  }
+}

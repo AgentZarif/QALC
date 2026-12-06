@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the QALC version and the relevant scientific methods listed in docs/REFERENCES.md."
+title: "QALC — Quantum Ab-Initio Lattice Calculator"
+version: 1.0.0
+date-released: 2026-12-03
+license: MIT
+authors:
+  - name: "QALC Contributors"
+keywords:
+  - computational physics
+  - tight-binding
+  - quantum dynamics
+  - real-space topology
+  - spin-orbit coupling
+  - magnetic Peierls phases
+  - Bogoliubov-de Gennes Hamiltonians
+  - superconducting lattice models
+  - finite clusters
+  - Mackay icosahedra
+abstract: >-
+  A research prototype for finite quantum Hamiltonians, symbolic-law verification,
+  sparse tight-binding models, spinful and multi-orbital basis construction, Zeeman
+  and spin-orbit terms, Peierls phases, Cayley propagation, selected real-space
+  topological diagnostics, spin-singlet/triplet superconducting BdG models and Kitaev-chain benchmarks,
+  idealized Mackay cluster models, class-D Pfaffian and boundary-twist diagnostics, bootstrap finite-size disorder scaling, and a local simulation API.

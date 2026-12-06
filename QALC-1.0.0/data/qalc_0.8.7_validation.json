@@ -1,0 +1,240 @@
+{
+  "model": "spinless square-lattice chiral p-wave BdG",
+  "normal_state": "xi(k)=-2t(cos(kx)+cos(ky))-mu",
+  "pairing": "Delta(k)=2i*Delta*sin(kx)-2*Delta*sin(ky)",
+  "phase_sweep": [
+    {
+      "chemical_potential": -5.0,
+      "bloch_chern": 0,
+      "bloch_minimum_direct_gap": 2.0,
+      "bott_index": 0,
+      "bott_defined": true,
+      "bott_reason": null,
+      "bott_occupied_gap": 1.9999999999999982,
+      "agreement": true
+    },
+    {
+      "chemical_potential": -3.0,
+      "bloch_chern": 1,
+      "bloch_minimum_direct_gap": 1.6348193422383825,
+      "bott_index": 1,
+      "bott_defined": true,
+      "bott_reason": null,
+      "bott_occupied_gap": 1.6389910008951336,
+      "agreement": true
+    },
+    {
+      "chemical_potential": -2.0,
+      "bloch_chern": 1,
+      "bloch_minimum_direct_gap": 2.0076812644562456,
+      "bott_index": 1,
+      "bott_defined": true,
+      "bott_reason": null,
+      "bott_occupied_gap": 1.9999999999999967,
+      "agreement": true
+    },
+    {
+      "chemical_potential": -1.0,
+      "bloch_chern": 1,
+      "bloch_minimum_direct_gap": 1.6438944873942094,
+      "bott_index": 1,
+      "bott_defined": true,
+      "bott_reason": null,
+      "bott_occupied_gap": 1.6389910008951336,
+      "agreement": true
+    },
+    {
+      "chemical_potential": 1.0,
+      "bloch_chern": -1,
+      "bloch_minimum_direct_gap": 1.6568103336157984,
+      "bott_index": -1,
+      "bott_defined": true,
+      "bott_reason": null,
+      "bott_occupied_gap": 1.638991000895132,
+      "agreement": true
+    },
+    {
+      "chemical_potential": 2.0,
+      "bloch_chern": -1,
+      "bloch_minimum_direct_gap": 2.015894266681159,
+      "bott_index": -1,
+      "bott_defined": true,
+      "bott_reason": null,
+      "bott_occupied_gap": 1.9999999999999978,
+      "agreement": true
+    },
+    {
+      "chemical_potential": 3.0,
+      "bloch_chern": -1,
+      "bloch_minimum_direct_gap": 1.6508617868574715,
+      "bott_index": -1,
+      "bott_defined": true,
+      "bott_reason": null,
+      "bott_occupied_gap": 1.6389910008951336,
+      "agreement": true
+    },
+    {
+      "chemical_potential": 5.0,
+      "bloch_chern": 0,
+      "bloch_minimum_direct_gap": 2.0610062135681737,
+      "bott_index": 0,
+      "bott_defined": true,
+      "bott_reason": null,
+      "bott_occupied_gap": 2.0000000000000058,
+      "agreement": true
+    }
+  ],
+  "disorder_sweep": [
+    {
+      "disorder_amplitude_half_width": 0.0,
+      "seed": 11,
+      "bott_index": 1,
+      "defined": true,
+      "reason": null,
+      "occupied_gap": 1.9999999999999967,
+      "min_projected_singular_value_x": 0.8394748283773081,
+      "min_projected_singular_value_y": 0.8394748283773082
+    },
+    {
+      "disorder_amplitude_half_width": 0.0,
+      "seed": 29,
+      "bott_index": 1,
+      "defined": true,
+      "reason": null,
+      "occupied_gap": 1.9999999999999967,
+      "min_projected_singular_value_x": 0.8394748283773081,
+      "min_projected_singular_value_y": 0.8394748283773082
+    },
+    {
+      "disorder_amplitude_half_width": 0.0,
+      "seed": 47,
+      "bott_index": 1,
+      "defined": true,
+      "reason": null,
+      "occupied_gap": 1.9999999999999967,
+      "min_projected_singular_value_x": 0.8394748283773081,
+      "min_projected_singular_value_y": 0.8394748283773082
+    },
+    {
+      "disorder_amplitude_half_width": 0.1,
+      "seed": 11,
+      "bott_index": 1,
+      "defined": true,
+      "reason": null,
+      "occupied_gap": 1.9754544303836794,
+      "min_projected_singular_value_x": 0.8359806244960782,
+      "min_projected_singular_value_y": 0.8381109943113187
+    },
+    {
+      "disorder_amplitude_half_width": 0.1,
+      "seed": 29,
+      "bott_index": 1,
+      "defined": true,
+      "reason": null,
+      "occupied_gap": 1.9681335133491595,
+      "min_projected_singular_value_x": 0.8361834931460618,
+      "min_projected_singular_value_y": 0.836573568282319
+    },
+    {
+      "disorder_amplitude_half_width": 0.1,
+      "seed": 47,
+      "bott_index": 1,
+      "defined": true,
+      "reason": null,
+      "occupied_gap": 1.986099526519999,
+      "min_projected_singular_value_x": 0.8369249894758168,
+      "min_projected_singular_value_y": 0.8356956235032177
+    },
+    {
+      "disorder_amplitude_half_width": 0.2,
+      "seed": 11,
+      "bott_index": 1,
+      "defined": true,
+      "reason": null,
+      "occupied_gap": 1.9442824557409097,
+      "min_projected_singular_value_x": 0.8304604728828281,
+      "min_projected_singular_value_y": 0.8353041968347745
+    },
+    {
+      "disorder_amplitude_half_width": 0.2,
+      "seed": 29,
+      "bott_index": 1,
+      "defined": true,
+      "reason": null,
+      "occupied_gap": 1.9290913490297785,
+      "min_projected_singular_value_x": 0.8321052490154515,
+      "min_projected_singular_value_y": 0.8331975146216163
+    },
+    {
+      "disorder_amplitude_half_width": 0.2,
+      "seed": 47,
+      "bott_index": 1,
+      "defined": true,
+      "reason": null,
+      "occupied_gap": 1.9657386108321533,
+      "min_projected_singular_value_x": 0.8341308791720508,
+      "min_projected_singular_value_y": 0.8313258101650195
+    },
+    {
+      "disorder_amplitude_half_width": 0.4,
+      "seed": 11,
+      "bott_index": 1,
+      "defined": true,
+      "reason": null,
+      "occupied_gap": 1.8634397912345548,
+      "min_projected_singular_value_x": 0.8162715551455867,
+      "min_projected_singular_value_y": 0.8262707391651872
+    },
+    {
+      "disorder_amplitude_half_width": 0.4,
+      "seed": 29,
+      "bott_index": 1,
+      "defined": true,
+      "reason": null,
+      "occupied_gap": 1.8333968766383961,
+      "min_projected_singular_value_x": 0.8218800893409178,
+      "min_projected_singular_value_y": 0.8248848674631556
+    },
+    {
+      "disorder_amplitude_half_width": 0.4,
+      "seed": 47,
+      "bott_index": 1,
+      "defined": true,
+      "reason": null,
+      "occupied_gap": 1.9051774989856765,
+      "min_projected_singular_value_x": 0.8277818190234109,
+      "min_projected_singular_value_y": 0.8206758888516275
+    },
+    {
+      "disorder_amplitude_half_width": 0.6,
+      "seed": 11,
+      "bott_index": 1,
+      "defined": true,
+      "reason": null,
+      "occupied_gap": 1.76520281585223,
+      "min_projected_singular_value_x": 0.7994777018357442,
+      "min_projected_singular_value_y": 0.8151479871849996
+    },
+    {
+      "disorder_amplitude_half_width": 0.6,
+      "seed": 29,
+      "bott_index": 1,
+      "defined": true,
+      "reason": null,
+      "occupied_gap": 1.7198013767233058,
+      "min_projected_singular_value_x": 0.8089805726351792,
+      "min_projected_singular_value_y": 0.8144084208624937
+    },
+    {
+      "disorder_amplitude_half_width": 0.6,
+      "seed": 47,
+      "bott_index": 1,
+      "defined": true,
+      "reason": null,
+      "occupied_gap": 1.8216026111207815,
+      "min_projected_singular_value_x": 0.8200371515398874,
+      "min_projected_singular_value_y": 0.807365407070934
+    }
+  ],
+  "interpretation": "Clean FHS and finite-torus Bott comparisons, plus seeded scalar-disorder tests. Finite-size model diagnostics only; not material predictions or a universal disorder threshold."
+}

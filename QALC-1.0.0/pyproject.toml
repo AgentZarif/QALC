@@ -1,0 +1,78 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "qalc-research-prototype"
+version = "1.0.0"
+description = "Finite-system tight-binding, BdG, and selected real-space topology diagnostics"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "QALC Contributors" }]
+keywords = ["computational physics", "tight-binding", "quantum dynamics", "topology", "finite clusters", "Hamiltonian composition", "Bogoliubov-de Gennes", "Kitaev chain"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Science/Research",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Scientific/Engineering :: Physics",
+]
+dependencies = [
+  "numpy>=1.24,<3",
+  "scipy>=1.10,<2",
+  "sympy>=1.12,<2",
+  "matplotlib>=3.7,<4",
+  "fastapi>=0.110,<1",
+  "pydantic>=2.0,<3",
+  "uvicorn>=0.27,<1",
+  "httpx>=0.27,<1",
+]
+
+[project.optional-dependencies]
+acceleration = ["numba>=0.58,<1"]
+
+[tool.setuptools]
+py-modules = [
+  "clusters",
+  "main_api",
+  "qalc_core",
+  "qalc_hamiltonian",
+  "qalc_modeling",
+  "qalc_basis",
+  "qalc_physics",
+  "qalc_symmetry",
+  "qalc_bdg",
+  "qalc_superconducting_topology",
+  "qalc_class_d",
+  "qalc_statistics",
+  "qalc_transfer_matrix",
+  "qalc_scattering",
+  "qalc_kitaev_invariants",
+  "qalc_anderson_perturbation",
+  "stage20_anderson_weak_disorder",
+  "stage13_scattering_audit",
+  "stage14_kitaev_reflection_audit",
+  "stage15_kitaev_threeway_audit",
+  "stage16_disorder_finite_size",
+  "stage17_mu_zero_collapse",
+  "stage18_disorder_universality",
+  "stage19_riccati_disorder",
+  "stage10_class_d_research",
+  "stage11_statistical_audit",
+  "stage12_transfer_matrix",
+  "stage9_superconducting_topology",
+  "solvers",
+  "spinful",
+  "stage6_sweep",
+  "stage6_surface_sweep",
+  "stage7_figures",
+  "surface_topology",
+  "symbolic_verifier",
+  "topology",
+]

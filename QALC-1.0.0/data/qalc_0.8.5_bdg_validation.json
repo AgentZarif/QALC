@@ -1,0 +1,122 @@
+{
+  "acceptance": {
+    "analytic_dispersion_error_below_1e-10": true,
+    "hermiticity_below_1e-12": true,
+    "particle_hole_below_1e-12": true,
+    "periodic_spectrum_error_below_1e-10": true,
+    "topological_control_two_near_zero_modes": true,
+    "trivial_control_no_near_zero_modes": true
+  },
+  "all_acceptance_checks_passed": true,
+  "bloch_dispersion": {
+    "max_abs_eigenvalue_vs_analytic_formula_error": 1.3322676295501878e-15,
+    "sample_count": 101
+  },
+  "convention": "particle-first Nambu basis; H_BdG=[[h,Delta],[-Delta.conj(),-h.conj()]]; Delta.T=-Delta; C=tau_x K",
+  "periodic_ring": {
+    "hermiticity_relative_frobenius_residual": 0.0,
+    "max_abs_finite_vs_discrete_bloch_eigenvalue_error": 3.552713678800501e-15,
+    "n_sites": 18,
+    "particle_hole_relative_frobenius_residual": 0.0
+  },
+  "release": "0.8.5",
+  "scope": "spinless Kitaev-chain and finite-matrix BdG software validation; not a new physical discovery",
+  "topological_open_chain_control": {
+    "bulk_parameter_criterion": true,
+    "n_sites": 40,
+    "near_zero_diagnostic": {
+      "bdg_dimension": 80,
+      "edge_sites_per_side": 3,
+      "interpretation": "NUMERICAL_NEAR_ZERO_AND_BOUNDARY_WEIGHT_ONLY",
+      "minimum_absolute_energy": 1.62368748905437e-13,
+      "modes": [
+        {
+          "energy": -1.62368748905437e-13,
+          "left_edge_weight": 0.4969077957754628,
+          "near_zero": true,
+          "right_edge_weight": 0.49401519168562724,
+          "total_edge_weight": 0.9909229874610901
+        },
+        {
+          "energy": 1.6459446775289664e-13,
+          "left_edge_weight": 0.49401519168562735,
+          "near_zero": true,
+          "right_edge_weight": 0.4969077957754627,
+          "total_edge_weight": 0.9909229874610901
+        },
+        {
+          "energy": -1.184273286698042,
+          "left_edge_weight": 0.007010446174590861,
+          "near_zero": false,
+          "right_edge_weight": 0.007010446174590708,
+          "total_edge_weight": 0.01402089234918157
+        },
+        {
+          "energy": 1.1842732866980425,
+          "left_edge_weight": 0.007010446174591449,
+          "near_zero": false,
+          "right_edge_weight": 0.007010446174590532,
+          "total_edge_weight": 0.014020892349181982
+        }
+      ],
+      "n_sites": 40,
+      "near_zero_mode_count": 2,
+      "particle_hole_relative_frobenius_residual": 0.0,
+      "zero_tolerance": 1e-07
+    },
+    "parameters": {
+      "chemical_potential": 0.3,
+      "hopping": 1.0,
+      "pairing": 0.6
+    }
+  },
+  "trivial_open_chain_control": {
+    "bulk_parameter_criterion": false,
+    "n_sites": 24,
+    "near_zero_diagnostic": {
+      "bdg_dimension": 48,
+      "edge_sites_per_side": 2,
+      "interpretation": "NUMERICAL_NEAR_ZERO_AND_BOUNDARY_WEIGHT_ONLY",
+      "minimum_absolute_energy": 1.0222442384971222,
+      "modes": [
+        {
+          "energy": -1.0222442384971222,
+          "left_edge_weight": 0.008484170707381512,
+          "near_zero": false,
+          "right_edge_weight": 0.00848417070738304,
+          "total_edge_weight": 0.016968341414764554
+        },
+        {
+          "energy": 1.0222442384971224,
+          "left_edge_weight": 0.008484170707382704,
+          "near_zero": false,
+          "right_edge_weight": 0.008484170707381677,
+          "total_edge_weight": 0.01696834141476438
+        },
+        {
+          "energy": 1.0872015835280708,
+          "left_edge_weight": 0.03063770822169274,
+          "near_zero": false,
+          "right_edge_weight": 0.030637708221692914,
+          "total_edge_weight": 0.061275416443385654
+        },
+        {
+          "energy": -1.0872015835280715,
+          "left_edge_weight": 0.030637708221692938,
+          "near_zero": false,
+          "right_edge_weight": 0.030637708221693073,
+          "total_edge_weight": 0.06127541644338601
+        }
+      ],
+      "n_sites": 24,
+      "near_zero_mode_count": 0,
+      "particle_hole_relative_frobenius_residual": 0.0,
+      "zero_tolerance": 1e-08
+    },
+    "parameters": {
+      "chemical_potential": 3.0,
+      "hopping": 1.0,
+      "pairing": 0.5
+    }
+  }
+}

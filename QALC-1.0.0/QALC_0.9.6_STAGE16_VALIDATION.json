@@ -1,0 +1,408 @@
+{
+  "artifacts": {
+    "critical_mu_csv": "stage16_critical_mu_scaling.csv",
+    "critical_mu_figure": "stage16_critical_mu_vs_disorder.png",
+    "lyapunov_summary_csv": "stage16_lyapunov_summary.csv",
+    "threeway_spot_checks_csv": "stage16_threeway_spot_checks.csv",
+    "transfer_csv": "stage16_transfer_ensemble.csv"
+  },
+  "counts": {
+    "critical_scaling_rows": 36,
+    "crossvalidation_samples": 120,
+    "ensemble_summary_rows": 612,
+    "max_exponent_sum_residual": 3.086420008457935e-14,
+    "transfer_samples": 4896
+  },
+  "critical_mu_by_disorder_and_length": {
+    "0.0": [
+      {
+        "bootstrap_fraction_crossing_above_mu_grid": 0.0,
+        "bootstrap_fraction_no_resolved_topological_window": 0.0,
+        "bootstrap_fraction_with_resolved_positive_mu_crossing": 1.0,
+        "critical_estimate_status": "INTERPOLATED_ZERO_CROSSING",
+        "n_sites": 128,
+        "positive_mu_critical_estimate": 1.9962899625545145
+      },
+      {
+        "bootstrap_fraction_crossing_above_mu_grid": 0.0,
+        "bootstrap_fraction_no_resolved_topological_window": 0.0,
+        "bootstrap_fraction_with_resolved_positive_mu_crossing": 1.0,
+        "critical_estimate_status": "INTERPOLATED_ZERO_CROSSING",
+        "n_sites": 256,
+        "positive_mu_critical_estimate": 1.9981671090759516
+      },
+      {
+        "bootstrap_fraction_crossing_above_mu_grid": 0.0,
+        "bootstrap_fraction_no_resolved_topological_window": 0.0,
+        "bootstrap_fraction_with_resolved_positive_mu_crossing": 1.0,
+        "critical_estimate_status": "INTERPOLATED_ZERO_CROSSING",
+        "n_sites": 512,
+        "positive_mu_critical_estimate": 1.9990889880917901
+      },
+      {
+        "bootstrap_fraction_crossing_above_mu_grid": 0.0,
+        "bootstrap_fraction_no_resolved_topological_window": 0.0,
+        "bootstrap_fraction_with_resolved_positive_mu_crossing": 1.0,
+        "critical_estimate_status": "INTERPOLATED_ZERO_CROSSING",
+        "n_sites": 1024,
+        "positive_mu_critical_estimate": 1.9995458403893422
+      }
+    ],
+    "1.0": [
+      {
+        "bootstrap_fraction_crossing_above_mu_grid": 0.0,
+        "bootstrap_fraction_no_resolved_topological_window": 0.0,
+        "bootstrap_fraction_with_resolved_positive_mu_crossing": 1.0,
+        "critical_estimate_status": "INTERPOLATED_ZERO_CROSSING",
+        "n_sites": 128,
+        "positive_mu_critical_estimate": 2.138292041229529
+      },
+      {
+        "bootstrap_fraction_crossing_above_mu_grid": 0.0,
+        "bootstrap_fraction_no_resolved_topological_window": 0.0,
+        "bootstrap_fraction_with_resolved_positive_mu_crossing": 1.0,
+        "critical_estimate_status": "INTERPOLATED_ZERO_CROSSING",
+        "n_sites": 256,
+        "positive_mu_critical_estimate": 2.1356013212758818
+      },
+      {
+        "bootstrap_fraction_crossing_above_mu_grid": 0.0,
+        "bootstrap_fraction_no_resolved_topological_window": 0.0,
+        "bootstrap_fraction_with_resolved_positive_mu_crossing": 1.0,
+        "critical_estimate_status": "INTERPOLATED_ZERO_CROSSING",
+        "n_sites": 512,
+        "positive_mu_critical_estimate": 2.1479057835677478
+      },
+      {
+        "bootstrap_fraction_crossing_above_mu_grid": 0.0,
+        "bootstrap_fraction_no_resolved_topological_window": 0.0,
+        "bootstrap_fraction_with_resolved_positive_mu_crossing": 1.0,
+        "critical_estimate_status": "INTERPOLATED_ZERO_CROSSING",
+        "n_sites": 1024,
+        "positive_mu_critical_estimate": 2.159056765715753
+      }
+    ],
+    "2.0": [
+      {
+        "bootstrap_fraction_crossing_above_mu_grid": 0.0,
+        "bootstrap_fraction_no_resolved_topological_window": 0.0,
+        "bootstrap_fraction_with_resolved_positive_mu_crossing": 1.0,
+        "critical_estimate_status": "INTERPOLATED_ZERO_CROSSING",
+        "n_sites": 128,
+        "positive_mu_critical_estimate": 2.2349628019546155
+      },
+      {
+        "bootstrap_fraction_crossing_above_mu_grid": 0.0,
+        "bootstrap_fraction_no_resolved_topological_window": 0.0,
+        "bootstrap_fraction_with_resolved_positive_mu_crossing": 1.0,
+        "critical_estimate_status": "INTERPOLATED_ZERO_CROSSING",
+        "n_sites": 256,
+        "positive_mu_critical_estimate": 2.24377553133628
+      },
+      {
+        "bootstrap_fraction_crossing_above_mu_grid": 0.0,
+        "bootstrap_fraction_no_resolved_topological_window": 0.0,
+        "bootstrap_fraction_with_resolved_positive_mu_crossing": 1.0,
+        "critical_estimate_status": "INTERPOLATED_ZERO_CROSSING",
+        "n_sites": 512,
+        "positive_mu_critical_estimate": 2.2533853197475433
+      },
+      {
+        "bootstrap_fraction_crossing_above_mu_grid": 0.0,
+        "bootstrap_fraction_no_resolved_topological_window": 0.0,
+        "bootstrap_fraction_with_resolved_positive_mu_crossing": 1.0,
+        "critical_estimate_status": "INTERPOLATED_ZERO_CROSSING",
+        "n_sites": 1024,
+        "positive_mu_critical_estimate": 2.2712985555269256
+      }
+    ],
+    "2.5": [
+      {
+        "bootstrap_fraction_crossing_above_mu_grid": 0.0,
+        "bootstrap_fraction_no_resolved_topological_window": 0.0,
+        "bootstrap_fraction_with_resolved_positive_mu_crossing": 1.0,
+        "critical_estimate_status": "INTERPOLATED_ZERO_CROSSING",
+        "n_sites": 128,
+        "positive_mu_critical_estimate": 1.878666313005045
+      },
+      {
+        "bootstrap_fraction_crossing_above_mu_grid": 0.0,
+        "bootstrap_fraction_no_resolved_topological_window": 0.0,
+        "bootstrap_fraction_with_resolved_positive_mu_crossing": 1.0,
+        "critical_estimate_status": "INTERPOLATED_ZERO_CROSSING",
+        "n_sites": 256,
+        "positive_mu_critical_estimate": 1.90558652177423
+      },
+      {
+        "bootstrap_fraction_crossing_above_mu_grid": 0.0,
+        "bootstrap_fraction_no_resolved_topological_window": 0.0,
+        "bootstrap_fraction_with_resolved_positive_mu_crossing": 1.0,
+        "critical_estimate_status": "INTERPOLATED_ZERO_CROSSING",
+        "n_sites": 512,
+        "positive_mu_critical_estimate": 1.9658153894064982
+      },
+      {
+        "bootstrap_fraction_crossing_above_mu_grid": 0.0,
+        "bootstrap_fraction_no_resolved_topological_window": 0.0,
+        "bootstrap_fraction_with_resolved_positive_mu_crossing": 1.0,
+        "critical_estimate_status": "INTERPOLATED_ZERO_CROSSING",
+        "n_sites": 1024,
+        "positive_mu_critical_estimate": 2.021709276387587
+      }
+    ],
+    "3.0": [
+      {
+        "bootstrap_fraction_crossing_above_mu_grid": 0.0,
+        "bootstrap_fraction_no_resolved_topological_window": 0.0,
+        "bootstrap_fraction_with_resolved_positive_mu_crossing": 1.0,
+        "critical_estimate_status": "INTERPOLATED_ZERO_CROSSING",
+        "n_sites": 128,
+        "positive_mu_critical_estimate": 1.5099631308429518
+      },
+      {
+        "bootstrap_fraction_crossing_above_mu_grid": 0.0,
+        "bootstrap_fraction_no_resolved_topological_window": 0.0,
+        "bootstrap_fraction_with_resolved_positive_mu_crossing": 1.0,
+        "critical_estimate_status": "INTERPOLATED_ZERO_CROSSING",
+        "n_sites": 256,
+        "positive_mu_critical_estimate": 1.4607082518253292
+      },
+      {
+        "bootstrap_fraction_crossing_above_mu_grid": 0.0,
+        "bootstrap_fraction_no_resolved_topological_window": 0.0,
+        "bootstrap_fraction_with_resolved_positive_mu_crossing": 1.0,
+        "critical_estimate_status": "INTERPOLATED_ZERO_CROSSING",
+        "n_sites": 512,
+        "positive_mu_critical_estimate": 1.5965132604399128
+      },
+      {
+        "bootstrap_fraction_crossing_above_mu_grid": 0.0,
+        "bootstrap_fraction_no_resolved_topological_window": 0.0,
+        "bootstrap_fraction_with_resolved_positive_mu_crossing": 1.0,
+        "critical_estimate_status": "INTERPOLATED_ZERO_CROSSING",
+        "n_sites": 1024,
+        "positive_mu_critical_estimate": 1.6584632005445312
+      }
+    ],
+    "3.25": [
+      {
+        "bootstrap_fraction_crossing_above_mu_grid": 0.0,
+        "bootstrap_fraction_no_resolved_topological_window": 0.001,
+        "bootstrap_fraction_with_resolved_positive_mu_crossing": 0.999,
+        "critical_estimate_status": "INTERPOLATED_ZERO_CROSSING",
+        "n_sites": 128,
+        "positive_mu_critical_estimate": 0.6586102307150457
+      },
+      {
+        "bootstrap_fraction_crossing_above_mu_grid": 0.0,
+        "bootstrap_fraction_no_resolved_topological_window": 0.0,
+        "bootstrap_fraction_with_resolved_positive_mu_crossing": 1.0,
+        "critical_estimate_status": "INTERPOLATED_ZERO_CROSSING",
+        "n_sites": 256,
+        "positive_mu_critical_estimate": 0.9359747688696204
+      },
+      {
+        "bootstrap_fraction_crossing_above_mu_grid": 0.0,
+        "bootstrap_fraction_no_resolved_topological_window": 0.0,
+        "bootstrap_fraction_with_resolved_positive_mu_crossing": 1.0,
+        "critical_estimate_status": "INTERPOLATED_ZERO_CROSSING",
+        "n_sites": 512,
+        "positive_mu_critical_estimate": 1.2349764702110755
+      },
+      {
+        "bootstrap_fraction_crossing_above_mu_grid": 0.0,
+        "bootstrap_fraction_no_resolved_topological_window": 0.0,
+        "bootstrap_fraction_with_resolved_positive_mu_crossing": 1.0,
+        "critical_estimate_status": "INTERPOLATED_ZERO_CROSSING",
+        "n_sites": 1024,
+        "positive_mu_critical_estimate": 1.2976197034951624
+      }
+    ],
+    "3.5": [
+      {
+        "bootstrap_fraction_crossing_above_mu_grid": 0.0,
+        "bootstrap_fraction_no_resolved_topological_window": 0.508,
+        "bootstrap_fraction_with_resolved_positive_mu_crossing": 0.492,
+        "critical_estimate_status": "NO_RESOLVED_TOPOLOGICAL_WINDOW",
+        "n_sites": 128,
+        "positive_mu_critical_estimate": 0.0
+      },
+      {
+        "bootstrap_fraction_crossing_above_mu_grid": 0.0,
+        "bootstrap_fraction_no_resolved_topological_window": 0.076,
+        "bootstrap_fraction_with_resolved_positive_mu_crossing": 0.924,
+        "critical_estimate_status": "INTERPOLATED_ZERO_CROSSING",
+        "n_sites": 256,
+        "positive_mu_critical_estimate": 0.26007657164648573
+      },
+      {
+        "bootstrap_fraction_crossing_above_mu_grid": 0.0,
+        "bootstrap_fraction_no_resolved_topological_window": 0.0,
+        "bootstrap_fraction_with_resolved_positive_mu_crossing": 1.0,
+        "critical_estimate_status": "INTERPOLATED_ZERO_CROSSING",
+        "n_sites": 512,
+        "positive_mu_critical_estimate": 0.5459489578663178
+      },
+      {
+        "bootstrap_fraction_crossing_above_mu_grid": 0.0,
+        "bootstrap_fraction_no_resolved_topological_window": 0.0275,
+        "bootstrap_fraction_with_resolved_positive_mu_crossing": 0.9725,
+        "critical_estimate_status": "INTERPOLATED_ZERO_CROSSING",
+        "n_sites": 1024,
+        "positive_mu_critical_estimate": 0.532142867886568
+      }
+    ],
+    "3.75": [
+      {
+        "bootstrap_fraction_crossing_above_mu_grid": 0.0,
+        "bootstrap_fraction_no_resolved_topological_window": 1.0,
+        "bootstrap_fraction_with_resolved_positive_mu_crossing": 0.0,
+        "critical_estimate_status": "NO_RESOLVED_TOPOLOGICAL_WINDOW",
+        "n_sites": 128,
+        "positive_mu_critical_estimate": 0.0
+      },
+      {
+        "bootstrap_fraction_crossing_above_mu_grid": 0.0,
+        "bootstrap_fraction_no_resolved_topological_window": 1.0,
+        "bootstrap_fraction_with_resolved_positive_mu_crossing": 0.0,
+        "critical_estimate_status": "NO_RESOLVED_TOPOLOGICAL_WINDOW",
+        "n_sites": 256,
+        "positive_mu_critical_estimate": 0.0
+      },
+      {
+        "bootstrap_fraction_crossing_above_mu_grid": 0.0,
+        "bootstrap_fraction_no_resolved_topological_window": 1.0,
+        "bootstrap_fraction_with_resolved_positive_mu_crossing": 0.0,
+        "critical_estimate_status": "NO_RESOLVED_TOPOLOGICAL_WINDOW",
+        "n_sites": 512,
+        "positive_mu_critical_estimate": 0.0
+      },
+      {
+        "bootstrap_fraction_crossing_above_mu_grid": 0.0,
+        "bootstrap_fraction_no_resolved_topological_window": 1.0,
+        "bootstrap_fraction_with_resolved_positive_mu_crossing": 0.0,
+        "critical_estimate_status": "NO_RESOLVED_TOPOLOGICAL_WINDOW",
+        "n_sites": 1024,
+        "positive_mu_critical_estimate": 0.0
+      }
+    ],
+    "4.0": [
+      {
+        "bootstrap_fraction_crossing_above_mu_grid": 0.0,
+        "bootstrap_fraction_no_resolved_topological_window": 1.0,
+        "bootstrap_fraction_with_resolved_positive_mu_crossing": 0.0,
+        "critical_estimate_status": "NO_RESOLVED_TOPOLOGICAL_WINDOW",
+        "n_sites": 128,
+        "positive_mu_critical_estimate": 0.0
+      },
+      {
+        "bootstrap_fraction_crossing_above_mu_grid": 0.0,
+        "bootstrap_fraction_no_resolved_topological_window": 1.0,
+        "bootstrap_fraction_with_resolved_positive_mu_crossing": 0.0,
+        "critical_estimate_status": "NO_RESOLVED_TOPOLOGICAL_WINDOW",
+        "n_sites": 256,
+        "positive_mu_critical_estimate": 0.0
+      },
+      {
+        "bootstrap_fraction_crossing_above_mu_grid": 0.0,
+        "bootstrap_fraction_no_resolved_topological_window": 1.0,
+        "bootstrap_fraction_with_resolved_positive_mu_crossing": 0.0,
+        "critical_estimate_status": "NO_RESOLVED_TOPOLOGICAL_WINDOW",
+        "n_sites": 512,
+        "positive_mu_critical_estimate": 0.0
+      },
+      {
+        "bootstrap_fraction_crossing_above_mu_grid": 0.0,
+        "bootstrap_fraction_no_resolved_topological_window": 1.0,
+        "bootstrap_fraction_with_resolved_positive_mu_crossing": 0.0,
+        "critical_estimate_status": "NO_RESOLVED_TOPOLOGICAL_WINDOW",
+        "n_sites": 1024,
+        "positive_mu_critical_estimate": 0.0
+      }
+    ]
+  },
+  "interpretation": "The positive-mu critical estimates are finite-length, grid-interpolated zeros of the ensemble-mean largest Majorana Lyapunov exponent. Bootstrap intervals resample independent disorder seeds and preserve each seed's correlations across chemical potential. Their length drift is part of the result. The selected Pfaffian/reflection checks are finite-size cross-checks, not an independent thermodynamic phase-boundary proof.",
+  "limitations": [
+    "Only the real-pairing, nearest-neighbour, spinless 1D Kitaev chain is studied.",
+    "Disorder is iid uniform onsite scalar disorder; correlated, off-diagonal, and pairing disorder are not included.",
+    "The recurrence exponent is estimated from finite prefixes; finite-length bias and rare-region effects remain possible.",
+    "Critical estimates are interpolated on the supplied chemical-potential grid; grid spacing limits their resolution.",
+    "Bootstrap intervals quantify seed-to-seed sampling uncertainty, not all systematic errors or the thermodynamic limit.",
+    "The finite-size PBC/APBC Pfaffian switch and reflection determinant are undefined when their numerical gap/unitarity conditions fail."
+  ],
+  "model": {
+    "hopping": 1.0,
+    "onsite_disorder": "iid uniform on [-W, W]",
+    "pairing": 0.5,
+    "positive_mu_crossing_convention": "interpolate the first zero of the ensemble-mean largest exponent for mu >= 0"
+  },
+  "parameters": {
+    "bootstrap_samples": 2000,
+    "bootstrap_seed": 20261130,
+    "chemical_potentials": [
+      0.0,
+      0.25,
+      0.5,
+      0.75,
+      1.0,
+      1.25,
+      1.5,
+      1.75,
+      2.0,
+      2.25,
+      2.5,
+      2.75,
+      3.0,
+      3.25,
+      3.5,
+      3.75,
+      4.0
+    ],
+    "crossvalidation_enabled": true,
+    "crossvalidation_lengths": [
+      64,
+      128
+    ],
+    "crossvalidation_seed_count": 6,
+    "disorder_amplitudes": [
+      0.0,
+      1.0,
+      2.0,
+      2.5,
+      3.0,
+      3.25,
+      3.5,
+      3.75,
+      4.0
+    ],
+    "lengths": [
+      128,
+      256,
+      512,
+      1024
+    ],
+    "nested_profile_prefixes": true,
+    "seeds": [
+      11,
+      23,
+      37,
+      47,
+      59,
+      61,
+      73,
+      83
+    ],
+    "zero_tolerance_for_sample_labels": 0.03
+  },
+  "stage": 16,
+  "study": "Bootstrap finite-size scaling of the signed Majorana Lyapunov exponent in a disordered 1D Kitaev chain",
+  "threeway_spot_check_summary": {
+    "all_three_agree_when_defined": 80,
+    "all_three_defined": 80,
+    "pfaffian_defined": 120,
+    "reflection_defined": 80,
+    "samples": 120,
+    "three_way_agreement_fraction_when_defined": 1.0,
+    "transfer_defined": 106
+  }
+}

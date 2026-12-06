@@ -1,0 +1,188 @@
+"""Tests for QALC's composable sparse Hamiltonian interface."""
+
+from __future__ import annotations
+
+import unittest
+
+import numpy as np
+from scipy import sparse
+
+from solvers import periodic_chain_reference_spectrum, periodic_chain_system
+from qalc_hamiltonian import (
+    Hamiltonian,
+    HamiltonianError,
+    HamiltonianTerm,
+)
+
+
+class HamiltonianCompositionTests(unittest.TestCase):
+    def test_terms_compose_into_sparse_hermitian_matrix(self) -> None:
+        onsite = HamiltonianTerm("onsite", np.diag([1.0, 2.0, 3.0]))
+        hopping = HamiltonianTerm(
+            "hopping",
+            np.array([[0, 1j, 0], [-1j, 0, 2], [0, 2, 0]], dtype=complex),
+        )
+        model = Hamiltonian(3, [onsite, hopping], name="three-state model")
+        actual = model.assemble()
+        expected = np.diag([1.0, 2.0, 3.0]).astype(complex) + hopping.matrix.toarray()
+        self.assertTrue(sparse.isspmatrix_csr(actual))
+        np.testing.assert_allclose(actual.toarray(), expected)
+        self.assertEqual(model.validate().status, "VALID")
+        self.assertEqual(model.validate().term_count, 2)
+
+    def test_coefficient_is_applied_without_mutating_term(self) -> None:
+        base = HamiltonianTerm("base", [[0, 1], [1, 0]])
+        model = Hamiltonian(2).add_term(base).add_term(HamiltonianTerm("scaled", base.matrix, 2.0))
+        np.testing.assert_allclose(model.assemble().toarray(), [[0, 3], [3, 0]])
+        np.testing.assert_allclose(base.matrix.toarray(), [[0, 1], [1, 0]])
+
+    def test_nonhermitian_model_is_representable_but_rejected_by_hermitian_audit(self) -> None:
+        model = Hamiltonian.from_matrix([[0, 1], [0, 0]], name="directed coupling")
+        report = model.validate()
+        self.assertFalse(report.valid)
+        self.assertEqual(report.status, "INVALID")
+        self.assertGreater(report.hermiticity_residual, 0.0)
+        self.assertTrue(model.validate(require_hermitian=False).valid)
+
+    def test_bad_matrix_dimensions_and_nonfinite_values_are_rejected(self) -> None:
+        with self.assertRaises(HamiltonianError):
+            HamiltonianTerm("bad", np.zeros((2, 3)))
+        with self.assertRaises(HamiltonianError):
+            HamiltonianTerm("bad", [[0, np.nan], [np.nan, 0]])
+        with self.assertRaises(HamiltonianError):
+            Hamiltonian(3).add_term(HamiltonianTerm("wrong size", np.eye(2)))
+
+    def test_defensive_copy_prevents_external_matrix_mutation(self) -> None:
+        source = np.eye(2)
+        term = HamiltonianTerm("identity", source)
+        model = Hamiltonian(2, [term])
+        source[0, 0] = 99.0
+        returned = term.matrix
+        returned[1, 1] = 88.0
+        np.testing.assert_allclose(model.assemble().toarray(), np.eye(2))
+
+    def test_empty_model_is_a_zero_operator(self) -> None:
+        model = Hamiltonian(3)
+        self.assertEqual(model.assemble().nnz, 0)
+        self.assertTrue(model.validate().valid)
+
+    def test_overflow_during_term_assembly_is_rejected(self) -> None:
+        model = Hamiltonian(2, [HamiltonianTerm("large", np.eye(2) * 1.0e308, 1.0e308)])
+        with np.errstate(over="ignore", invalid="ignore"):
+            with self.assertRaises(HamiltonianError):
+                model.assemble()
+
+    def test_term_identity_fields_are_read_only(self) -> None:
+        term = HamiltonianTerm("fixed", np.eye(2))
+        with self.assertRaises(AttributeError):
+            term.coefficient = 3.0  # type: ignore[misc]
+        with self.assertRaises(AttributeError):
+            term.name = "changed"  # type: ignore[misc]
+
+
+class GeneralizedEigenproblemTests(unittest.TestCase):
+    def test_generalized_dense_eigenpairs_solve_hc_equals_esc(self) -> None:
+        h = np.diag([2.0, 8.0, 15.0])
+        s = np.diag([2.0, 2.0, 3.0])
+        model = Hamiltonian.from_matrix(h, overlap=s, name="nonorthogonal diagonal example")
+        audit = model.validate()
+        self.assertTrue(audit.valid, audit.to_dict())
+        self.assertAlmostEqual(audit.overlap_min_eigenvalue or 0.0, 2.0)
+        result = model.eigenpairs(k=3)
+        np.testing.assert_allclose(result.eigenvalues, [1.0, 4.0, 5.0], atol=1e-12)
+        self.assertTrue(result.generalized)
+        self.assertEqual(result.method, "dense_eigh")
+        self.assertLess(float(np.max(result.residuals)), 1e-12)
+        self.assertLess(result.orthogonality_residual, 1e-12)
+        gram = result.eigenvectors.conj().T @ s @ result.eigenvectors
+        np.testing.assert_allclose(gram, np.eye(3), atol=1e-12)
+
+    def test_sparse_eigsh_returns_lowest_eigenpairs_with_small_residual(self) -> None:
+        diagonal = np.arange(1.0, 21.0)
+        model = Hamiltonian.from_matrix(sparse.diags(diagonal, format="csr"))
+        result = model.eigenpairs(k=4)
+        np.testing.assert_allclose(result.eigenvalues, [1.0, 2.0, 3.0, 4.0], atol=1e-9)
+        self.assertEqual(result.method, "sparse_eigsh")
+        self.assertLess(float(np.max(result.residuals)), 1e-9)
+        self.assertLess(result.orthogonality_residual, 1e-9)
+
+    def test_generalized_problem_matches_independent_overlap_whitening(self) -> None:
+        rng = np.random.default_rng(20261128)
+        raw_h = rng.normal(size=(8, 8)) + 1j * rng.normal(size=(8, 8))
+        h = 0.5 * (raw_h + raw_h.conj().T)
+        raw_s = rng.normal(size=(8, 8)) + 1j * rng.normal(size=(8, 8))
+        s = raw_s.conj().T @ raw_s + 2.0 * np.eye(8)
+
+        # Independent reference: transform H c = E S c using S^(-1/2).
+        overlap_values, overlap_vectors = np.linalg.eigh(s)
+        inverse_sqrt = (overlap_vectors * (1.0 / np.sqrt(overlap_values))) @ overlap_vectors.conj().T
+        whitened_h = inverse_sqrt @ h @ inverse_sqrt
+        reference = np.linalg.eigvalsh(whitened_h)
+
+        result = Hamiltonian.from_matrix(h, overlap=s).eigenpairs(k=8)
+        np.testing.assert_allclose(result.eigenvalues, reference, atol=2e-11, rtol=2e-11)
+        self.assertLess(float(np.max(result.residuals)), 1e-12)
+        self.assertLess(result.orthogonality_residual, 1e-12)
+
+    def test_sparse_generalized_eigsh_uses_overlap_metric(self) -> None:
+        energies = np.linspace(-4.0, 8.0, 64)
+        overlaps = np.linspace(0.7, 2.0, 64)
+        h = sparse.diags(energies, format="csr")
+        s = sparse.diags(overlaps, format="csr")
+        model = Hamiltonian.from_matrix(h, overlap=s)
+        result = model.eigenpairs(k=5, which="SA")
+        reference = np.sort(energies / overlaps)[:5]
+        np.testing.assert_allclose(result.eigenvalues, reference, atol=2e-9, rtol=2e-9)
+        self.assertEqual(result.method, "sparse_eigsh")
+        self.assertLess(float(np.max(result.residuals)), 1e-9)
+        self.assertLess(result.orthogonality_residual, 1e-9)
+
+    def test_shift_invert_finds_eigenvalues_near_target(self) -> None:
+        diagonal = np.array([-8.0, -3.0, -0.5, 0.25, 2.0, 9.0])
+        model = Hamiltonian.from_matrix(sparse.diags(diagonal, format="csr"))
+        result = model.eigenpairs(k=2, sigma=0.0)
+        np.testing.assert_allclose(result.eigenvalues, [-0.5, 0.25], atol=1e-9)
+        self.assertEqual(result.method, "sparse_eigsh_shift_invert")
+
+    def test_indefinite_overlap_is_reported_invalid(self) -> None:
+        model = Hamiltonian.from_matrix(np.eye(2), overlap=np.diag([1.0, -0.1]))
+        report = model.validate()
+        self.assertFalse(report.valid)
+        self.assertIn("positive definite", " ".join(report.errors))
+        with self.assertRaises(HamiltonianError):
+            model.eigenpairs(k=2)
+
+    def test_dense_fallback_cap_prevents_unplanned_full_diagonalization(self) -> None:
+        model = Hamiltonian.from_matrix(sparse.diags(np.arange(1.0, 12.0), format="csr"))
+        with self.assertRaises(HamiltonianError):
+            model.eigenpairs(k=10, dense_limit=5)
+
+    def test_large_overlap_validation_does_not_claim_positive_definiteness(self) -> None:
+        overlap = sparse.identity(257, format="csr")
+        model = Hamiltonian.from_matrix(sparse.identity(257, format="csr"), overlap=overlap)
+        audit = model.validate()
+        self.assertTrue(audit.valid)
+        self.assertIsNone(audit.overlap_min_eigenvalue)
+        self.assertTrue(any("not established" in warning for warning in audit.warnings))
+        self.assertTrue(any("not established" in warning for warning in model.eigenpairs(k=2).warnings))
+
+    def test_existing_tight_binding_builder_adapts_to_general_hamiltonian(self) -> None:
+        system = periodic_chain_system(10, hopping=0.7, onsite=0.2)
+        generic = Hamiltonian.from_matrix(system.H, name="adapted periodic chain")
+        result = generic.eigenpairs(k=10)
+        reference = periodic_chain_reference_spectrum(10, hopping=0.7, onsite=0.2)
+        np.testing.assert_allclose(result.eigenvalues, reference, atol=1e-10)
+        self.assertTrue(generic.validate().valid)
+
+    def test_invalid_solver_arguments_are_rejected(self) -> None:
+        model = Hamiltonian.from_matrix(np.eye(3))
+        with self.assertRaises(ValueError):
+            model.eigenpairs(k=0)
+        with self.assertRaises(ValueError):
+            model.eigenpairs(k=1, which="XX")  # type: ignore[arg-type]
+        with self.assertRaises(ValueError):
+            model.eigenpairs(k=1, tolerance=0.0)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

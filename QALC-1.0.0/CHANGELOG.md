@@ -1,0 +1,94 @@
+# Changelog
+
+## 1.0.0 — stable release
+
+- Promoted the release candidate to the stable 1.0.0 version and retained a complete release-gate audit and manuscript-style Stage 20 reproducibility note.
+- Added independent Stage 20 profile regeneration, transfer-matrix QR reproduction, and seed-bootstrap refit script.
+- Added three mathematical regression tests for finite-product similarity, small-pairing limit, and clean transition.
+- Added GitHub Actions test matrix, `.gitignore`, contribution guidance, and security notes.
+- Removed local build products, machine-specific test logs, egg metadata, and obsolete internal build prompt from the public repository archive.
+- Explicitly documented the prior-art status of the Kitaev–Anderson mapping and Born/Thouless formula.
+
+## 0.9.4 — Independent 1D class-D reflection validation
+
+- Adds a two-terminal zero-energy reflection diagnostic for finite Kitaev chains in particle-first Nambu convention.
+- Validates Majorana-basis determinant parity against the clean analytic criterion, including explicit undefined handling at the gap closing.
+- Adds lead-coupling stability, PHS, scattering-unitarity, seeded-disorder, and matched-profile tests.
+- Adds Stage 14 finite-length and disorder audit with prefix-matched transfer-matrix profiles, realization-level CSV/JSON, and full Lyapunov spectra.
+- Keeps the 1D invariant separate from the 2D chiral p-wave Chern number; no thermodynamic phase-transition or novelty claim is made.
+
+## 0.9.3 — Two-lead class-D scattering diagnostics
+
+- Added wide-band two-lead scattering matrix for finite BdG samples.
+- Added particle-hole and full scattering unitarity checks.
+- Added Majorana-basis reflection determinant; parity is undefined unless the reflection block is unitary.
+- Added reproducible Stage 13 disorder audit and realization-level CSV/JSON.
+- Added regression tests for trivial reflection parity, finite-transmission handling, PHS rejection, and reproducibility.
+
+## 0.9.2 — Quasi-1D transfer-matrix localization
+
+- Adds column-local block construction for open-transverse spinless chiral p-wave BdG strips.
+- Adds QR-stabilized transfer-matrix Lyapunov-spectrum and zero-energy localization-length estimates.
+- Adds explicit finite disorder profiles and matched-seed width/disorder sweeps.
+- Adds a width-one Kitaev-chain analytic transfer-exponent benchmark and finite-Hamiltonian block-reconstruction tests.
+- Adds Stage 12 reproducible CSV/JSON/figure outputs and a scientific-scope report.
+- Explicitly limits interpretation to finite-width quasi-1D diagnostics; no 2D thermodynamic mobility gap or critical point is claimed.
+
+## 0.9.1 — Statistical reliability audit for class-D disorder studies
+
+- Adds Wilson score intervals for defined-Bott and nontrivial-Bott realization fractions.
+- Adds reproducible realization-level bootstrap intervals for median positive quasiparticle gaps.
+- Corrects the Stage 10 topological-fraction classification: both Bott +1 and Bott -1 are nontrivial; signs and undefined outcomes are now reported separately.
+- Adds matched-seed cluster-bootstrap estimates of adjacent-size curve crossings, including the crossing-detection rate and conditional percentile interval.
+- Adds Stage 11 audit driver, summary CSV/JSON outputs, and uncertainty/crossing figures.
+- Explicitly distinguishes finite-ensemble confidence intervals from thermodynamic critical-point inference.
+
+
+
+## 0.9.6 — disordered Kitaev-chain finite-size scaling
+
+- Added Stage 16 nested-prefix disorder ensembles for the signed Majorana Lyapunov exponent.
+- Added seed-bootstrap 95% intervals and paired-seed bootstrap estimates of positive-chemical-potential zero crossings at each length.
+- Added selected matched reflection/Pfaffian/transfer spot checks around the estimated crossover.
+- Retained finite-size, disorder-model, grid-resolution, and bootstrap-scope caveats; no thermodynamic phase boundary is claimed.
+
+## 0.9.5 — independent 1D class-D invariant cross-validation
+
+- Added a real-space periodic/antiperiodic Majorana Pfaffian parity-switch diagnostic for the real spinless Kitaev chain.
+- Added a QR-stabilized signed zero-energy Majorana recurrence transfer diagnostic. Its largest Lyapunov exponent distinguishes topological and trivial candidates in the clean gapped chain; near-zero values remain undefined.
+- Added Stage 15, comparing these independently constructed diagnostics with the open-chain reflection parity on exactly matched disorder-profile prefixes and multiple lengths.
+- Kept scope explicit: real nearest-neighbour pairing, 1D spinless class D, finite-size validation only.
+
+
+## 0.9.7 — focused zero-chemical-potential disorder scaling
+
+- Adds Stage 17, a high-seed-count finite-size study of the zero-energy Majorana Lyapunov exponent at mu=0.
+- Evaluates 64 independent disorder profiles on nested length prefixes, with common standardized profiles rescaled across W.
+- Adds a batched explicit 2x2 QR recurrence checked against the scalar QALC recurrence.
+- Adds paired-seed bootstrap confidence intervals for the W crossing and explicit no-crossing / out-of-scan outcomes.
+- Reports finite-size drift and non-monotone bootstrap curves; no thermodynamic critical disorder is claimed.
+
+## 0.9.8 — matched-variance disorder-distribution robustness
+
+- Adds Stage 18 comparing iid box, iid Gaussian, and stationary Gaussian AR(1) onsite disorder at matched theoretical variance.
+- Reports disorder strength in standard-deviation units and explicitly converts the Stage 17 box half-width convention via W_box = sqrt(3) sigma.
+- Adds nested-prefix, multi-seed batched QR exponents; seed-bootstrap finite-size crossing intervals; paired model-difference bootstrap; and split-half seed-bank checks.
+- Adds finite-ring Pfaffian and open-chain reflection spot checks on identical disorder-profile prefixes, preserving undefined classifications.
+- Reports empirical profile variance and lag-one correlations so the intended ensemble matching is auditable; no universality or thermodynamic-limit claim is made.
+
+
+## 0.9.9
+- Added pole-safe homogeneous/projective Riccati propagation for the zero-energy Majorana recurrence, with log-amplitude accumulation and explicit finite-size classification tolerance.
+- Added binary iid and negative-correlation Gaussian AR(1) disorder generators at matched theoretical variance.
+- Added Stage 19 QR-versus-Riccati cross-checks, paired seed-bootstrap crossing estimates, disorder profile audits, and figures.
+- Explicitly documents that QR and Riccati are distinct numerical implementations of the same recurrence, not independent physical invariants.
+
+
+## 0.10.0 — exact Anderson reduction and weak-disorder theory validation
+
+- Added the exact similarity transformation from the real zero-energy Kitaev Majorana recurrence to the one-dimensional Anderson equation, including the clean Lyapunov offset.
+- Added the generic-energy Born/Thouless coefficient with the disorder power spectrum evaluated at `2k`, including the unit-variance AR(1) spectral density and explicit band-centre, band-edge, and selected commensurability guards.
+- Added Stage 20 direct-Anderson projective propagation, compared against the transformed Kitaev QR calculation on matched profiles and nonzero chemical potentials.
+- Fit finite-window numerical exponents to `c2*sigma^2 + c4*sigma^4`, with paired seed bootstrap intervals.
+- Added optional Numba acceleration with a tested NumPy fallback.
+- Documented the exact derivation, assumptions, literature context, and limits. The stage validates a known asymptotic formula; it does not claim a new localization law or thermodynamic phase boundary.

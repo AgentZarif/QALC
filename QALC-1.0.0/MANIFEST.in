@@ -1,0 +1,69 @@
+include README.md LICENSE CITATION.cff CHANGELOG.md requirements.txt THIRD_PARTY_NOTICES.md TESTED_ENVIRONMENT.md
+include VERSION RELEASE_0.8.6.md RELEASE_0.8.7.md RELEASE_0.9.0.md RELEASE_0.9.1.md RELEASE_0.9.2.md FIG1_architecture.png FIG2_conservation_residuals.png FIG3_surface_invariant_and_gap.png FIG4_radial_probability_localization.png FIG3_surface_sweep.csv finite_size_convergence.csv stage3_validation.json stage5_validation.json stage6_sweep.csv stage6_surface_sweep.csv stage6_near_gap_states.csv stage6_surface_face_flux.csv stage6_validation.json stage6_surface_validation.json stage7_api_smoke.json stage7_figure_validation.json stage7_validation.json topology_validation.json stage6_surface_chern_gap.png
+recursive-include docs *.md *.txt
+recursive-include examples *.py *.json
+recursive-include figures *.png
+recursive-include data *.csv *.json
+include qalc_hamiltonian.py qalc_modeling.py qalc_basis.py qalc_physics.py qalc_symmetry.py qalc_bdg.py qalc_superconducting_topology.py qalc_class_d.py stage9_superconducting_topology.py stage10_class_d_research.py qalc_statistics.py stage11_statistical_audit.py
+include test_qalc.py test_bdg.py test_superconducting_topology.py test_class_d.py test_statistics.py test_symmetry.py bdg_validation.py test_stage3.py test_topology.py test_spinful.py test_stage6.py test_surface_topology.py test_hamiltonian.py test_modeling.py test_basis.py test_physics.py
+recursive-include reports *.txt *.log
+
+include spinful_bdg_validation.py
+
+include qalc_transfer_matrix.py stage12_transfer_matrix.py test_transfer_matrix.py RELEASE_0.9.2.md docs/TRANSFER_MATRIX.md
+recursive-include data/stage12 *
+recursive-include reports *stage12*
+
+# Class-D scattering (0.9.3) and independent 1D reflection audit (0.9.4)
+include qalc_scattering.py stage13_scattering_audit.py stage14_kitaev_reflection_audit.py
+include test_scattering.py test_kitaev_scattering.py test_stage14_audit.py
+include RELEASE_0.9.3.md RELEASE_0.9.4.md docs/SCATTERING.md
+include reports/STAGE14_REPORT.md
+recursive-include data/stage13 *
+recursive-include data/stage14 *
+
+# Independent 1D class-D invariant cross-validation (0.9.5)
+include qalc_kitaev_invariants.py stage15_kitaev_threeway_audit.py
+include test_kitaev_invariants.py test_stage15_audit.py
+include RELEASE_0.9.5.md docs/KITAEV_INVARIANTS.md
+recursive-include data/stage15 *.csv *.json
+include QALC_0.9.5_RELEASE_REPORT.md QALC_0.9.5_STAGE15_VALIDATION.json
+recursive-include reports *.md
+
+# Stage 16: bootstrap finite-size scaling for the disordered Kitaev chain
+include stage16_disorder_finite_size.py test_stage16_disorder_finite_size.py test_kitaev_invariant_grid.py
+include QALC_0.9.6_RELEASE_REPORT.md QALC_0.9.6_RELEASE_NOTES.md QALC_0.9.6_STAGE16_VALIDATION.json RELEASE_0.9.6.md
+include qalc_kitaev_invariants.py
+recursive-include data/stage16 *.csv *.json *.png
+include docs/STAGE16_FINITE_SIZE.md
+
+include stage17_mu_zero_collapse.py test_stage17_mu_zero_collapse.py
+recursive-include data/stage17 *.csv *.json *.png
+
+include QALC_0.9.7_RELEASE_REPORT.md QALC_0.9.7_RELEASE_NOTES.md QALC_0.9.7_STAGE17_VALIDATION.json RELEASE_0.9.7.md
+include docs/STAGE17_MU_ZERO_COLLAPSE.md
+include RELEASE_0.9.8.md
+include docs/STAGE18_DISORDER_UNIVERSALITY.md
+include data/stage18/*.csv data/stage18/*.json data/stage18/*.png
+
+include test_stage18_disorder_universality.py stage18_disorder_universality.py
+
+# Stage 19: projective Riccati cross-check and binary/signed-correlation disorder ensembles
+include stage19_riccati_disorder.py test_stage19_riccati_disorder.py test_kitaev_riccati.py qalc_kitaev_invariants.py
+include RELEASE_0.9.9.md QALC_0.9.9_RELEASE_REPORT.md QALC_0.9.9_RELEASE_NOTES.md
+recursive-include data/stage19 *.csv *.json *.png
+include docs/STAGE19_RICCATI_DISORDER.md
+
+
+# Stage 20: exact Kitaev-to-Anderson reduction and weak-disorder comparison
+include qalc_anderson_perturbation.py stage20_anderson_weak_disorder.py test_anderson_perturbation.py
+include RELEASE_0.10.0.md QALC_0.10.0_RELEASE_REPORT.md QALC_0.10.0_RELEASE_NOTES.md QALC_0.10.0_VALIDATION.json
+include docs/ANDERSON_REDUCTION.md
+recursive-include data/stage20 *.csv *.json *.png
+
+# Stable 1.0.0 release record and reproducibility/audit supplements
+include RELEASE_1.0.0.md
+recursive-include audit *.py *.json
+recursive-include paper *.md
+
+include PUBLISHING.md publish_to_github.ps1

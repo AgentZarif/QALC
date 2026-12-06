@@ -1,0 +1,166 @@
+{
+  "stage": 20,
+  "status": "completed",
+  "model": "real spinless Kitaev chain, mapped to 1D Anderson equation",
+  "hopping": 1.0,
+  "pairing": 0.5,
+  "effective_anderson_hopping": 0.8660254037844386,
+  "clean_majorana_offset": -0.5493061443340549,
+  "lengths": [
+    4096,
+    8192,
+    16384
+  ],
+  "sigmas": [
+    0.025,
+    0.04,
+    0.055,
+    0.07,
+    0.085,
+    0.1,
+    0.12,
+    0.14
+  ],
+  "seeds": [
+    4101,
+    4102,
+    4103,
+    4104,
+    4105,
+    4106,
+    4107,
+    4108,
+    4109,
+    4110,
+    4111,
+    4112,
+    4113,
+    4114,
+    4115,
+    4116,
+    4117,
+    4118,
+    4119,
+    4120,
+    4121,
+    4122,
+    4123,
+    4124,
+    4125,
+    4126,
+    4127,
+    4128,
+    4129,
+    4130,
+    4131,
+    4132,
+    4133,
+    4134,
+    4135,
+    4136,
+    4137,
+    4138,
+    4139,
+    4140,
+    4141,
+    4142,
+    4143,
+    4144,
+    4145,
+    4146,
+    4147,
+    4148,
+    4149,
+    4150,
+    4151,
+    4152,
+    4153,
+    4154,
+    4155,
+    4156,
+    4157,
+    4158,
+    4159,
+    4160,
+    4161,
+    4162,
+    4163,
+    4164
+  ],
+  "chemical_potentials": [
+    0.8104782126755806,
+    0.9142552452360596,
+    1.2626106998176314
+  ],
+  "k_over_pi_values": [
+    0.655,
+    0.677,
+    0.76
+  ],
+  "models": [
+    {
+      "name": "box_iid",
+      "kind": "box_iid",
+      "rho": null
+    },
+    {
+      "name": "gaussian_iid",
+      "kind": "gaussian_iid",
+      "rho": null
+    },
+    {
+      "name": "binary_iid",
+      "kind": "binary_iid",
+      "rho": null
+    },
+    {
+      "name": "gaussian_ar1_rho_p0p5",
+      "kind": "gaussian_ar1",
+      "rho": 0.5
+    },
+    {
+      "name": "gaussian_ar1_rho_p0p8",
+      "kind": "gaussian_ar1",
+      "rho": 0.8
+    },
+    {
+      "name": "gaussian_ar1_rho_m0p5",
+      "kind": "gaussian_ar1",
+      "rho": -0.5
+    },
+    {
+      "name": "gaussian_ar1_rho_m0p8",
+      "kind": "gaussian_ar1",
+      "rho": -0.8
+    }
+  ],
+  "counts": {
+    "transfer_samples": 32256,
+    "summary_rows": 504,
+    "born_rows": 21,
+    "fit_rows": 21,
+    "mapping_rows": 504
+  },
+  "execution": {
+    "numba_acceleration_available": true,
+    "kernel": "numba"
+  },
+  "max_abs_mapping_residual": 0.0002497464835493358,
+  "formula": "gamma_A = sigma^2 S(2k)/(8 J^2 sin(k)^2) + o(sigma^2)",
+  "caveats": [
+    "The leading Born expression is used only at generic in-band wave numbers; exact band-centre, band-edge, and low-denominator commensurability anomalies are excluded.",
+    "The Born prediction is the leading c2*sigma^2 term; the numerical fit includes a finite-window c4*sigma^4 correction.",
+    "The numerical direct-Anderson and Majorana calculations are related by an exact similarity transform and are an implementation audit, not independent physical invariants.",
+    "Finite-length ensemble data do not establish a disorder-driven thermodynamic phase boundary or universality class."
+  ],
+  "outputs": {
+    "raw_csv": "data/stage20/stage20_anderson_ensemble.csv",
+    "summary_csv": "data/stage20/stage20_lyapunov_summary.csv",
+    "theory_csv": "data/stage20/stage20_born_predictions.csv",
+    "fit_csv": "data/stage20/stage20_weak_disorder_fits.csv",
+    "profile_csv": "data/stage20/stage20_profile_audit.csv",
+    "mapping_csv": "data/stage20/stage20_mapping_audit.csv",
+    "figure": "data/stage20/stage20_born_vs_numerics.png",
+    "coefficient_figure": "data/stage20/stage20_weak_disorder_coefficient.png"
+  }
+}

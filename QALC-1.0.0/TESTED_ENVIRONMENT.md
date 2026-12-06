@@ -1,0 +1,28 @@
+# Tested environment
+
+QALC 0.9.5 release validation was performed in:
+
+- Python 3.13.5
+- NumPy 2.3.5
+- SciPy 1.17.0
+- SymPy 1.14.0
+- setuptools 82.0.1
+
+The full unittest suite passed 244/244 tests. Stage 15 ran 72 matched finite-chain samples; all 58 samples where reflection, Pfaffian, and transfer indices were all defined agreed, and all 18 clean analytic comparisons matched. See `QALC_0.9.5_RELEASE_REPORT.md` for the residuals and scope limitations.
+
+This is a tested configuration, not a claim that every supported Python version or dependency combination has been exercised.
+
+
+## QALC 0.10.0 validation
+
+Stage 20 was run with Python 3.13.5, NumPy 2.3.5, SciPy 1.17.0, Matplotlib from the project environment, and optional Numba acceleration. The complete unified `unittest` suite passed 281/281 tests. The NumPy fallback is separately compared with the Numba kernel by a regression test. Package extraction and installation checks are recorded in `QALC_0.10.0_RELEASE_REPORT.md`.
+
+
+## QALC 1.0.0 release validation
+
+Local validation was performed on Python 3.13.5, NumPy 2.3.5, SciPy 1.17.0, SymPy 1.14.0, Matplotlib 3.10.8, Numba 0.65.1, and setuptools 82.0.1. The complete stdlib `unittest` runner passed **284/284 tests**; pytest independently reported **284 passed and 53 subtests passed**. The Stage 20 full driver regenerated its raw ensemble, fit table, mapping audit, and Lyapunov summary exactly at serialized precision. The independent audit script reproduced 4,032 selected observations with maximum absolute difference `4.856e-14` and independently recovered the 20/21 Born-coefficient interval-containment result.
+
+The 1.0.0 wheel was built without dependency resolution, installed into an isolated target directory, and its package imports and Stage 20 functions were smoke-tested. GitHub Actions is configured for Python 3.10–3.13; hosted CI has not yet run, so cross-version validation remains pending.
+
+
+The GitHub Actions workflow defines a Python 3.10–3.13 matrix. Those hosted jobs have not yet run; only the local Python 3.13.5 environment is claimed as tested.

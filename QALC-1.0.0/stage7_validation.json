@@ -1,0 +1,171 @@
+{
+  "stage": 7,
+  "status": "SOFTWARE_DELIVERABLES_COMPLETE_WITH_SCIENTIFIC_SCOPE_LIMITATIONS",
+  "units": {
+    "hbar": 1,
+    "energy": "eV",
+    "length": "lattice units",
+    "time": "eV^-1"
+  },
+  "figures": [
+    {
+      "file": "FIG1_architecture.png",
+      "description": "QALC module architecture and interfaces"
+    },
+    {
+      "file": "FIG2_conservation_residuals.png",
+      "description": "Norm and energy residuals versus time over 10,000 Cayley steps"
+    },
+    {
+      "file": "FIG3_surface_invariant_and_gap.png",
+      "description": "Outer-surface spinor line-bundle Chern number and local exchange gap; not a 3D bulk invariant"
+    },
+    {
+      "file": "FIG4_radial_probability_localization.png",
+      "description": "Projector-derived near-Fermi radial shell probabilities and localization metrics from the original 3D Peierls cluster"
+    }
+  ],
+  "figure_validation": {
+    "FIG2": {
+      "steps": 10000,
+      "dt_eV_inverse": 0.001,
+      "n_sites": 16,
+      "hopping_eV": 0.2,
+      "onsite_eV": 0.5,
+      "rng_seed": 2026,
+      "initial_energy_eV": 0.6325791433275878,
+      "completed": true,
+      "factorization_count": 1,
+      "max_norm_residual": 3.19300141882195e-13,
+      "max_energy_residual_eV": 2.384759056894836e-13,
+      "max_relative_energy_residual": 3.7698983313774283e-13,
+      "sentinel_norm_tolerance": 1e-10,
+      "sentinel_relative_energy_tolerance": 1e-08,
+      "raw_trace_points": 10001
+    },
+    "FIG3": {
+      "records": 93,
+      "undefined_gap_closing_records": 6,
+      "scope": "outer-surface spinor line bundle only; full 3D bulk Chern remains UNDEFINED"
+    },
+    "FIG4": {
+      "zero_field_radial_reference": [
+        {
+          "order": 1,
+          "N": 13,
+          "field": 0.0,
+          "spectral_gap_eV": 3.2360679774997854,
+          "shell_weights": [
+            7.915443380437339e-33,
+            1.0
+          ],
+          "radial_participation_ratio": 1.0,
+          "surface_enrichment": 1.0833333333333333,
+          "surface_weight": 1.0,
+          "selected_state_count": 5,
+          "topology_status": "UNDEFINED_3D_GEOMETRY"
+        },
+        {
+          "order": 2,
+          "N": 55,
+          "field": 0.0,
+          "spectral_gap_eV": 0.907874760793222,
+          "shell_weights": [
+            7.019346403372071e-33,
+            0.28049973348712415,
+            0.7195002665128758
+          ],
+          "radial_participation_ratio": 1.6768374290762817,
+          "surface_enrichment": 0.9422027299573373,
+          "surface_weight": 0.7195002665128758,
+          "selected_state_count": 8,
+          "topology_status": "UNDEFINED_3D_GEOMETRY"
+        },
+        {
+          "order": 3,
+          "N": 147,
+          "field": 0.0,
+          "spectral_gap_eV": 0.38727956347740927,
+          "shell_weights": [
+            4.432023598424768e-32,
+            0.31681295395635833,
+            0.3438181933943144,
+            0.3393688526493271
+          ],
+          "radial_participation_ratio": 2.996231196114977,
+          "surface_enrichment": 0.5422524058635987,
+          "surface_weight": 0.3393688526493271,
+          "selected_state_count": 6,
+          "topology_status": "UNDEFINED_3D_GEOMETRY"
+        }
+      ],
+      "interpretation": "Larger clusters at B=0 have surface enrichment below 1; robust topological boundary localization is not established."
+    }
+  },
+  "api_smoke_tests": {
+    "GET /health": {
+      "status_code": 200,
+      "status": "ok"
+    },
+    "POST /simulate periodic_chain": {
+      "status_code": 200,
+      "completed": true
+    },
+    "POST /simulate mackay_peierls": {
+      "status_code": 200,
+      "topology_status": "UNDEFINED"
+    },
+    "POST /simulate surface_texture": {
+      "status_code": 200,
+      "surface_chern": 1
+    },
+    "POST /simulate sentinel halt": {
+      "status_code": 422,
+      "code": "norm_conservation"
+    },
+    "POST /simulate texture gap closing": {
+      "status_code": 422,
+      "code": "physical_model_invalid"
+    },
+    "POST /simulate nonfinite request": {
+      "status_code": 422,
+      "sanitized": true
+    }
+  },
+  "unified_test_suite": {
+    "command": "python test_qalc.py",
+    "total_tests": 57,
+    "passed": 57,
+    "failures": 0,
+    "errors": 0,
+    "exit_code": 0,
+    "prior_stage_regression_tests": 43,
+    "stage7_and_T14_T15_integration_tests": 14
+  },
+  "acceptance_status": {
+    "T1_T13": "PASS \u2014 inherited test suite passed",
+    "T14": "PARTIAL \u2014 surface spinor line-bundle invariant remains +1 across the three tested sizes in the nontrivial region; the original full 3D Mackay bulk invariant remains UNDEFINED.",
+    "T15": "MEASURED_NULL \u2014 radial participation and surface enrichment quantified; the larger clusters do not show robust surface enhancement in the tested reference sweep, and no topological boundary state is claimed.",
+    "FIG1": "PASS \u2014 architecture diagram generated",
+    "FIG2": "PASS \u2014 10,000 Cayley steps; norm drift below 1e-12 and energy drift below 1e-10 eV",
+    "FIG3": "PASS WITH SCOPE WARNING \u2014 surface spinor line-bundle Chern number and local exchange gap plotted; full 3D bulk Chern remains UNDEFINED",
+    "FIG4": "PASS \u2014 projector-derived radial shell probabilities and quantitative localization metrics plotted",
+    "API": "PASS \u2014 GET /health, POST /simulate, Pydantic validation and structured HTTP 422 sentinel halts",
+    "STRICT_JSON": "PASS \u2014 successful outputs are strict-JSON round-tripped and non-finite validation inputs are sanitized"
+  },
+  "not_verified": [
+    "The original full 3D Mackay Peierls graph has no established invariant from QALC Stage 4; 2D Bott/local-Chern/localizer outputs remain UNDEFINED for that graph.",
+    "The surface spinor line-bundle Chern number is not a quantized electronic Hall conductance or proof of a Chern-insulating energy gap.",
+    "The finite cluster radial sweep does not establish topological boundary localization.",
+    "API authentication, rate limiting, deployment hardening, and asynchronous job handling are not implemented."
+  ],
+  "clean_extraction_verification": {
+    "status": "PASS",
+    "tests_passed": 57,
+    "failures": 0,
+    "errors": 0,
+    "command": "OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python test_qalc.py",
+    "elapsed_seconds": 10.087,
+    "note": "The same 57-test suite passed from a fresh extraction of QALC_stage7_bundle.zip."
+  }
+}

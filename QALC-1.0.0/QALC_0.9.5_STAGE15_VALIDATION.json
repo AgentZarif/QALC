@@ -1,0 +1,655 @@
+{
+  "clean_analytic_checks": {
+    "pfaffian_matches_analytic": 18,
+    "reflection_matches_analytic": 18,
+    "samples": 18,
+    "transfer_matches_analytic": 18
+  },
+  "counts": {
+    "all_three_agree": 58,
+    "all_three_defined": 58,
+    "groups_agree_at_every_length": 17,
+    "pfaffian_defined": 72,
+    "reflection_defined": 58,
+    "samples": 72,
+    "three_way_agreement_rate_when_all_defined": 1.0,
+    "three_way_convergence_groups": 24,
+    "transfer_defined": 67
+  },
+  "interpretation": "This is a finite-size consistency audit on a real, nearest-neighbour, spinless Kitaev chain. Reflection uses an open two-lead sample; the Pfaffian method compares a periodic ring with an antiperiodic ring; the signed transfer method uses the zero-energy Majorana recurrence. Their agreement on a matched sample is stronger cross-validation than comparing multiple outputs from one solver, but finite-length agreement does not establish a thermodynamic disorder phase diagram.",
+  "length_convergence": [
+    {
+      "all_three_agree_at_every_length": true,
+      "chemical_potential": -3.0,
+      "disorder_amplitude": 0.0,
+      "majorana_transfer_index_by_length": {
+        "32": 1,
+        "48": 1,
+        "64": 1
+      },
+      "majorana_transfer_index_stable_when_defined": true,
+      "pfaffian_parity_switch_index_by_length": {
+        "32": 1,
+        "48": 1,
+        "64": 1
+      },
+      "pfaffian_parity_switch_index_stable_when_defined": true,
+      "reflection_index_by_length": {
+        "32": 1,
+        "48": 1,
+        "64": 1
+      },
+      "reflection_index_stable_when_defined": true,
+      "seed": 11
+    },
+    {
+      "all_three_agree_at_every_length": true,
+      "chemical_potential": -3.0,
+      "disorder_amplitude": 0.0,
+      "majorana_transfer_index_by_length": {
+        "32": 1,
+        "48": 1,
+        "64": 1
+      },
+      "majorana_transfer_index_stable_when_defined": true,
+      "pfaffian_parity_switch_index_by_length": {
+        "32": 1,
+        "48": 1,
+        "64": 1
+      },
+      "pfaffian_parity_switch_index_stable_when_defined": true,
+      "reflection_index_by_length": {
+        "32": 1,
+        "48": 1,
+        "64": 1
+      },
+      "reflection_index_stable_when_defined": true,
+      "seed": 23
+    },
+    {
+      "all_three_agree_at_every_length": true,
+      "chemical_potential": -3.0,
+      "disorder_amplitude": 0.0,
+      "majorana_transfer_index_by_length": {
+        "32": 1,
+        "48": 1,
+        "64": 1
+      },
+      "majorana_transfer_index_stable_when_defined": true,
+      "pfaffian_parity_switch_index_by_length": {
+        "32": 1,
+        "48": 1,
+        "64": 1
+      },
+      "pfaffian_parity_switch_index_stable_when_defined": true,
+      "reflection_index_by_length": {
+        "32": 1,
+        "48": 1,
+        "64": 1
+      },
+      "reflection_index_stable_when_defined": true,
+      "seed": 37
+    },
+    {
+      "all_three_agree_at_every_length": true,
+      "chemical_potential": -3.0,
+      "disorder_amplitude": 0.5,
+      "majorana_transfer_index_by_length": {
+        "32": 1,
+        "48": 1,
+        "64": 1
+      },
+      "majorana_transfer_index_stable_when_defined": true,
+      "pfaffian_parity_switch_index_by_length": {
+        "32": 1,
+        "48": 1,
+        "64": 1
+      },
+      "pfaffian_parity_switch_index_stable_when_defined": true,
+      "reflection_index_by_length": {
+        "32": 1,
+        "48": 1,
+        "64": 1
+      },
+      "reflection_index_stable_when_defined": true,
+      "seed": 11
+    },
+    {
+      "all_three_agree_at_every_length": true,
+      "chemical_potential": -3.0,
+      "disorder_amplitude": 0.5,
+      "majorana_transfer_index_by_length": {
+        "32": 1,
+        "48": 1,
+        "64": 1
+      },
+      "majorana_transfer_index_stable_when_defined": true,
+      "pfaffian_parity_switch_index_by_length": {
+        "32": 1,
+        "48": 1,
+        "64": 1
+      },
+      "pfaffian_parity_switch_index_stable_when_defined": true,
+      "reflection_index_by_length": {
+        "32": 1,
+        "48": 1,
+        "64": 1
+      },
+      "reflection_index_stable_when_defined": true,
+      "seed": 23
+    },
+    {
+      "all_three_agree_at_every_length": true,
+      "chemical_potential": -3.0,
+      "disorder_amplitude": 0.5,
+      "majorana_transfer_index_by_length": {
+        "32": 1,
+        "48": 1,
+        "64": 1
+      },
+      "majorana_transfer_index_stable_when_defined": true,
+      "pfaffian_parity_switch_index_by_length": {
+        "32": 1,
+        "48": 1,
+        "64": 1
+      },
+      "pfaffian_parity_switch_index_stable_when_defined": true,
+      "reflection_index_by_length": {
+        "32": 1,
+        "48": 1,
+        "64": 1
+      },
+      "reflection_index_stable_when_defined": true,
+      "seed": 37
+    },
+    {
+      "all_three_agree_at_every_length": true,
+      "chemical_potential": -3.0,
+      "disorder_amplitude": 2.0,
+      "majorana_transfer_index_by_length": {
+        "32": 1,
+        "48": 1,
+        "64": 1
+      },
+      "majorana_transfer_index_stable_when_defined": true,
+      "pfaffian_parity_switch_index_by_length": {
+        "32": 1,
+        "48": 1,
+        "64": 1
+      },
+      "pfaffian_parity_switch_index_stable_when_defined": true,
+      "reflection_index_by_length": {
+        "32": 1,
+        "48": 1,
+        "64": 1
+      },
+      "reflection_index_stable_when_defined": true,
+      "seed": 11
+    },
+    {
+      "all_three_agree_at_every_length": true,
+      "chemical_potential": -3.0,
+      "disorder_amplitude": 2.0,
+      "majorana_transfer_index_by_length": {
+        "32": 1,
+        "48": 1,
+        "64": 1
+      },
+      "majorana_transfer_index_stable_when_defined": true,
+      "pfaffian_parity_switch_index_by_length": {
+        "32": 1,
+        "48": 1,
+        "64": 1
+      },
+      "pfaffian_parity_switch_index_stable_when_defined": true,
+      "reflection_index_by_length": {
+        "32": 1,
+        "48": 1,
+        "64": 1
+      },
+      "reflection_index_stable_when_defined": true,
+      "seed": 23
+    },
+    {
+      "all_three_agree_at_every_length": true,
+      "chemical_potential": -3.0,
+      "disorder_amplitude": 2.0,
+      "majorana_transfer_index_by_length": {
+        "32": 1,
+        "48": 1,
+        "64": 1
+      },
+      "majorana_transfer_index_stable_when_defined": true,
+      "pfaffian_parity_switch_index_by_length": {
+        "32": 1,
+        "48": 1,
+        "64": 1
+      },
+      "pfaffian_parity_switch_index_stable_when_defined": true,
+      "reflection_index_by_length": {
+        "32": 1,
+        "48": 1,
+        "64": 1
+      },
+      "reflection_index_stable_when_defined": true,
+      "seed": 37
+    },
+    {
+      "all_three_agree_at_every_length": false,
+      "chemical_potential": -3.0,
+      "disorder_amplitude": 3.5,
+      "majorana_transfer_index_by_length": {
+        "32": 1,
+        "48": 1,
+        "64": 1
+      },
+      "majorana_transfer_index_stable_when_defined": true,
+      "pfaffian_parity_switch_index_by_length": {
+        "32": 1,
+        "48": 1,
+        "64": 1
+      },
+      "pfaffian_parity_switch_index_stable_when_defined": true,
+      "reflection_index_by_length": {
+        "32": 1,
+        "48": null,
+        "64": null
+      },
+      "reflection_index_stable_when_defined": false,
+      "seed": 11
+    },
+    {
+      "all_three_agree_at_every_length": true,
+      "chemical_potential": -3.0,
+      "disorder_amplitude": 3.5,
+      "majorana_transfer_index_by_length": {
+        "32": 1,
+        "48": 1,
+        "64": 1
+      },
+      "majorana_transfer_index_stable_when_defined": true,
+      "pfaffian_parity_switch_index_by_length": {
+        "32": 1,
+        "48": 1,
+        "64": 1
+      },
+      "pfaffian_parity_switch_index_stable_when_defined": true,
+      "reflection_index_by_length": {
+        "32": 1,
+        "48": 1,
+        "64": 1
+      },
+      "reflection_index_stable_when_defined": true,
+      "seed": 23
+    },
+    {
+      "all_three_agree_at_every_length": false,
+      "chemical_potential": -3.0,
+      "disorder_amplitude": 3.5,
+      "majorana_transfer_index_by_length": {
+        "32": 1,
+        "48": 1,
+        "64": 1
+      },
+      "majorana_transfer_index_stable_when_defined": true,
+      "pfaffian_parity_switch_index_by_length": {
+        "32": 1,
+        "48": 1,
+        "64": 1
+      },
+      "pfaffian_parity_switch_index_stable_when_defined": true,
+      "reflection_index_by_length": {
+        "32": null,
+        "48": 1,
+        "64": 1
+      },
+      "reflection_index_stable_when_defined": false,
+      "seed": 37
+    },
+    {
+      "all_three_agree_at_every_length": true,
+      "chemical_potential": -1.0,
+      "disorder_amplitude": 0.0,
+      "majorana_transfer_index_by_length": {
+        "32": -1,
+        "48": -1,
+        "64": -1
+      },
+      "majorana_transfer_index_stable_when_defined": true,
+      "pfaffian_parity_switch_index_by_length": {
+        "32": -1,
+        "48": -1,
+        "64": -1
+      },
+      "pfaffian_parity_switch_index_stable_when_defined": true,
+      "reflection_index_by_length": {
+        "32": -1,
+        "48": -1,
+        "64": -1
+      },
+      "reflection_index_stable_when_defined": true,
+      "seed": 11
+    },
+    {
+      "all_three_agree_at_every_length": true,
+      "chemical_potential": -1.0,
+      "disorder_amplitude": 0.0,
+      "majorana_transfer_index_by_length": {
+        "32": -1,
+        "48": -1,
+        "64": -1
+      },
+      "majorana_transfer_index_stable_when_defined": true,
+      "pfaffian_parity_switch_index_by_length": {
+        "32": -1,
+        "48": -1,
+        "64": -1
+      },
+      "pfaffian_parity_switch_index_stable_when_defined": true,
+      "reflection_index_by_length": {
+        "32": -1,
+        "48": -1,
+        "64": -1
+      },
+      "reflection_index_stable_when_defined": true,
+      "seed": 23
+    },
+    {
+      "all_three_agree_at_every_length": true,
+      "chemical_potential": -1.0,
+      "disorder_amplitude": 0.0,
+      "majorana_transfer_index_by_length": {
+        "32": -1,
+        "48": -1,
+        "64": -1
+      },
+      "majorana_transfer_index_stable_when_defined": true,
+      "pfaffian_parity_switch_index_by_length": {
+        "32": -1,
+        "48": -1,
+        "64": -1
+      },
+      "pfaffian_parity_switch_index_stable_when_defined": true,
+      "reflection_index_by_length": {
+        "32": -1,
+        "48": -1,
+        "64": -1
+      },
+      "reflection_index_stable_when_defined": true,
+      "seed": 37
+    },
+    {
+      "all_three_agree_at_every_length": true,
+      "chemical_potential": -1.0,
+      "disorder_amplitude": 0.5,
+      "majorana_transfer_index_by_length": {
+        "32": -1,
+        "48": -1,
+        "64": -1
+      },
+      "majorana_transfer_index_stable_when_defined": true,
+      "pfaffian_parity_switch_index_by_length": {
+        "32": -1,
+        "48": -1,
+        "64": -1
+      },
+      "pfaffian_parity_switch_index_stable_when_defined": true,
+      "reflection_index_by_length": {
+        "32": -1,
+        "48": -1,
+        "64": -1
+      },
+      "reflection_index_stable_when_defined": true,
+      "seed": 11
+    },
+    {
+      "all_three_agree_at_every_length": true,
+      "chemical_potential": -1.0,
+      "disorder_amplitude": 0.5,
+      "majorana_transfer_index_by_length": {
+        "32": -1,
+        "48": -1,
+        "64": -1
+      },
+      "majorana_transfer_index_stable_when_defined": true,
+      "pfaffian_parity_switch_index_by_length": {
+        "32": -1,
+        "48": -1,
+        "64": -1
+      },
+      "pfaffian_parity_switch_index_stable_when_defined": true,
+      "reflection_index_by_length": {
+        "32": -1,
+        "48": -1,
+        "64": -1
+      },
+      "reflection_index_stable_when_defined": true,
+      "seed": 23
+    },
+    {
+      "all_three_agree_at_every_length": true,
+      "chemical_potential": -1.0,
+      "disorder_amplitude": 0.5,
+      "majorana_transfer_index_by_length": {
+        "32": -1,
+        "48": -1,
+        "64": -1
+      },
+      "majorana_transfer_index_stable_when_defined": true,
+      "pfaffian_parity_switch_index_by_length": {
+        "32": -1,
+        "48": -1,
+        "64": -1
+      },
+      "pfaffian_parity_switch_index_stable_when_defined": true,
+      "reflection_index_by_length": {
+        "32": -1,
+        "48": -1,
+        "64": -1
+      },
+      "reflection_index_stable_when_defined": true,
+      "seed": 37
+    },
+    {
+      "all_three_agree_at_every_length": true,
+      "chemical_potential": -1.0,
+      "disorder_amplitude": 2.0,
+      "majorana_transfer_index_by_length": {
+        "32": -1,
+        "48": -1,
+        "64": -1
+      },
+      "majorana_transfer_index_stable_when_defined": true,
+      "pfaffian_parity_switch_index_by_length": {
+        "32": -1,
+        "48": -1,
+        "64": -1
+      },
+      "pfaffian_parity_switch_index_stable_when_defined": true,
+      "reflection_index_by_length": {
+        "32": -1,
+        "48": -1,
+        "64": -1
+      },
+      "reflection_index_stable_when_defined": true,
+      "seed": 11
+    },
+    {
+      "all_three_agree_at_every_length": false,
+      "chemical_potential": -1.0,
+      "disorder_amplitude": 2.0,
+      "majorana_transfer_index_by_length": {
+        "32": -1,
+        "48": -1,
+        "64": -1
+      },
+      "majorana_transfer_index_stable_when_defined": true,
+      "pfaffian_parity_switch_index_by_length": {
+        "32": -1,
+        "48": -1,
+        "64": -1
+      },
+      "pfaffian_parity_switch_index_stable_when_defined": true,
+      "reflection_index_by_length": {
+        "32": null,
+        "48": -1,
+        "64": -1
+      },
+      "reflection_index_stable_when_defined": false,
+      "seed": 23
+    },
+    {
+      "all_three_agree_at_every_length": false,
+      "chemical_potential": -1.0,
+      "disorder_amplitude": 2.0,
+      "majorana_transfer_index_by_length": {
+        "32": -1,
+        "48": -1,
+        "64": -1
+      },
+      "majorana_transfer_index_stable_when_defined": true,
+      "pfaffian_parity_switch_index_by_length": {
+        "32": -1,
+        "48": -1,
+        "64": -1
+      },
+      "pfaffian_parity_switch_index_stable_when_defined": true,
+      "reflection_index_by_length": {
+        "32": null,
+        "48": -1,
+        "64": -1
+      },
+      "reflection_index_stable_when_defined": false,
+      "seed": 37
+    },
+    {
+      "all_three_agree_at_every_length": false,
+      "chemical_potential": -1.0,
+      "disorder_amplitude": 3.5,
+      "majorana_transfer_index_by_length": {
+        "32": 1,
+        "48": null,
+        "64": null
+      },
+      "majorana_transfer_index_stable_when_defined": false,
+      "pfaffian_parity_switch_index_by_length": {
+        "32": 1,
+        "48": -1,
+        "64": -1
+      },
+      "pfaffian_parity_switch_index_stable_when_defined": false,
+      "reflection_index_by_length": {
+        "32": null,
+        "48": null,
+        "64": null
+      },
+      "reflection_index_stable_when_defined": false,
+      "seed": 11
+    },
+    {
+      "all_three_agree_at_every_length": false,
+      "chemical_potential": -1.0,
+      "disorder_amplitude": 3.5,
+      "majorana_transfer_index_by_length": {
+        "32": null,
+        "48": null,
+        "64": -1
+      },
+      "majorana_transfer_index_stable_when_defined": false,
+      "pfaffian_parity_switch_index_by_length": {
+        "32": 1,
+        "48": -1,
+        "64": -1
+      },
+      "pfaffian_parity_switch_index_stable_when_defined": false,
+      "reflection_index_by_length": {
+        "32": null,
+        "48": null,
+        "64": null
+      },
+      "reflection_index_stable_when_defined": false,
+      "seed": 23
+    },
+    {
+      "all_three_agree_at_every_length": false,
+      "chemical_potential": -1.0,
+      "disorder_amplitude": 3.5,
+      "majorana_transfer_index_by_length": {
+        "32": null,
+        "48": -1,
+        "64": -1
+      },
+      "majorana_transfer_index_stable_when_defined": false,
+      "pfaffian_parity_switch_index_by_length": {
+        "32": 1,
+        "48": -1,
+        "64": -1
+      },
+      "pfaffian_parity_switch_index_stable_when_defined": false,
+      "reflection_index_by_length": {
+        "32": null,
+        "48": null,
+        "64": null
+      },
+      "reflection_index_stable_when_defined": false,
+      "seed": 37
+    }
+  ],
+  "pairwise_agreement": {
+    "pfaffian_parity_switch_index__vs__majorana_transfer_index": {
+      "agreements": 67,
+      "defined_comparisons": 67
+    },
+    "reflection_index__vs__majorana_transfer_index": {
+      "agreements": 58,
+      "defined_comparisons": 58
+    },
+    "reflection_index__vs__pfaffian_parity_switch_index": {
+      "agreements": 58,
+      "defined_comparisons": 58
+    }
+  },
+  "parameters": {
+    "chemical_potentials": [
+      -3.0,
+      -1.0
+    ],
+    "disorder_amplitudes": [
+      0.0,
+      0.5,
+      2.0,
+      3.5
+    ],
+    "hopping": 1.0,
+    "lead_coupling": 0.8,
+    "lengths": [
+      32,
+      48,
+      64
+    ],
+    "pairing": {
+      "imag": 0.0,
+      "real": 0.5
+    },
+    "pfaffian_tolerance": 1e-11,
+    "profile_matching": "For each seed and disorder amplitude, all three diagnostics use the identical prefix of one generated onsite-disorder sequence.",
+    "seeds": [
+      11,
+      23,
+      37
+    ],
+    "transfer_zero_tolerance": 0.03
+  },
+  "residual_maxima": {
+    "full_scattering_unitarity": 3.9934943570453535e-13,
+    "majorana_transfer_exponent_sum": 8.881784197001252e-16,
+    "pfaffian_hermiticity": 1.6407014221847363e-17,
+    "pfaffian_majorana_skew": 1.6407014221847363e-17,
+    "pfaffian_particle_hole": 0.0,
+    "reflection_particle_hole": 8.779496800635394e-11,
+    "reflection_unitarity": 0.9068654149222407
+  },
+  "scope_warning": "Real pairing, one-dimensional spinless class D, onsite scalar disorder, and finite lengths only. The Pfaffian parity switch and signed recurrence are not generic invariants for arbitrary BdG models, and no 2D bulk-boundary correspondence is claimed.",
+  "stage": 15,
+  "study": "1D Kitaev chain: reflection versus real-space PBC/APBC Pfaffian switch versus signed Majorana transfer exponent"
+}

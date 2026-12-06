@@ -1,0 +1,247 @@
+{
+  "raw_rows": 32256,
+  "unique_sample_keys": 32256,
+  "duplicate_sample_keys": 0,
+  "independent_qr_reproduced_rows": 4032,
+  "independent_qr_max_abs_difference": 4.8559680582149767e-14,
+  "bootstrap": {
+    "comparison_count": 21,
+    "born_inside_seed_bootstrap_95_interval": 20,
+    "comparisons": [
+      {
+        "model": "binary_iid",
+        "k_over_pi": 0.655,
+        "c2_abs_difference": 0.0,
+        "bootstrap_low_abs_difference": 0.0,
+        "bootstrap_high_abs_difference": 0.0,
+        "born_c2": 0.21339023131509643,
+        "bootstrap_low": 0.20490909770227697,
+        "bootstrap_high": 0.23431800113399476,
+        "born_inside_interval": true
+      },
+      {
+        "model": "binary_iid",
+        "k_over_pi": 0.677,
+        "c2_abs_difference": 0.0,
+        "bootstrap_low_abs_difference": 0.0,
+        "bootstrap_high_abs_difference": 0.0,
+        "born_c2": 0.2310389406638884,
+        "bootstrap_low": 0.218518196970138,
+        "bootstrap_high": 0.2511240418513084,
+        "born_inside_interval": true
+      },
+      {
+        "model": "binary_iid",
+        "k_over_pi": 0.76,
+        "c2_abs_difference": 0.0,
+        "bootstrap_low_abs_difference": 0.0,
+        "bootstrap_high_abs_difference": 0.0,
+        "born_c2": 0.3556657719317202,
+        "bootstrap_low": 0.3450437639354889,
+        "bootstrap_high": 0.37896439193667375,
+        "born_inside_interval": true
+      },
+      {
+        "model": "box_iid",
+        "k_over_pi": 0.655,
+        "c2_abs_difference": 0.0,
+        "bootstrap_low_abs_difference": 0.0,
+        "bootstrap_high_abs_difference": 0.0,
+        "born_c2": 0.21339023131509643,
+        "bootstrap_low": 0.19964989097087596,
+        "bootstrap_high": 0.22979503823204164,
+        "born_inside_interval": true
+      },
+      {
+        "model": "box_iid",
+        "k_over_pi": 0.677,
+        "c2_abs_difference": 0.0,
+        "bootstrap_low_abs_difference": 0.0,
+        "bootstrap_high_abs_difference": 0.0,
+        "born_c2": 0.2310389406638884,
+        "bootstrap_low": 0.21969755702653632,
+        "bootstrap_high": 0.25327209745497126,
+        "born_inside_interval": true
+      },
+      {
+        "model": "box_iid",
+        "k_over_pi": 0.76,
+        "c2_abs_difference": 0.0,
+        "bootstrap_low_abs_difference": 0.0,
+        "bootstrap_high_abs_difference": 0.0,
+        "born_c2": 0.3556657719317202,
+        "bootstrap_low": 0.35213848164848466,
+        "bootstrap_high": 0.3860656298087015,
+        "born_inside_interval": true
+      },
+      {
+        "model": "gaussian_ar1_rho_m0p5",
+        "k_over_pi": 0.655,
+        "c2_abs_difference": 0.0,
+        "bootstrap_low_abs_difference": 0.0,
+        "bootstrap_high_abs_difference": 0.0,
+        "born_c2": 0.23264835931224356,
+        "bootstrap_low": 0.22486244136357722,
+        "bootstrap_high": 0.25731160156573957,
+        "born_inside_interval": true
+      },
+      {
+        "model": "gaussian_ar1_rho_m0p5",
+        "k_over_pi": 0.677,
+        "c2_abs_difference": 0.0,
+        "bootstrap_low_abs_difference": 0.0,
+        "bootstrap_high_abs_difference": 0.0,
+        "born_c2": 0.21465589636289836,
+        "bootstrap_low": 0.20209435141844692,
+        "bootstrap_high": 0.23258266370713912,
+        "born_inside_interval": true
+      },
+      {
+        "model": "gaussian_ar1_rho_m0p5",
+        "k_over_pi": 0.76,
+        "c2_abs_difference": 0.0,
+        "bootstrap_low_abs_difference": 0.0,
+        "bootstrap_high_abs_difference": 0.0,
+        "born_c2": 0.2031926076404256,
+        "bootstrap_low": 0.20170601030257287,
+        "bootstrap_high": 0.23198589199825087,
+        "born_inside_interval": true
+      },
+      {
+        "model": "gaussian_ar1_rho_m0p8",
+        "k_over_pi": 0.655,
+        "c2_abs_difference": 0.0,
+        "bootstrap_low_abs_difference": 0.0,
+        "bootstrap_high_abs_difference": 0.0,
+        "born_c2": 0.10371803419614511,
+        "bootstrap_low": 0.08798762039111019,
+        "bootstrap_high": 0.10956046910247536,
+        "born_inside_interval": true
+      },
+      {
+        "model": "gaussian_ar1_rho_m0p8",
+        "k_over_pi": 0.677,
+        "c2_abs_difference": 0.0,
+        "bootstrap_low_abs_difference": 0.0,
+        "bootstrap_high_abs_difference": 0.0,
+        "born_c2": 0.08928208936663919,
+        "bootstrap_low": 0.07778448721190794,
+        "bootstrap_high": 0.09297243630706185,
+        "born_inside_interval": true
+      },
+      {
+        "model": "gaussian_ar1_rho_m0p8",
+        "k_over_pi": 0.76,
+        "c2_abs_difference": 0.0,
+        "bootstrap_low_abs_difference": 0.0,
+        "bootstrap_high_abs_difference": 0.0,
+        "born_c2": 0.07356636893587173,
+        "bootstrap_low": 0.07303771528154554,
+        "bootstrap_high": 0.08695068544489597,
+        "born_inside_interval": true
+      },
+      {
+        "model": "gaussian_ar1_rho_p0p5",
+        "k_over_pi": 0.655,
+        "c2_abs_difference": 0.0,
+        "bootstrap_low_abs_difference": 0.0,
+        "bootstrap_high_abs_difference": 0.0,
+        "born_c2": 0.08831970727308448,
+        "bootstrap_low": 0.07635772087834673,
+        "bootstrap_high": 0.09473908771435556,
+        "born_inside_interval": true
+      },
+      {
+        "model": "gaussian_ar1_rho_p0p5",
+        "k_over_pi": 0.677,
+        "c2_abs_difference": 0.0,
+        "bootstrap_low_abs_difference": 0.0,
+        "bootstrap_high_abs_difference": 0.0,
+        "born_c2": 0.10236500542169517,
+        "bootstrap_low": 0.09405005069870478,
+        "bootstrap_high": 0.11569924864519067,
+        "born_inside_interval": true
+      },
+      {
+        "model": "gaussian_ar1_rho_p0p5",
+        "k_over_pi": 0.76,
+        "c2_abs_difference": 0.0,
+        "bootstrap_low_abs_difference": 0.0,
+        "bootstrap_high_abs_difference": 0.0,
+        "born_c2": 0.22468598283348723,
+        "bootstrap_low": 0.21765920271679812,
+        "bootstrap_high": 0.24529617157111896,
+        "born_inside_interval": true
+      },
+      {
+        "model": "gaussian_ar1_rho_p0p8",
+        "k_over_pi": 0.655,
+        "c2_abs_difference": 0.0,
+        "bootstrap_low_abs_difference": 0.0,
+        "bootstrap_high_abs_difference": 0.0,
+        "born_c2": 0.03025222412125221,
+        "bootstrap_low": 0.0304829501369838,
+        "bootstrap_high": 0.040934960459256764,
+        "born_inside_interval": false
+      },
+      {
+        "model": "gaussian_ar1_rho_p0p8",
+        "k_over_pi": 0.677,
+        "c2_abs_difference": 0.0,
+        "bootstrap_low_abs_difference": 0.0,
+        "bootstrap_high_abs_difference": 0.0,
+        "born_c2": 0.03541711471962243,
+        "bootstrap_low": 0.031150811565272336,
+        "bootstrap_high": 0.04099241134189052,
+        "born_inside_interval": true
+      },
+      {
+        "model": "gaussian_ar1_rho_p0p8",
+        "k_over_pi": 0.76,
+        "c2_abs_difference": 0.0,
+        "bootstrap_low_abs_difference": 0.0,
+        "bootstrap_high_abs_difference": 0.0,
+        "born_c2": 0.08316775121098476,
+        "bootstrap_low": 0.08153804761736003,
+        "bootstrap_high": 0.09988362570506096,
+        "born_inside_interval": true
+      },
+      {
+        "model": "gaussian_iid",
+        "k_over_pi": 0.655,
+        "c2_abs_difference": 0.0,
+        "bootstrap_low_abs_difference": 0.0,
+        "bootstrap_high_abs_difference": 0.0,
+        "born_c2": 0.21339023131509643,
+        "bootstrap_low": 0.19723281010897328,
+        "bootstrap_high": 0.2271258965677798,
+        "born_inside_interval": true
+      },
+      {
+        "model": "gaussian_iid",
+        "k_over_pi": 0.677,
+        "c2_abs_difference": 0.0,
+        "bootstrap_low_abs_difference": 0.0,
+        "bootstrap_high_abs_difference": 0.0,
+        "born_c2": 0.2310389406638884,
+        "bootstrap_low": 0.21377691191630893,
+        "bootstrap_high": 0.2432200511693322,
+        "born_inside_interval": true
+      },
+      {
+        "model": "gaussian_iid",
+        "k_over_pi": 0.76,
+        "c2_abs_difference": 0.0,
+        "bootstrap_low_abs_difference": 0.0,
+        "bootstrap_high_abs_difference": 0.0,
+        "born_c2": 0.3556657719317202,
+        "bootstrap_low": 0.3430101043574401,
+        "bootstrap_high": 0.38514151594405366,
+        "born_inside_interval": true
+      }
+    ],
+    "max_c2_abs_difference": 0.0,
+    "max_bootstrap_bound_abs_difference": 0.0
+  },
+  "interpretation": "The 20/21 interval-containment count is descriptive across 21 separate comparisons. It is not a 95% global coverage guarantee, a p-value, or a multiple-comparison-adjusted test. Bootstrap intervals quantify seed variability conditional on the chosen finite length, fit window, and model; they do not include finite-size bias or asymptotic-model error."
+}

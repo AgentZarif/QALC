@@ -1,0 +1,603 @@
+{
+  "stage": 4,
+  "status": "PASS",
+  "units": {
+    "hbar": 1,
+    "energy": "eV",
+    "length": "lattice units"
+  },
+  "references": {
+    "Bianco_Resta_2011": {
+      "citation": "R. Bianco and R. Resta, Phys. Rev. B 84, 241106(R) (2011)",
+      "doi": "10.1103/PhysRevB.84.241106"
+    },
+    "Baue_Marrazzo_2024": {
+      "citation": "N. Baue and A. Marrazzo, Phys. Rev. B 109, 014206 (2024)",
+      "doi": "10.1103/PhysRevB.109.014206",
+      "arxiv": "2310.15783"
+    },
+    "Toniolo_2022": {
+      "citation": "D. Toniolo, Lett. Math. Phys. 112, 126 (2022)",
+      "doi": "10.1007/s11005-022-01602-6",
+      "note": "The paper explicitly documents a Chern-sign convention that differs from another common convention."
+    },
+    "Bott_Hastings_Loring_2010": {
+      "citation": "M. B. Hastings and T. A. Loring, J. Math. Phys. 51, 015214 (2010)",
+      "doi": "10.1063/1.3274817"
+    },
+    "Spectral_localizer_2020": {
+      "citation": "T. A. Loring and H. Schulz-Baldes, J. Noncommut. Geom. 14, 1-23 (2020)",
+      "doi": "10.4171/JNCG/357"
+    },
+    "QWZ_2006": {
+      "citation": "X.-L. Qi, Y.-S. Wu, and S.-C. Zhang, Phys. Rev. B 74, 085308 (2006)",
+      "doi": "10.1103/PhysRevB.74.085308"
+    },
+    "Haldane_1988": {
+      "citation": "F. D. M. Haldane, Phys. Rev. Lett. 61, 2015 (1988)",
+      "doi": "10.1103/PhysRevLett.61.2015"
+    }
+  },
+  "conventions": {
+    "bott": "+(1/2pi) Im Tr Log(Uy Ux Uy^dag Ux^dag), marker-compatible orientation",
+    "bianco_resta": "-(4pi/A_cell) Im diag(P X (I-P) Y P), published sign",
+    "periodic_lcm": "-(1/2pi) Im diag([P_b1,P_b2] P_Gamma), Baue-Marrazzo 2024",
+    "localizer": "+(1/2) signature with top-right kappa(X+iY), marker-compatible orientation",
+    "fhs": "+ clockwise plaquette Arg/(2pi) for A=i<u|grad u>"
+  },
+  "models": {
+    "QWZ": {
+      "-3.0": {
+        "bloch_fhs_integer": 0,
+        "bloch_fhs_raw": -7.178335218580853e-18,
+        "analytic_chern": 0,
+        "bloch_min_direct_gap_eV": 2.0,
+        "bott": {
+          "index": 0,
+          "raw_value": 8.343434242519746e-16,
+          "defined": true,
+          "reason": null,
+          "occupied_gap": 1.9999999999999982,
+          "min_projected_singular_value_x": 0.9738418959588662,
+          "min_projected_singular_value_y": 0.9738418959588665,
+          "branch_cut_distance": 3.0540649208373893
+        },
+        "periodic_lcm_integrated_marker": -4.7953778620318915e-05,
+        "periodic_lcm_min_overlap_singular_value": 0.9738418959588662,
+        "bianco_resta_open_bulk_average": 0.0006083284738288845,
+        "bianco_resta_open_total_marker": -5.371137562493189e-16,
+        "localizer_scan": {
+          "records": [
+            {
+              "index": 0,
+              "defined": true,
+              "reason": null,
+              "kappa": 0.05,
+              "localizer_gap": 1.100353473541924,
+              "signature": 0,
+              "min_eigenvalue": -4.944488655721891,
+              "max_eigenvalue": 4.934647868652922
+            },
+            {
+              "index": 0,
+              "defined": true,
+              "reason": null,
+              "kappa": 0.1,
+              "localizer_gap": 1.0862178907482996,
+              "signature": 0,
+              "min_eigenvalue": -4.96032143245086,
+              "max_eigenvalue": 4.940675192901227
+            },
+            {
+              "index": 0,
+              "defined": true,
+              "reason": null,
+              "kappa": 0.2,
+              "localizer_gap": 1.0942305290965266,
+              "signature": 0,
+              "min_eigenvalue": -5.005827010629413,
+              "max_eigenvalue": 4.966780127913308
+            },
+            {
+              "index": 0,
+              "defined": true,
+              "reason": null,
+              "kappa": 0.3,
+              "localizer_gap": 1.1258284160394598,
+              "signature": 0,
+              "min_eigenvalue": -5.076684631754286,
+              "max_eigenvalue": 5.018971702540654
+            }
+          ],
+          "stable_index": 0,
+          "stable": true,
+          "reason": null
+        },
+        "bloch_reconstruction_max_matrix_error_eV": 2.887090986124645e-15,
+        "analytic_phase_expectation": "trivial C=0"
+      },
+      "-1.0": {
+        "bloch_fhs_integer": 1,
+        "bloch_fhs_raw": 1.0000000000000004,
+        "analytic_chern": 1,
+        "bloch_min_direct_gap_eV": 1.9999999999999996,
+        "bott": {
+          "index": 1,
+          "raw_value": 1.0000000000000002,
+          "defined": true,
+          "reason": null,
+          "occupied_gap": 1.9999999999999973,
+          "min_projected_singular_value_x": 0.9510565162951526,
+          "min_projected_singular_value_y": 0.9510565162951529,
+          "branch_cut_distance": 2.935283020903679
+        },
+        "periodic_lcm_integrated_marker": 0.9975200939280575,
+        "periodic_lcm_min_overlap_singular_value": 0.9510565162951528,
+        "bianco_resta_open_bulk_average": 0.9968603248247039,
+        "bianco_resta_open_total_marker": 2.2648549702353193e-14,
+        "localizer_scan": {
+          "records": [
+            {
+              "index": 1,
+              "defined": true,
+              "reason": null,
+              "kappa": 0.05,
+              "localizer_gap": 0.18799269066736707,
+              "signature": 2,
+              "min_eigenvalue": -2.962466686249706,
+              "max_eigenvalue": 2.945878788030342
+            },
+            {
+              "index": 1,
+              "defined": true,
+              "reason": null,
+              "kappa": 0.1,
+              "localizer_gap": 0.4360657663258539,
+              "signature": 2,
+              "min_eigenvalue": -2.9890597116373954,
+              "max_eigenvalue": 2.956048761307247
+            },
+            {
+              "index": 1,
+              "defined": true,
+              "reason": null,
+              "kappa": 0.2,
+              "localizer_gap": 0.8452852871824255,
+              "signature": 2,
+              "min_eigenvalue": -3.068494347180408,
+              "max_eigenvalue": 3.0036330928292196
+            },
+            {
+              "index": 1,
+              "defined": true,
+              "reason": null,
+              "kappa": 0.3,
+              "localizer_gap": 0.7757248054439764,
+              "signature": 2,
+              "min_eigenvalue": -3.2101485230719504,
+              "max_eigenvalue": 3.1177737716279057
+            }
+          ],
+          "stable_index": 1,
+          "stable": true,
+          "reason": null
+        },
+        "bloch_reconstruction_max_matrix_error_eV": 2.220446049250313e-15,
+        "analytic_phase_expectation": "nontrivial |C|=1"
+      },
+      "1.0": {
+        "bloch_fhs_integer": -1,
+        "bloch_fhs_raw": -0.9999999999999978,
+        "analytic_chern": -1,
+        "bloch_min_direct_gap_eV": 2.0000071947108187,
+        "bott": {
+          "index": -1,
+          "raw_value": -0.9999999999999999,
+          "defined": true,
+          "reason": null,
+          "occupied_gap": 1.9999999999999964,
+          "min_projected_singular_value_x": 0.9510565162951526,
+          "min_projected_singular_value_y": 0.9510565162951526,
+          "branch_cut_distance": 2.9352830209036793
+        },
+        "periodic_lcm_integrated_marker": -0.9975200939280573,
+        "periodic_lcm_min_overlap_singular_value": 0.9510565162951525,
+        "bianco_resta_open_bulk_average": -0.9968603248247054,
+        "bianco_resta_open_total_marker": -4.085620730620576e-14,
+        "localizer_scan": {
+          "records": [
+            {
+              "index": -1,
+              "defined": true,
+              "reason": null,
+              "kappa": 0.05,
+              "localizer_gap": 0.18799269066736637,
+              "signature": -2,
+              "min_eigenvalue": -2.945878788030342,
+              "max_eigenvalue": 2.9624666862497104
+            },
+            {
+              "index": -1,
+              "defined": true,
+              "reason": null,
+              "kappa": 0.1,
+              "localizer_gap": 0.4360657663258558,
+              "signature": -2,
+              "min_eigenvalue": -2.9560487613072453,
+              "max_eigenvalue": 2.9890597116373994
+            },
+            {
+              "index": -1,
+              "defined": true,
+              "reason": null,
+              "kappa": 0.2,
+              "localizer_gap": 0.8452852871824202,
+              "signature": -2,
+              "min_eigenvalue": -3.0036330928292223,
+              "max_eigenvalue": 3.0684943471804105
+            },
+            {
+              "index": -1,
+              "defined": true,
+              "reason": null,
+              "kappa": 0.3,
+              "localizer_gap": 0.7757248054439783,
+              "signature": -2,
+              "min_eigenvalue": -3.117773771627905,
+              "max_eigenvalue": 3.210148523071954
+            }
+          ],
+          "stable_index": -1,
+          "stable": true,
+          "reason": null
+        },
+        "bloch_reconstruction_max_matrix_error_eV": 2.2207553390200654e-15,
+        "analytic_phase_expectation": "nontrivial |C|=1"
+      },
+      "3.0": {
+        "bloch_fhs_integer": 0,
+        "bloch_fhs_raw": 9.041941477250883e-17,
+        "analytic_chern": 0,
+        "bloch_min_direct_gap_eV": 2.0151233856291837,
+        "bott": {
+          "index": 0,
+          "raw_value": -3.9563670647024475e-16,
+          "defined": true,
+          "reason": null,
+          "occupied_gap": 2.000000000000002,
+          "min_projected_singular_value_x": 0.9738418959588659,
+          "min_projected_singular_value_y": 0.9738418959588656,
+          "branch_cut_distance": 3.0540649208373885
+        },
+        "periodic_lcm_integrated_marker": 4.7953778620287785e-05,
+        "periodic_lcm_min_overlap_singular_value": 0.9738418959588657,
+        "bianco_resta_open_bulk_average": -0.0006083284738292324,
+        "bianco_resta_open_total_marker": -1.0003066083785761e-14,
+        "localizer_scan": {
+          "records": [
+            {
+              "index": 0,
+              "defined": true,
+              "reason": null,
+              "kappa": 0.05,
+              "localizer_gap": 1.1003534735419311,
+              "signature": 0,
+              "min_eigenvalue": -4.934647868652922,
+              "max_eigenvalue": 4.944488655721908
+            },
+            {
+              "index": 0,
+              "defined": true,
+              "reason": null,
+              "kappa": 0.1,
+              "localizer_gap": 1.0862178907483144,
+              "signature": 0,
+              "min_eigenvalue": -4.940675192901224,
+              "max_eigenvalue": 4.960321432450906
+            },
+            {
+              "index": 0,
+              "defined": true,
+              "reason": null,
+              "kappa": 0.2,
+              "localizer_gap": 1.094230529096533,
+              "signature": 0,
+              "min_eigenvalue": -4.966780127913308,
+              "max_eigenvalue": 5.005827010629414
+            },
+            {
+              "index": 0,
+              "defined": true,
+              "reason": null,
+              "kappa": 0.3,
+              "localizer_gap": 1.1258284160394554,
+              "signature": 0,
+              "min_eigenvalue": -5.018971702540646,
+              "max_eigenvalue": 5.076684631754291
+            }
+          ],
+          "stable_index": 0,
+          "stable": true,
+          "reason": null
+        },
+        "bloch_reconstruction_max_matrix_error_eV": 6.217250201850138e-15,
+        "analytic_phase_expectation": "trivial C=0"
+      }
+    },
+    "Haldane": {
+      "0.2": {
+        "bloch_fhs_integer": 1,
+        "bloch_fhs_raw": 1.0,
+        "bloch_min_direct_gap_eV": 1.1588457268119892,
+        "bott": {
+          "index": 1,
+          "raw_value": 0.9999999999999997,
+          "defined": true,
+          "reason": null,
+          "occupied_gap": 1.15884572681199,
+          "min_projected_singular_value_x": 0.9126871596864596,
+          "min_projected_singular_value_y": 0.9126871596864601,
+          "branch_cut_distance": 2.86731232923562
+        },
+        "periodic_lcm_integrated_marker": 0.967636326067696,
+        "periodic_lcm_min_overlap_singular_value": 0.9126871596864594,
+        "bianco_resta_open_bulk_average": 0.9941182557531176,
+        "bianco_resta_open_total_marker": 6.750155989720952e-14,
+        "localizer_scan": {
+          "records": [
+            {
+              "index": 1,
+              "defined": true,
+              "reason": null,
+              "kappa": 0.05,
+              "localizer_gap": 0.3783145180982963,
+              "signature": 2,
+              "min_eigenvalue": -2.9806548065014873,
+              "max_eigenvalue": 2.980821987905777
+            },
+            {
+              "index": 1,
+              "defined": true,
+              "reason": null,
+              "kappa": 0.1,
+              "localizer_gap": 0.5361567036281278,
+              "signature": 2,
+              "min_eigenvalue": -3.063760333787533,
+              "max_eigenvalue": 3.064980113169022
+            },
+            {
+              "index": 1,
+              "defined": true,
+              "reason": null,
+              "kappa": 0.2,
+              "localizer_gap": 0.49370114988402447,
+              "signature": 2,
+              "min_eigenvalue": -3.8690890136565903,
+              "max_eigenvalue": 3.874633476241981
+            },
+            {
+              "index": 1,
+              "defined": true,
+              "reason": null,
+              "kappa": 0.3,
+              "localizer_gap": 0.45037339780312347,
+              "signature": 2,
+              "min_eigenvalue": -5.276812801387758,
+              "max_eigenvalue": 5.283792487963235
+            }
+          ],
+          "stable_index": 1,
+          "stable": true,
+          "reason": null
+        },
+        "bloch_reconstruction_max_matrix_error_eV": 3.563539207208429e-15,
+        "analytic_critical_mass_abs_eV": 0.7794228634059948,
+        "analytic_expectation": "nontrivial |C|=1",
+        "analytic_inequality_satisfied": true
+      },
+      "1.0": {
+        "bloch_fhs_integer": 0,
+        "bloch_fhs_raw": 2.3867047897313823e-16,
+        "bloch_min_direct_gap_eV": 0.4411542731880107,
+        "bott": {
+          "index": 0,
+          "raw_value": 1.4312496066585826e-15,
+          "defined": true,
+          "reason": null,
+          "occupied_gap": 0.4411542731880093,
+          "min_projected_singular_value_x": 0.8628462978484002,
+          "min_projected_singular_value_y": 0.862846297848401,
+          "branch_cut_distance": 2.648483943639915
+        },
+        "periodic_lcm_integrated_marker": 0.020893903546454363,
+        "periodic_lcm_min_overlap_singular_value": 0.8628462978484006,
+        "bianco_resta_open_bulk_average": 0.022516568018862967,
+        "bianco_resta_open_total_marker": -7.494005416219807e-15,
+        "localizer_scan": {
+          "records": [
+            {
+              "index": 0,
+              "defined": true,
+              "reason": null,
+              "kappa": 0.05,
+              "localizer_gap": 0.25554118030121625,
+              "signature": 0,
+              "min_eigenvalue": -3.137575245754911,
+              "max_eigenvalue": 3.1377339606978585
+            },
+            {
+              "index": 0,
+              "defined": true,
+              "reason": null,
+              "kappa": 0.1,
+              "localizer_gap": 0.2598890639042963,
+              "signature": 0,
+              "min_eigenvalue": -3.216654311839945,
+              "max_eigenvalue": 3.217879588223704
+            },
+            {
+              "index": 0,
+              "defined": true,
+              "reason": null,
+              "kappa": 0.2,
+              "localizer_gap": 0.2958178136190943,
+              "signature": 0,
+              "min_eigenvalue": -3.9916388380908265,
+              "max_eigenvalue": 3.9973682479806687
+            },
+            {
+              "index": 0,
+              "defined": true,
+              "reason": null,
+              "kappa": 0.3,
+              "localizer_gap": 0.33290047257116484,
+              "signature": 0,
+              "min_eigenvalue": -5.368412960226266,
+              "max_eigenvalue": 5.375503535268965
+            }
+          ],
+          "stable_index": 0,
+          "stable": true,
+          "reason": null
+        },
+        "bloch_reconstruction_max_matrix_error_eV": 3.563539207208429e-15,
+        "analytic_critical_mass_abs_eV": 0.7794228634059948,
+        "analytic_expectation": "trivial C=0",
+        "analytic_inequality_satisfied": false
+      }
+    }
+  },
+  "discrepancies": [],
+  "notes": [
+    "The standard Bianco-Resta Cartesian-position marker is evaluated on open finite patches; its full-flake sum is expected to vanish because boundary contributions compensate the bulk.",
+    "The periodic marker is implemented separately using the Baue-Marrazzo 2024 PBC construction, not by applying sawtooth Cartesian coordinates to the OBC formula.",
+    "The Bott index is evaluated on periodic tori. The spectral localizer is evaluated on finite-volume open restrictions of the same periodic bulk Hamiltonian, at the sample center.",
+    "The original QALC draft used a Bott commutator order and localizer Y-block orientation opposite to the published Bianco--Resta marker convention. The ordered product and localizer coordinate orientation are now explicitly harmonized; no diagnostic output is negated after computation."
+  ],
+  "phase_boundary_gap_checks": {
+    "QWZ": {
+      "u=-2": 0.0,
+      "u=0": 2.4492935982947064e-16,
+      "u=2": 3.4638242249419736e-16
+    },
+    "Haldane": {
+      "M=+Mcrit": 8.881784197001252e-16,
+      "M=-Mcrit": 8.881784197001252e-16,
+      "Mcrit_eV": 0.7794228634059948
+    }
+  },
+  "finite_size_convergence_QWZ_u_minus_1": [
+    {
+      "linear_size": 6,
+      "sites": 72,
+      "bott_index": 1,
+      "periodic_local_marker": 0.9901423322138138,
+      "open_bulk_marker": 0.9704257809381838,
+      "open_total_marker": 3.136380044566067e-14
+    },
+    {
+      "linear_size": 8,
+      "sites": 128,
+      "bott_index": 1,
+      "periodic_local_marker": 0.9949723067894388,
+      "open_bulk_marker": 0.9813112906551077,
+      "open_total_marker": 4.618527782440651e-14
+    },
+    {
+      "linear_size": 10,
+      "sites": 200,
+      "bott_index": 1,
+      "periodic_local_marker": 0.9975200939280575,
+      "open_bulk_marker": 0.9968603248247039,
+      "open_total_marker": 2.2648549702353193e-14
+    },
+    {
+      "linear_size": 12,
+      "sites": 288,
+      "bott_index": 1,
+      "periodic_local_marker": 0.9987069250179681,
+      "open_bulk_marker": 0.9976488982368912,
+      "open_total_marker": 3.907985046680551e-14
+    },
+    {
+      "linear_size": 14,
+      "sites": 392,
+      "bott_index": 1,
+      "periodic_local_marker": 0.9992794189695252,
+      "open_bulk_marker": 0.9981204244001965,
+      "open_total_marker": -5.3290705182007514e-14
+    },
+    {
+      "linear_size": 16,
+      "sites": 512,
+      "bott_index": 1,
+      "periodic_local_marker": 0.9995722828731208,
+      "open_bulk_marker": 0.99955236451399,
+      "open_total_marker": -4.263256414560601e-14
+    }
+  ],
+  "finite_size_convergence_Haldane_M_0_2": [
+    {
+      "linear_size": 6,
+      "sites": 72,
+      "bott_index": 1,
+      "periodic_local_marker": 0.892539801608523,
+      "open_bulk_marker": 0.9756384880644144,
+      "open_total_marker": 1.765254609153999e-14
+    },
+    {
+      "linear_size": 8,
+      "sites": 128,
+      "bott_index": 1,
+      "periodic_local_marker": 0.9338934489842807,
+      "open_bulk_marker": 0.9884693103168443,
+      "open_total_marker": -1.5987211554602254e-14
+    },
+    {
+      "linear_size": 10,
+      "sites": 200,
+      "bott_index": 1,
+      "periodic_local_marker": 0.9545036573176463,
+      "open_bulk_marker": 0.9921867919176051,
+      "open_total_marker": 2.0872192862952943e-14
+    },
+    {
+      "linear_size": 12,
+      "sites": 288,
+      "bott_index": 1,
+      "periodic_local_marker": 0.967636326067696,
+      "open_bulk_marker": 0.9941182557531176,
+      "open_total_marker": 6.750155989720952e-14
+    },
+    {
+      "linear_size": 14,
+      "sites": 392,
+      "bott_index": 1,
+      "periodic_local_marker": 0.9757453908628824,
+      "open_bulk_marker": 0.9952071885049193,
+      "open_total_marker": 1.0658141036401503e-13
+    }
+  ],
+  "trivial_limit_t2_zero": {
+    "estimated_roundoff_scale": 4.440892098500626e-14,
+    "bloch_fhs": 0,
+    "bott": 0,
+    "periodic_marker": 2.6081859814627314e-16,
+    "open_bulk_marker": 9.229051510715764e-17,
+    "open_total_marker": 1.405373068096132e-17,
+    "localizer": 0,
+    "minimum_localizer_gap": 0.2000001900306687
+  },
+  "trivial_validation": {
+    "QWZ_u_3_Bott": 0,
+    "QWZ_u_3_localizer": 0,
+    "QWZ_u_3_periodic_marker": 4.7953778620287785e-05,
+    "Haldane_M_1_Bott": 0,
+    "Haldane_M_1_localizer": 0,
+    "Haldane_M_1_periodic_marker": 0.020893903546454363,
+    "Haldane_t2_zero_Bott": 0,
+    "Haldane_t2_zero_localizer": 0,
+    "Haldane_t2_zero_periodic_marker": 2.6081859814627314e-16,
+    "Haldane_t2_zero_open_bulk_marker": 9.229051510715764e-17
+  }
+}

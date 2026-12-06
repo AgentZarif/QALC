@@ -1,0 +1,39 @@
+{
+  "release": "0.8.2",
+  "date": "2026-11-28",
+  "unified_tests": {
+    "passed": 109,
+    "failed": 0,
+    "errors": 0,
+    "components": {
+      "stage_1_to_7": 57,
+      "hamiltonian_core": 18,
+      "geometry_modeling": 19,
+      "basis_block_modeling": 15
+    }
+  },
+  "basis_convention": "site-major: global_index = site * n_internal + internal_index",
+  "analytical_checks": {
+    "two_site_spinful_chain_max_abs_eigenvalue_error": 7.771561172376096e-16,
+    "spin_su2_commutator_frobenius_residual": 0.0,
+    "orbital_spin_basis_dimension": 8,
+    "orbital_spin_operator_shape": [
+      8,
+      8
+    ]
+  },
+  "quickstart": {
+    "status": "passed",
+    "max_relative_eigenpair_residual": 1.2635354914680727e-15
+  },
+  "package_checks": {
+    "wheel_build": "passed",
+    "sdist_build": "passed",
+    "isolated_wheel_import": "passed",
+    "clean_zip_extract_test": "passed",
+    "clean_zip_test_count": 109,
+    "clean_zip_quickstart": "passed",
+    "internal_sha256_manifest": "149 source files verified in pre-final archive"
+  },
+  "scope_note": "Validates basis indexing, one-particle block assembly, standard spin-1/2 operator algebra, and selected small spectra. Does not implement many-body Fock space, interactions, BdG pairing, automatic spin-orbit/Zeeman terms, or ab-initio electronic structure."
+}

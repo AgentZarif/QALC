@@ -1,0 +1,44 @@
+{
+  "stage": 3,
+  "status": "PASS",
+  "test_suite": {
+    "file": "test_stage3.py",
+    "tests_run": 7,
+    "tests_passed": 7,
+    "tests_failed": 0,
+    "coverage": "Stage 1 regression T1-T5, Stage 2 regression T6, and Stage 3 acceptance T7-T10"
+  },
+  "T7": {
+    "description": "Maximum probability-norm drift over 10000 Cayley steps",
+    "measured_absolute_norm_drift": 3.193001418822e-13,
+    "required_maximum": 1e-12,
+    "factorizations_for_fixed_timestep": 1,
+    "passed": true
+  },
+  "T8": {
+    "description": "Absolute energy-expectation drift over 10000 Cayley steps",
+    "measured_absolute_energy_drift_eV": 2.383648833870e-13,
+    "required_maximum_eV": 1e-10,
+    "passed": true
+  },
+  "T9": {
+    "description": "Maximum absolute wavefunction error versus scipy.linalg.expm(-i H t)",
+    "measured_l_infinity_error": 3.558546145574e-09,
+    "required_maximum": 1e-8,
+    "factorizations_for_fixed_timestep": 1,
+    "passed": true
+  },
+  "T10": {
+    "description": "Large-step unitarity and phase-accuracy demonstration",
+    "timestep": 12.5,
+    "measured_absolute_norm_drift": 0.0,
+    "measured_l_infinity_error_vs_exact_exponential": 8.838589800979e-01,
+    "phase_error_demonstrated": true,
+    "passed": true
+  },
+  "notes": [
+    "All metrics are from deterministic fixtures and were measured in the active run.",
+    "No post-step wavefunction renormalization was applied.",
+    "The tests do not validate Stage 4 topological diagnostics or time-dependent Hamiltonians."
+  ]
+}

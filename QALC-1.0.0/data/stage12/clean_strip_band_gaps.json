@@ -1,0 +1,38 @@
+[
+  {
+    "transverse_width": 1,
+    "minimum_positive_energy_sampled": 0.5,
+    "direct_gap_sampled": 1.0,
+    "minimizing_momentum": 0.0,
+    "mesh_size": 4001,
+    "method": "uniform-grid minimum of the clean finite-width strip Bloch spectrum",
+    "scope_warning": "sampled finite-width band gap; refine the momentum grid near small gaps"
+  },
+  {
+    "transverse_width": 2,
+    "minimum_positive_energy_sampled": 0.2928932188134528,
+    "direct_gap_sampled": 0.5857864376269056,
+    "minimizing_momentum": 0.0,
+    "mesh_size": 4001,
+    "method": "uniform-grid minimum of the clean finite-width strip Bloch spectrum",
+    "scope_warning": "sampled finite-width band gap; refine the momentum grid near small gaps"
+  },
+  {
+    "transverse_width": 3,
+    "minimum_positive_energy_sampled": 0.24326761131925742,
+    "direct_gap_sampled": 0.48653522263851484,
+    "minimizing_momentum": 0.0,
+    "mesh_size": 4001,
+    "method": "uniform-grid minimum of the clean finite-width strip Bloch spectrum",
+    "scope_warning": "sampled finite-width band gap; refine the momentum grid near small gaps"
+  },
+  {
+    "transverse_width": 4,
+    "minimum_positive_energy_sampled": 0.015491874437916034,
+    "direct_gap_sampled": 0.03098374887583207,
+    "minimizing_momentum": 0.0,
+    "mesh_size": 4001,
+    "method": "uniform-grid minimum of the clean finite-width strip Bloch spectrum",
+    "scope_warning": "sampled finite-width band gap; refine the momentum grid near small gaps"
+  }
+]
