@@ -7,6 +7,7 @@ import io
 import json
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 import qalc_cli
@@ -108,6 +109,43 @@ class QALCCLITests(unittest.TestCase):
             self.assertTrue(report["generalized_eigenproblem"])
             self.assertEqual(report["metadata"]["provider"], "NumPy NPZ")
             self.assertEqual(report["status"], "valid")
+
+    def test_matrix_import_rejects_expanded_npz_over_size_limit(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "large.npz"
+            output = root / "too-large.qalc"
+            np.savez(source, H=np.eye(16))
+            errors = io.StringIO()
+            with contextlib.redirect_stderr(errors):
+                code = qalc_cli.main([
+                    "import", "--provider", "matrix",
+                    "--input", str(source),
+                    "--max-uncompressed-bytes", "256",
+                    "--output", str(output),
+                ])
+            self.assertEqual(code, 2)
+            self.assertIn("exceeding", errors.getvalue())
+            self.assertFalse(output.exists())
+
+    def test_matrix_import_rejects_unexpected_npz_members_before_loading(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "unexpected.npz"
+            output = root / "unexpected.qalc"
+            np.savez(source, H=np.eye(2))
+            with zipfile.ZipFile(source, mode="a") as archive:
+                archive.writestr("extra.npy", b"not a NumPy array")
+            errors = io.StringIO()
+            with contextlib.redirect_stderr(errors):
+                code = qalc_cli.main([
+                    "import", "--provider", "matrix",
+                    "--input", str(source),
+                    "--output", str(output),
+                ])
+            self.assertEqual(code, 2)
+            self.assertIn("H.npy and optional S.npy only", errors.getvalue())
+            self.assertFalse(output.exists())
 
     def test_wannier90_import_saves_one_validated_bloch_matrix(self) -> None:
         hr_text = """Created by CLI test
