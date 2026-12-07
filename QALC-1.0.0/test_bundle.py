@@ -69,6 +69,79 @@ class BundleRoundTripTests(unittest.TestCase):
         result = loaded.hamiltonian.eigenpairs(k=2)
         self.assertEqual(result.eigenvalues.shape, (2,))
 
+    def test_round_trip_preserves_auxiliary_arrays(self) -> None:
+        original = _imported_with_overlap()
+        with_auxiliary = ImportedHamiltonian(
+            hamiltonian=original.hamiltonian,
+            metadata=original.metadata,
+            validation=original.validation,
+            auxiliary_arrays={
+                "position_operator": np.asarray([[[0.1 + 0.2j, 0.0], [0.0, 0.3]]]),
+                "r_vectors": np.asarray([[0, 0, 0]], dtype=np.int64),
+            },
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "with_auxiliary.qalc"
+            save_model_bundle(with_auxiliary, path)
+            loaded = load_model_bundle(path)
+            with ZipFile(path, "r") as archive:
+                manifest = json.loads(archive.read("manifest.json"))
+        self.assertEqual(manifest["format_version"], 2)
+        self.assertEqual(
+            set(loaded.auxiliary_arrays),
+            {"position_operator", "r_vectors"},
+        )
+        np.testing.assert_array_equal(
+            loaded.auxiliary_arrays["position_operator"],
+            with_auxiliary.auxiliary_arrays["position_operator"],
+        )
+        np.testing.assert_array_equal(
+            loaded.auxiliary_arrays["r_vectors"],
+            with_auxiliary.auxiliary_arrays["r_vectors"],
+        )
+
+    def test_loader_remains_compatible_with_version_one_bundles(self) -> None:
+        original = _imported_with_overlap()
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "legacy_v1.qalc"
+            save_model_bundle(original, path)
+            with ZipFile(path, "r") as archive:
+                entries = {name: archive.read(name) for name in archive.namelist()}
+            manifest = json.loads(entries["manifest.json"])
+            manifest["format_version"] = 1
+            manifest.pop("auxiliary_arrays", None)
+            entries["manifest.json"] = json.dumps(manifest).encode("utf-8")
+            with ZipFile(path, "w", compression=ZIP_STORED) as archive:
+                for name, payload in entries.items():
+                    archive.writestr(name, payload)
+            loaded = load_model_bundle(path)
+        self.assertEqual(loaded.metadata, original.metadata)
+        self.assertEqual(loaded.auxiliary_arrays, {})
+        np.testing.assert_allclose(
+            loaded.hamiltonian.assemble(format="dense"),
+            original.hamiltonian.assemble(format="dense"),
+        )
+
+    def test_loader_rejects_tampered_auxiliary_array(self) -> None:
+        original = _imported_with_overlap()
+        model = ImportedHamiltonian(
+            hamiltonian=original.hamiltonian,
+            metadata=original.metadata,
+            validation=original.validation,
+            auxiliary_arrays={"position_operator": np.asarray([1.0, 2.0])},
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "tampered_aux.qalc"
+            save_model_bundle(model, path)
+            with ZipFile(path, "r") as source:
+                entries = {name: source.read(name) for name in source.namelist()}
+            entries["auxiliary/position_operator.npz"] += b"tampered"
+            with ZipFile(path, "w", compression=ZIP_STORED) as destination:
+                for name, payload in entries.items():
+                    destination.writestr(name, payload)
+            with self.assertRaisesRegex(BundleError, "auxiliary array checksum"):
+                load_model_bundle(path)
+
     def test_round_trip_without_overlap(self) -> None:
         hr = parse_wannier90_hr("""Fixture
 1
