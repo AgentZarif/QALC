@@ -441,6 +441,10 @@ class Wannier90TB:
                     if self.hamiltonian.wsvec_shifts is not None
                     else "sum_R exp(+2 pi i k.R) r_alpha(R) / ndegen(R)"
                 ),
+                "bloch_hermitian_projection": (
+                    "enabled by default in position_operator_bloch; "
+                    "pass hermitian=False for the raw Fourier sum"
+                ),
                 "array_shape": list(self.position_matrices_angstrom.shape),
             },
         })
