@@ -13,6 +13,10 @@ The core 2.0 interoperability workflow, CLI, portable model bundle, source-distr
 
 The Python 3.13 regression log reports **337 tests passed, 8 skipped**. Those eight optional upstream-specific tests are executed by dedicated CI jobs. The package-build job built one sdist and one wheel, checked their contents, installed the wheel in an isolated virtual environment, and smoke-tested the installed `qalc` executable outside the source tree.
 
+## Additional Wannier90 validation: Wigner-Seitz vector mapping
+
+The pinned LaCoO3 tutorial has `use_ws_distance=.true.` and supplies `lco_wsvec.dat` alongside its HR and 371-point band path. QALC now reads the per-`(R,m,n)` translations and evaluates each matrix element using the phase average over `R+T`, divided by both the HR degeneracy and the shift multiplicity. It recognizes `write_ndegen_applied=.true.` and skips reapplication. The real upstream reference passed with max absolute band error 2.42905052357e-05 eV, Hermiticity residual 8.9e-17, eigenpair residual 2.23e-17 and max imaginary part 5.53e-16. The same job continued to pass the silicon reference (max band error 1.45211321421e-05 eV). The live Wannier90 job is green in [run 47775694492](https://github.com/AgentZarif/QALC/actions/runs/47775694492).
+
 ## Release-gate assessment
 
 | Gate | Current assessment | Evidence and remaining boundary |
