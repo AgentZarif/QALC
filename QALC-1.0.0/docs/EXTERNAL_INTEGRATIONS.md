@@ -37,7 +37,7 @@ The WSVEC text reader also defaults to a 256 MiB file-size limit and checks the 
 
 For safety, the reader defaults to at most 1,000,000 total Wigner-Seitz translations (in addition to the per-element maximum of eight). Raise `max_total_shifts` in the Python reader or `--max-wsvec-shifts` in the CLI deliberately only when adequate memory is available.
 
-For outputs generated with `use_ws_distance = .true.`, a Hamiltonian matrix element depends on its own Wannier-pair displacement. The paired `seedname_wsvec.dat` file records the superlattice translations `T` for each `(R,m,n)`. QALC applies the Fourier phase average over `R+T`, with each contribution weighted by `1 / (ndegen(R) * number_of_shifts)`. This is element-specific, not one phase factor per whole R-block.
+For outputs generated with `use_ws_distance = .true.`, a Hamiltonian matrix element depends on its own Wannier-pair displacement. The paired `seedname_wsvec.dat` file records the superlattice translations `T` for each `(R,m,n)`. QALC applies the Fourier phase average over `R+T`, with each contribution weighted by `1 / (ndegen(R) * number_of_shifts)`. This is element-specific, not one phase factor per whole R-block. Import provenance distinguishes whether a WSVEC file was supplied (`wsvec_file_supplied`) from whether WS translations were applied or recorded as pre-applied (`wsvec_file_used`). With `use_ws_distance=.false.` and no pre-applied weights, the file is validated but the ordinary HR Fourier convention is retained.
 
 ```python
 from qalc_integrations import read_wannier90_hr
