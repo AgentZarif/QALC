@@ -1,0 +1,171 @@
+"""Tests for portable QALC model bundles."""
+
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from zipfile import ZIP_STORED, ZipFile
+
+import numpy as np
+from scipy import sparse
+
+from qalc_bundle import (
+    BundleError,
+    load_model_bundle,
+    save_model_bundle,
+)
+from qalc_hamiltonian import Hamiltonian, HamiltonianTerm
+from qalc_integrations import (
+    ImportedHamiltonian,
+    parse_wannier90_hr,
+)
+
+
+def _imported_with_overlap() -> ImportedHamiltonian:
+    hamiltonian = Hamiltonian(
+        2,
+        [
+            HamiltonianTerm("onsite", np.diag([1.0, 2.0])),
+            HamiltonianTerm("hopping", np.asarray([[0.0, 0.25], [0.25, 0.0]])),
+        ],
+        overlap=np.asarray([[1.0, 0.05], [0.05, 1.0]]),
+        name="two-orbital non-orthogonal model",
+    )
+    validation = hamiltonian.validate()
+    return ImportedHamiltonian(
+        hamiltonian=hamiltonian,
+        metadata={
+            "provider": "QALC test fixture",
+            "energy_unit": "eV",
+            "basis_order": ["orbital-a", "orbital-b"],
+            "parameters": {"hopping": 0.25},
+        },
+        validation=validation,
+    )
+
+
+class BundleRoundTripTests(unittest.TestCase):
+    def test_round_trip_preserves_matrix_overlap_and_metadata(self) -> None:
+        original = _imported_with_overlap()
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "model.qalc"
+            saved_path = save_model_bundle(original, path)
+            loaded = load_model_bundle(saved_path)
+
+        np.testing.assert_allclose(
+            loaded.hamiltonian.assemble(format="dense"),
+            original.hamiltonian.assemble(format="dense"),
+            atol=1e-14,
+        )
+        np.testing.assert_allclose(
+            loaded.hamiltonian.overlap.toarray(),
+            original.hamiltonian.overlap.toarray(),
+            atol=1e-14,
+        )
+        self.assertEqual(loaded.metadata, original.metadata)
+        self.assertTrue(loaded.validation.valid)
+        result = loaded.hamiltonian.eigenpairs(k=2)
+        self.assertEqual(result.eigenvalues.shape, (2,))
+
+    def test_round_trip_without_overlap(self) -> None:
+        hr = parse_wannier90_hr("""Fixture
+1
+3
+1 1 1
+0 0 0 1 1 2.0 0.0
+1 0 0 1 1 -1.0 0.0
+-1 0 0 1 1 -1.0 0.0
+""")
+        original = hr.to_qalc([0.125, 0.0, 0.0])
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "wannier.qalc"
+            save_model_bundle(original, path)
+            loaded = load_model_bundle(path)
+        self.assertIsNone(loaded.hamiltonian.overlap)
+        self.assertEqual(loaded.metadata["provider"], "Wannier90")
+        np.testing.assert_allclose(
+            loaded.hamiltonian.assemble(format="dense"),
+            original.hamiltonian.assemble(format="dense"),
+        )
+
+    def test_bundle_refuses_existing_destination_by_default(self) -> None:
+        imported = _imported_with_overlap()
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "existing.qalc"
+            path.write_bytes(b"do not overwrite")
+            with self.assertRaises(BundleError):
+                save_model_bundle(imported, path)
+            self.assertEqual(path.read_bytes(), b"do not overwrite")
+
+    def test_explicit_overwrite_replaces_existing_bundle(self) -> None:
+        imported = _imported_with_overlap()
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "existing.qalc"
+            path.write_bytes(b"old")
+            save_model_bundle(imported, path, overwrite=True)
+            loaded = load_model_bundle(path)
+        self.assertTrue(loaded.validation.valid)
+
+
+class BundleRejectionTests(unittest.TestCase):
+    def test_rejects_checksum_mismatch(self) -> None:
+        imported = _imported_with_overlap()
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "model.qalc"
+            save_model_bundle(imported, path)
+            with ZipFile(path, "r") as source:
+                entries = {name: source.read(name) for name in source.namelist()}
+            entries["hamiltonian.npz"] += b"tampered"
+            with ZipFile(path, "w", compression=ZIP_STORED) as destination:
+                for name, payload in entries.items():
+                    destination.writestr(name, payload)
+            with self.assertRaises(BundleError):
+                load_model_bundle(path)
+
+    def test_rejects_unsupported_manifest_version(self) -> None:
+        imported = _imported_with_overlap()
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "model.qalc"
+            save_model_bundle(imported, path)
+            with ZipFile(path, "r") as source:
+                entries = {name: source.read(name) for name in source.namelist()}
+            manifest = json.loads(entries["manifest.json"])
+            manifest["format_version"] = 999
+            entries["manifest.json"] = json.dumps(manifest).encode("utf-8")
+            with ZipFile(path, "w", compression=ZIP_STORED) as destination:
+                for name, payload in entries.items():
+                    destination.writestr(name, payload)
+            with self.assertRaises(BundleError):
+                load_model_bundle(path)
+
+    def test_rejects_unexpected_archive_entry(self) -> None:
+        imported = _imported_with_overlap()
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "model.qalc"
+            save_model_bundle(imported, path)
+            with ZipFile(path, "a") as archive:
+                archive.writestr("../escape.txt", b"not allowed")
+            with self.assertRaises(BundleError):
+                load_model_bundle(path)
+
+    def test_rejects_uncompressed_size_over_limit(self) -> None:
+        imported = _imported_with_overlap()
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "model.qalc"
+            save_model_bundle(imported, path)
+            with self.assertRaises(BundleError):
+                load_model_bundle(path, max_uncompressed_bytes=10)
+
+    def test_rejects_non_bundle_zip_file(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "other.zip"
+            with ZipFile(path, "w") as archive:
+                archive.writestr("readme.txt", b"not a QALC file")
+            with self.assertRaises(BundleError):
+                load_model_bundle(path)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
