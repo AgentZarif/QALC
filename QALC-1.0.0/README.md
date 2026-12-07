@@ -23,6 +23,7 @@ The Kitaev–Anderson transfer-matrix mapping and generic weak-disorder Born coe
 - `qalc_hamiltonian.py` — composable model-agnostic sparse Hamiltonians, structural validation, generalized eigenproblems, and guarded sparse/dense eigenpair solvers.
 - `qalc_integrations.py` — QALC 2.0 development adapters for Wannier90 Bloch Hamiltonians and Kwant finite-system sparse matrices.
 - `qalc_integrations.py` — initial external-model adapters for Wannier90 real-space Hamiltonians and Kwant finite-system sparse matrices; imports preserve declared basis/provider metadata and are Hermiticity-audited.
+- `qalc_bundle.py` — portable, checksummed `.qalc` model bundles preserving assembled sparse matrices, optional overlap matrices, validation summaries and JSON-compatible import provenance.
 - `qalc_basis.py` — explicit site-major basis ordering, orbital/spin internal states, and spin-1/2 operators.
 - `qalc_bdg.py` — explicit particle-first Nambu basis, generic BdG assembly, spinless Kitaev-chain benchmarks, and basis-aware onsite/bond spin-singlet and bond spin-triplet pairing with particle-hole and time-reversal diagnostics.
 - `qalc_superconducting_topology.py` — square-lattice spinless chiral p-wave BdG model, Bloch Chern and finite-torus Bott diagnostics, open-flake BdG local Chern marker, edge-weight analysis, seeded scalar disorder, and periodic boundary twists.
@@ -206,6 +207,7 @@ Read [Scientific scope and limitations](docs/SCIENTIFIC_SCOPE.md) and the comple
 - [API reference](docs/API.md)
 - [QALC 2.0.0 interoperability roadmap](docs/ROADMAP_2.0.md)
 - [External model integration guide](docs/EXTERNAL_INTEGRATIONS.md)
+- [Portable model bundles](docs/MODEL_BUNDLE.md)
 - [Hamiltonian core](docs/HAMILTONIAN_CORE.md)
 - [Geometry and model building](docs/GEOMETRY_MODELING.md)
 - [Basis and block Hamiltonians](docs/BASIS_BLOCK_MODELING.md)
