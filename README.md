@@ -71,4 +71,4 @@ cd QALC-1.0.0
 python test_qalc.py
 ```
 
-The GitHub Actions workflow runs this suite on Python 3.10–3.13 and smoke-tests the installed `qalc` command.
+The GitHub Actions matrix passed this suite on Python 3.10–3.13 and smoke-tested the installed `qalc` command in [run 47753704509](https://github.com/AgentZarif/QALC/actions/runs/47753704509).
