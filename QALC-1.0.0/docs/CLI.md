@@ -63,7 +63,7 @@ The CLI exposes the three models supported by the current `/simulate` service. I
 
 ## Import external Hamiltonians
 
-QALC can import one Wannier90 Bloch matrix, a PythTB model matrix, a finalized Kwant finite-system matrix, or a dense matrix stored in a NumPy `.npz` file. Every import is checked for matrix structure and Hermiticity before it is saved as a portable `.qalc` bundle.
+QALC can import one Wannier90 HR or combined TB Bloch matrix, a PythTB model matrix, a finalized Kwant finite-system matrix, or a dense matrix stored in a NumPy `.npz` file. Every import is checked for matrix structure and Hermiticity before it is saved as a portable `.qalc` bundle.
 
 ### Wannier90
 
@@ -78,6 +78,22 @@ qalc import --provider wannier90 --input lco_hr.dat --wsvec lco_wsvec.dat --k-po
 ```
 
 When `write_ndegen_applied=.true.` appears, QALC records that Wannier90 has already applied degeneracy weights and avoids reapplying them. With `use_ws_distance=.true.`, the HR list is expanded; with `use_ws_distance=.false.`, it is not WS-expanded. The parser enforces a default total-translation limit of 1,000,000; use `--max-wsvec-shifts` to raise it deliberately. The file itself is limited to 256 MiB by default; `--max-wsvec-file-bytes` controls this input-size guard.
+
+### Wannier90 combined TB file
+
+Import the combined `seedname_tb.dat` file to retain the unit-cell lattice and all three real-space position-operator components alongside the selected Bloch Hamiltonian:
+
+```bash
+qalc import --provider wannier90_tb --input silicon_tb.dat --k-point 0,0,0 --output outputs/silicon-Gamma.qalc
+```
+
+For a source calculation with `use_ws_distance=.true.`, provide the matching WSVEC file unless the HR/TB matrices were already written with `write_ndegen_applied=.true.`:
+
+```bash
+qalc import --provider wannier90_tb --input model_tb.dat --wsvec model_wsvec.dat --k-point 0.25,-0.25,0.25 --output outputs/model-k.qalc
+```
+
+The bundle's `auxiliary_arrays` hold `position_operator_real_space_angstrom` and `position_operator_r_vectors`; lattice vectors are retained in import metadata. The Hamiltonian and position operator remain separate data. WSVEC file/shift limits are controlled by `--max-wsvec-file-bytes` and `--max-wsvec-shifts`.
 
 ### PythTB and Kwant
 
