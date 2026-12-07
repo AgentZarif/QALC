@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.0 development — real combined-TB WSVEC position validation
+
+- Add a pinned external combined Wannier90 TB+WSVEC file pair from mathunje/sbewh (commit 0f40ca05262372d1fee0851c3c9e9e9518d64f2e; Git blobs 195bc6a65f77b7ae9d0024e069144558d5675b50 and 560bd9d0d9333ff6af4a6fce3eb03d743e2cee70).
+- Compare QALC folded-grid interpolation against a separate expanded R+T Fourier sum for H and all three position components at 7 k-points: maximum differences 8.88224096745e-16 eV, 9.11891567444e-16 Angstrom (raw position), and 8.881784197e-16 Angstrom (Hermitian-projected position).
+- Add a derived write_ndegen_applied=true expanded-TB regression to prove that the informational WSVEC map is not applied twice; maximum H and raw-position differences across 4 k-points are 8.8906901101e-16 eV and 8.881784197e-16 Angstrom. The real WSVEC bundle round trip also passes.
+- All nine jobs passed in [GitHub Actions run 47858334039](https://github.com/AgentZarif/QALC/actions/runs/47858334039); Python 3.13 ran 362 tests (10 skipped), and the live Wannier90 job passed the three new TB+WSVEC tests.
+
 ## 2.0.0 development — Hermitian Bloch position operators and Fe/Te cross-checks
 
 - Change `Wannier90TB.position_operator_bloch(k)` to return the Hermitian projection of each Cartesian Bloch position matrix by default, matching WannierBerri's AA interpolation. Pass `hermitian=False` to inspect the direct raw Fourier sum; stored real-space matrices and bundle auxiliary arrays remain unchanged. Add `wannier_centers_cart_angstrom()` and the opt-in `convention_ii_to_i=True` conversion to match WannierBerri's default convention-I gauge.
