@@ -250,6 +250,47 @@ This informational WS-vector body does not match the expanded HR R list.
         with self.assertRaisesRegex(IntegrationError, "max_total_shifts"):
             parse_wannier90_wsvec(wsvec, hr, max_total_shifts=1)
 
+    def test_wsvec_rejects_inconsistent_applied_flag(self) -> None:
+        hr = parse_wannier90_hr("""Created for QALC invalid WS flag test
+1
+1
+1
+0 0 0 1 1 2.0 0.0
+""")
+        wsvec = """## written with use_ws_distance=.false. write_ndegen_applied=.true.
+informational
+"""
+        with self.assertRaisesRegex(IntegrationError, "cannot set write_ndegen_applied"):
+            parse_wannier90_wsvec(wsvec, hr)
+
+    def test_wsvec_parser_rejects_text_over_byte_limit(self) -> None:
+        hr = parse_wannier90_hr("""Created for QALC WS byte test
+1
+1
+1
+0 0 0 1 1 2.0 0.0
+""")
+        wsvec = """## written with use_ws_distance=.true.
+0 0 0 1 1
+1
+0 0 0
+"""
+        with self.assertRaisesRegex(IntegrationError, "max_file_bytes"):
+            parse_wannier90_wsvec(wsvec, hr, max_file_bytes=8)
+
+    def test_wsvec_file_reader_stops_at_byte_limit(self) -> None:
+        hr = parse_wannier90_hr("""Created for QALC WS byte reader test
+1
+1
+1
+0 0 0 1 1 2.0 0.0
+""")
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "large_wsvec.dat"
+            path.write_bytes(b"x" * 100)
+            with self.assertRaisesRegex(IntegrationError, "max_file_bytes"):
+                read_wannier90_wsvec(path, hr, max_file_bytes=16)
+
     def test_wsvec_rejects_incomplete_or_mismatched_mapping(self) -> None:
         hr = parse_wannier90_hr("""Created for QALC WS-vector test
 1
