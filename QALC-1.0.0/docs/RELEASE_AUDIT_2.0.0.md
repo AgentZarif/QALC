@@ -1,0 +1,73 @@
+# QALC 2.0.0 — preliminary release audit
+
+**Audit date:** 2026-12-07  
+**Audit status:** Development checkpoint; not release approval  
+**Package version:** 1.0.0 (unchanged)  
+**Target:** 2.0.0 external-model interoperability
+
+This document records the present evidence for the QALC 2.0.0 engineering gates. A passing CI run does not by itself approve a release. The package remains version 1.0.0 until the remaining scientific, interoperability and distribution questions are closed and a final release decision is made.
+
+## Executive result
+
+The core 2.0 interoperability workflow, CLI, portable model bundle, source-distribution manifest, wheel build and isolated wheel installation have all been implemented and exercised in GitHub Actions. Eight jobs passed in [run 47771840032](https://github.com/AgentZarif/QALC/actions/runs/47771840032): the Python 3.10–3.13 regression matrix, live Kwant 1.5.0, live PythTB 2.0.2, pinned Wannier90 silicon validation, and a source/wheel packaging job.
+
+The Python 3.13 regression log reports **337 tests passed, 8 skipped**. Those eight optional upstream-specific tests are executed by dedicated CI jobs. The package-build job built one sdist and one wheel, checked their contents, installed the wheel in an isolated virtual environment, and smoke-tested the installed `qalc` executable outside the source tree.
+
+## Release-gate assessment
+
+| Gate | Current assessment | Evidence and remaining boundary |
+|---|---|---|
+| At least two documented real external workflows | **Passed for current scope** | Real finite-system imports with Kwant; periodic/finite model imports with PythTB; pinned Wannier90 silicon band-reference workflow. |
+| Explicit basis, units, parameters and missing metadata | **Passed with stated limitations** | Adapters record source basis ordering, units where defined, parameters and explicit omissions. QALC does not invent source metadata. PythTB unit-cell lattice/orbital descriptors are retained; full hopping and finite-cut serialization is not. |
+| Reject malformed or invalid imports without silent repair | **Passed for implemented paths** | Wannier90 parser guards, Hermiticity checks, generalized H/S validation, bundle schema/hash/size checks, and NPZ ZIP-member/expanded-size preflight are tested. |
+| Independent matrix/spectrum reference checks | **Passed for current fixtures** | Wannier90 silicon: all 8 bands at 190 k-points; maximum absolute energy error 1.45211321421e-05 eV, maximum Hermiticity residual 2.65e-16, maximum eigenpair residual 4.23e-14. Live PythTB matrices are compared with the upstream API; Kwant finite matrices/spectra are compared with analytic references. |
+| Preserve QALC 1.0 regression behavior | **Passed in current CI matrix** | Unified runner reports 337 tests. Python 3.10, 3.11, 3.12 and 3.13 jobs all passed. Eight optional live tests are run separately. |
+| Python API and user documentation state physics boundaries | **Passed for current documented features** | CLI, external integration, bundle and roadmap docs distinguish matrix import from reconstruction of source models or automatic topology computation. QALC is not represented as a DFT/Hartree–Fock package. |
+| Build source and wheel distributions | **Passed** | CI built one `qalc_research_prototype-1.0.0.tar.gz` and one `qalc_research_prototype-1.0.0-py3-none-any.whl`. |
+| Verify packaged file contents | **Passed for checked files** | The sdist contained 323 entries, including the CLI, integration modules, tests, documentation and runnable examples. The wheel contained 45 entries, including the CLI and runtime integration/bundle modules. |
+| Install and execute the built wheel | **Passed on CI Python 3.12 / Ubuntu** | Wheel was installed into a fresh virtual environment. The installed `qalc --version`, `--help`, `models --json`, `import --help` and `inspect --help` commands ran outside the source tree; installed module imports passed. |
+
+## Implemented software surface
+
+### External Hamiltonian import
+
+- **Wannier90:** strict `seedname_hr.dat` parsing, Wigner–Seitz degeneracy handling, reduced-coordinate Bloch evaluation, and Hermiticity validation.
+- **Kwant:** finalized finite-system sparse-matrix import, retaining site-order orbital multiplicities and caller parameters.
+- **PythTB 2.x:** one periodic Bloch matrix or a finite zero-dimensional matrix per call; public unit-cell geometry and spin descriptors are copied into JSON provenance where exposed by the model.
+- **Generic matrix:** dense `H` with optional overlap `S), retaining the generalized eigenproblem `H c = E S c` when supplied.
+
+PythTB and Kwant remain optional upstream dependencies. Their CLI routes use a user-provided Python model factory. Factory code runs in the user's Python process and is not sandboxed; the CLI documentation warns users to load only trusted source files.
+
+### Portable model bundles
+
+The `.qalc` ZIP format stores a sparse CSR Hamiltonian, optional overlap matrix, JSON metadata, source validation record and SHA-256 checksums. Load-time checks reject unexpected/duplicate members, unsupported schema versions, oversized archives, checksum mismatches, shape mismatches and invalid Hermitian matrices.
+
+### Command line
+
+The installed `qalc` command exposes `models`, `run`, `serve`, `import` and `inspect). The importer supports one selected Wannier90 Bloch matrix, one PythTB matrix, one finalized Kwant matrix, or a dense NumPy `.npz` containing `H` and optional `S`. Generic NPZ inputs are preflighted before NumPy loads the arrays: only `H.npy` and optional `S.npy` are accepted, duplicate/unexpected members are rejected, and expanded size is limited to 256 MiB by default.
+
+## Remaining release blockers and limitations
+
+1. **Broader external reference coverage.** The pinned silicon Wannier90 tutorial is a real upstream reference, but it is only one material/system. Additional independently sourced material references are needed before treating Wannier90 support as broadly validated.
+2. **Provider-specific overlap imports.** The generic matrix importer and bundle preserve `S), but the current Wannier90/Kwant/PythTB provider adapters do not provide a complete provider-specific overlap import contract.
+3. **Source-model reconstruction.** A bundle preserves the imported matrix and metadata, not the full source object. PythTB hopping terms, Kwant leads and lead modes, finite cuts, full geometry and source-specific boundary-condition structures are not comprehensively serialized.
+4. **Platform coverage.** The current hosted matrix and packaging smoke test run on Ubuntu. Windows and macOS installation/build compatibility has not been established by this workflow.
+5. **Release engineering review.** A final compatibility audit, version/metadata review, release notes, source/wheel provenance and explicit approval remain necessary.
+
+## Distribution notes
+
+- The wheel currently contains the importable runtime modules and console entry point. The sdist additionally carries the documentation, tests and runnable examples specified by `MANIFEST.in`; the example factory files are not promised as installed wheel data files.
+- The distribution built in CI is still version **1.0.0**. No 2.0.0 version bump, tag or release has been made.
+- The `.qalc` bundle format is currently version 1. Its schema is independent of the Python package version.
+
+## Reproduction
+
+From `QALC-1.0.0`:
+
+```bash
+python -m pip install --upgrade build
+python -m build --sdist --wheel
+python test_qalc.py
+```
+
+The hosted CI record is [QALC 2.0 interoperability run 47771840032](https://github.com/AgentZarif/QALC/actions/runs/47771840032). See [TESTED_ENVIRONMENT.md](../TESTED_ENVIRONMENT.md), [ROADMAP_2.0.md](ROADMAP_2.0.md), [EXTERNAL_INTEGRATIONS.md](EXTERNAL_INTEGRATIONS.md), [MODEL_BUNDLE.md](MODEL_BUNDLE.md) and [CLI.md](CLI.md) for protocols and user-facing limitations.
