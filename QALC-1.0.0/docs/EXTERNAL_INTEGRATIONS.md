@@ -1,0 +1,76 @@
+# External model integrations (QALC 2.0 development)
+
+This page documents the first external Hamiltonian adapters. They are development features on the QALC 2.0 branch, not yet part of the 1.0.0 stable release.
+
+## Wannier90 real-space Hamiltonians
+
+The reader accepts the standard Wannier90 seedname_hr.dat layout: number of Wannier functions, number of Wigner-Seitz vectors, the degeneracy block, then the matrix records R1 R2 R3 m n Re(H) Im(H).
+
+\`\`\`python
+from qalc_integrations import read_wannier90_hr
+
+hr = read_wannier90_hr("seedname_hr.dat")
+print("Wannier orbitals:", hr.num_wann)
+print("Wigner-Seitz vectors:", hr.nrpts)
+
+# k is in reduced reciprocal coordinates, not Cartesian inverse-length units.
+imported = hr.to_qalc([0.0, 0.0, 0.0])
+print(imported.validation.to_dict())
+print(imported.hamiltonian.eigenpairs(k=min(6, hr.num_wann)).eigenvalues)
+\`\`\`
+
+The Bloch matrix is evaluated with
+
+\[
+H(\mathbf{k})=\sum_{\mathbf R}
+\frac{e^{2\pi i\,\mathbf{k}\cdot\mathbf R}}{N_{\mathrm{deg}}(\mathbf R)}
+H(\mathbf R),
+\]
+
+where the degeneracy factor is applied once. Wannier90 energy values are in eV. The adapter checks that the selected Bloch matrix is Hermitian before wrapping it in a QALC Hamiltonian.
+
+The importer intentionally does not invent information absent from hr.dat. It does not infer lattice vectors, Wannier centres, orbital labels, spin labels, or a finite-sample geometry. It returns one Bloch Hamiltonian at the explicitly selected k-point; it does not compute a Brillouin-zone invariant from a single point or construct an open-boundary flake.
+
+For unusually large files, the parser defaults to a five-million-record allocation guard. A caller can raise max_records deliberately when adequate memory is available.
+
+## Kwant finite systems
+
+Kwant is optional and is not imported by QALC itself. Build and finalize a finite Kwant system with the upstream package, then pass that object to the adapter:
+
+\`\`\`python
+import kwant
+from qalc_integrations import from_kwant
+
+# builder is a Kwant Builder constructed by the user's model code.
+system = builder.finalized()
+imported = from_kwant(system, params={"gate": 0.25})
+
+print(imported.validation.to_dict())
+print(imported.metadata["orbitals_per_site"])
+spectrum = imported.hamiltonian.eigenpairs(k=6)
+print(spectrum.eigenvalues)
+\`\`\`
+
+The adapter requests a sparse Hamiltonian matrix and the row/column orbital counts from the finalized system. It verifies that both orbital layouts agree and that their total dimension matches the matrix. The imported basis order is Kwant's finalized-system site order.
+
+Kwant model units are user-defined, so QALC does not assign an energy unit or perform unit conversion. Geometry is not serialized by this initial adapter; boundary conditions remain those of the source finalized system. The parameter values supplied to from_kwant are retained in the import metadata and must be JSON-compatible.
+
+## Common import result
+
+Both adapters return an ImportedHamiltonian with:
+
+- hamiltonian: a QALC sparse Hamiltonian, suitable for the existing validation and eigenpair APIs;
+- metadata: provider, source description, basis/unit context and explicit omissions;
+- validation: the QALC structural/Hermiticity report.
+
+A successful Hermiticity audit is a matrix-consistency check. It does not prove that the external model's physical assumptions, units, basis construction, or boundary conditions are appropriate.
+
+## Current boundaries
+
+- Only Hermitian matrices are accepted by these initial wrappers.
+- Generalized eigenproblems with non-identity overlap matrices are not yet imported from external sources.
+- The Wannier90 adapter currently imports one Bloch matrix at one k-point; it does not build a finite supercell or calculate Chern numbers.
+- The Kwant adapter currently imports finite-system matrices; lead scattering data and translationally infinite systems are not converted into QALC models.
+- Non-Hermitian, energy-dependent and time-dependent external models need separate interfaces.
+
+See the [QALC 2.0.0 roadmap](ROADMAP_2.0.md) for the release plan.
