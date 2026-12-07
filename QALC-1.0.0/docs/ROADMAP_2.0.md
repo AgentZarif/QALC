@@ -30,11 +30,11 @@ This is an interoperability release, not a self-consistent ab-initio release. QA
 
 ### Current implementation status — 2026-12-07
 
-- Implemented in this development branch: a strict Wannier90 hr.dat parser, reduced-coordinate Bloch Hamiltonian evaluation, QALC wrapping with Hermiticity checks, a Kwant sparse-matrix adapter with orbital-layout metadata, and a generic finite-matrix importer supporting optional non-orthogonal overlap matrices.
+- Implemented in this development branch: a strict Wannier90 hr.dat parser, reduced-coordinate Bloch Hamiltonian evaluation, QALC wrapping with Hermiticity checks, Kwant and PythTB 2.x adapters, and a generic finite-matrix importer supporting optional non-orthogonal overlap matrices.
 - Added 27 core integration and model-bundle tests, two optional real-Kwant tests and one optional end-to-end real-Wannier90 reference test. The unified runner registers 313 tests; the dependency-light Python matrix skips the three tests/classes that require external inputs, while dedicated jobs run all three.
-- The dedicated CI workflow tests pinned official Wannier90 silicon output: 8 Wannier functions, 93 R-vectors, 190 k-points, and all 8 interpolated bands compared to the tutorial's reference. Maximum absolute energy error is 1.45211321421e-05 eV; maximum Hermiticity residual is 2.65e-16; maximum eigenpair residual is 4.23e-14. The live Kwant job constructs real finite one- and two-orbital systems and compares imported matrices and spectra against analytic references.
+- The dedicated CI workflow tests pinned official Wannier90 silicon output: 8 Wannier functions, 93 R-vectors, 190 k-points, and all 8 interpolated bands compared to the tutorial's reference. Maximum absolute energy error is 1.45211321421e-05 eV; maximum Hermiticity residual is 2.65e-16; maximum eigenpair residual is 4.23e-14. It also constructs actual periodic and finite PythTB 2.x models and compares imported matrices/spectra against the upstream API; the live Kwant job continues to test real finite one- and two-orbital systems.
 - Implemented a versioned portable .qalc bundle with sparse matrix/optional overlap persistence, SHA-256 integrity checks, strict archive/schema/size checks, and load-time Hermiticity revalidation.
-- Still outstanding: broader real-material reference coverage beyond the silicon tutorial example, provider-level overlap-matrix import for specific adapters, a second Bloch-model adapter, and stable CLI import/inspection commands.
+- Still outstanding: broader real-material reference coverage beyond the silicon tutorial example, provider-level overlap-matrix import for specific adapters, additional import formats, and stable CLI import/inspection commands.
 
 ### Work packages
 
