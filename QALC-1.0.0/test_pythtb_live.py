@@ -92,20 +92,6 @@ class LivePythTBIntegrationTests(unittest.TestCase):
     def test_cli_imports_real_periodic_model_from_factory(self) -> None:
         from pythtb import Lattice, TBModel
 
-        factory_source = """from pythtb import Lattice, TBModel
-
-def build_model():
-    lattice = Lattice(
-        lat_vecs=[[1.0]],
-        orb_vecs=[[0.0], [0.5]],
-        periodic_dirs=[0],
-    )
-    model = TBModel(lattice=lattice, spinful=False)
-    model.set_onsite([0.2, -0.1])
-    model.set_hop(-0.7, 0, 1, [0])
-    model.set_hop(0.25, 0, 1, [1])
-    return model
-"""
         lattice = Lattice(
             lat_vecs=[[1.0]],
             orb_vecs=[[0.0], [0.5]],
@@ -123,9 +109,8 @@ def build_model():
 
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            factory = root / "pythtb_factory.py"
+            factory = Path(__file__).resolve().parent / "examples" / "pythtb_cli_factory.py"
             bundle = root / "pythtb.qalc"
-            factory.write_text(factory_source, encoding="utf-8")
             with contextlib.redirect_stdout(io.StringIO()):
                 exit_code = qalc_cli.main([
                     "import",
