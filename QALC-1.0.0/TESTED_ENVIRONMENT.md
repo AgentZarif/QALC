@@ -102,3 +102,9 @@ The regression suite now asserts that importing `seedname_hr.dat` produces an or
 
 All eight jobs passed in [GitHub Actions run 47773260966](https://github.com/AgentZarif/QALC/actions/runs/47773260966). Python 3.13 ran 337 tests, OK (skipped=8); the dedicated live Wannier90, Kwant and PythTB jobs passed; and the packaging job passed both wheel and sdist install checks. The Wannier90 reference residuals remain: maximum band error 1.45211321421e-05 eV, maximum Hermiticity residual 2.65e-16 and maximum eigenpair residual 4.23e-14.
 
+
+## QALC 2.0 Wannier90 Wigner-Seitz vector validation — 2026-12-07
+
+The Wannier90 reader accepts an optional paired `seedname_wsvec.dat`. For `use_ws_distance=.true.`, the importer uses the per-matrix-element Wigner-Seitz translations and divides each Fourier contribution by the HR degeneracy and shift multiplicity. If the header says `write_ndegen_applied=.true.`, QALC records this and does not apply the translations a second time.
+
+The dedicated live job validates two official upstream examples from pinned commit `1ea0739ca792092de14d492fe035a7f251c5f8d6`: silicon (8 bands, 190 k-points; max energy error 1.45211321421e-05 eV) and LaCoO3 with WSVEC (1 band, 371 k-points; max energy error 2.42905052357e-05 eV; max Hermiticity residual 8.9e-17; max eigenpair residual 2.23e-17). The WSVEC test ran successfully in [run 47775694492](https://github.com/AgentZarif/QALC/actions/runs/47775694492).
