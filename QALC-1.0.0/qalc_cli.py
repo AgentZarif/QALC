@@ -399,8 +399,8 @@ def _import_command(args: argparse.Namespace) -> int:
     )
     if args.metadata is not None and provider != "matrix":
         raise ValueError("--metadata is currently supported only with --provider matrix")
-    if args.wsvec is not None and provider != "wannier90":
-        raise ValueError("--wsvec is supported only with --provider wannier90")
+    if args.wsvec is not None and provider not in {"wannier90", "wannier90_tb"}:
+        raise ValueError("--wsvec is supported only with Wannier90 HR/TB providers")
 
     if provider in {"wannier90", "wannier90_tb", "matrix"}:
         if args.input is None or args.factory is not None:
@@ -436,9 +436,12 @@ def _import_command(args: argparse.Namespace) -> int:
             raise ValueError("--params is not used by the Wannier90 TB importer")
         if args.metadata is not None:
             raise ValueError("--metadata is not used by the Wannier90 TB importer")
-        if args.wsvec is not None:
-            raise ValueError("--wsvec is supported only with --provider wannier90 and .hr.dat input")
-        tb_model = read_wannier90_tb(args.input)
+        tb_model = read_wannier90_tb(
+            args.input,
+            wsvec_path=args.wsvec,
+            max_total_ws_shifts=args.max_wsvec_shifts,
+            max_wsvec_file_bytes=args.max_wsvec_file_bytes,
+        )
         imported = tb_model.to_qalc(
             point,
             name=args.name or "Wannier90 TB Bloch Hamiltonian",
