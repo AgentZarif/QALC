@@ -29,15 +29,16 @@ The GitHub Actions workflow defines a Python 3.10–3.13 matrix. Those hosted jo
 
 ## QALC 2.0 interoperability development validation — 2026-12-07
 
-The QALC 2.0 branch adds 33 core integration and portable-bundle regression tests to the 284-test 1.0.0 baseline. The unified runner registers 322 tests, including two live-Kwant, three live-PythTB and one live-Wannier90 test. The dependency-light Python 3.10–3.13 matrix skips the six live upstream test methods (plus the optional Wannier90 class setup); dedicated jobs install/fetch their external inputs and execute them. The base integration matrix passed on Python 3.10–3.13 in GitHub Actions run [47758160366](https://github.com/AgentZarif/QALC/actions/runs/47758160366).
+The QALC 2.0 branch adds 33 core integration and portable-bundle tests to the 284-test 1.0.0 baseline. The unified runner registers 322 tests, including two live-Kwant, three live-PythTB and one live-Wannier90 test. In the dependency-light Python 3.10–3.13 matrix, the six live upstream test methods/classes are skipped because the optional packages or reference files are absent. Dedicated jobs install/fetch those inputs and execute all six. The full Python matrix passed on Python 3.10–3.13 in [GitHub Actions run 47759223513](https://github.com/AgentZarif/QALC/actions/runs/47759223513).
 
-Core tests cover synthetic Wannier90 fixtures, Wigner-Seitz degeneracy handling, malformed/incomplete files, non-finite inputs, parser allocation limits, generic external H/S import, non-orthogonal generalized eigenproblems, mocked Kwant API behavior, portable bundle round-trips with/without overlap matrices, checksums and archive rejection cases.
+Core tests cover synthetic Wannier90 fixtures, degeneracy handling, malformed/incomplete files, non-finite inputs, parser allocation limits, generic external H/S import, non-orthogonal generalized eigenproblems, mocked Kwant and PythTB APIs, and portable bundle round-trips, checksums, and archive rejection cases.
 
 ## QALC 2.0 external-model integration validation
 
-The dedicated jobs exercise real upstream programs against reference inputs:
+The dedicated jobs exercise real upstream programs:
 
 - **Kwant 1.5.0:** a real finalized two-site single-orbital chain and a two-site two-orbital chain are imported. The single-orbital Hamiltonian matrix and eigenvalues are compared with an independently constructed analytic NumPy reference.
+- **PythTB 2.x:** real periodic and finite two-orbital models are imported; QALC matrices are compared directly to the public `TBModel.hamiltonian` results. A third test checks scalar model-parameter evaluation. The periodic fixture uses distinct orbital positions and inter-cell hopping, exercising the upstream convention-I phase factors.
 - **Wannier90 silicon tutorial:** files from pinned commit `1ea0739ca792092de14d492fe035a7f251c5f8d6` are fetched and Git-blob-verified. QALC parses the 8-Wannier / 93-R-vector Hamiltonian and compares all eight interpolated bands at all 190 supplied k-points against the upstream `silicon_band.dat` output. The maximum absolute band-energy error is `1.45211321421e-05 eV`; maximum Hermiticity residual is `2.65e-16`; maximum eigenpair residual is `4.23e-14`.
 
-The tutorial data are fetched at the pinned revision during CI and are not redistributed in QALC. The optional integration tests are skipped when their upstream dependencies or reference inputs are absent.
+The tutorial data are fetched at the pinned revision during CI and are not redistributed in QALC. All three upstream integration jobs passed in run [47759223513](https://github.com/AgentZarif/QALC/actions/runs/47759223513).
