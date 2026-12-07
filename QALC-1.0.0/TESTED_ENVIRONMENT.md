@@ -74,3 +74,12 @@ Three runnable examples now accompany the CLI guide: a parameterized PythTB 2.x 
 
 All seven jobs passed in [GitHub Actions run 47771231890](https://github.com/AgentZarif/QALC/actions/runs/47771231890). The unified matrix passed **337 tests** on Python 3.10–3.13; Python 3.13 reports 337 tests, OK (skipped=8). The live PythTB job passed 4 tests, including the CLI example; the live Kwant job passed 3 tests, including the CLI example; the pinned Wannier90 reference job passed.
 
+
+## QALC 2.0 distribution build and isolated wheel validation — 2026-12-07
+
+A new packaging CI job builds one source distribution and one wheel. The source archive is checked for the QALC 2.0 CLI, integration and bundle modules, regression tests, docs and runnable import examples; the wheel is checked for the required runtime modules. The CI job then installs the built wheel in a fresh virtual environment and runs `qalc --version`, `qalc --help`, `qalc models --json`, `qalc import --help`, `qalc inspect --help`, and import smoke tests from outside the source tree.
+
+The packaging job succeeded in [GitHub Actions run 47771840032](https://github.com/AgentZarif/QALC/actions/runs/47771840032). It verified 323 source-distribution entries and 45 wheel entries; the built wheel installed successfully and its CLI/runtime imports passed. The same run's Python 3.10–3.13 matrix passed 337 tests, and the dedicated live Kwant, PythTB and Wannier90 jobs all passed.
+
+This is an Ubuntu packaging check. Windows/macOS distribution behavior is not yet established, and QALC remains package version 1.0.0. The preliminary release assessment is in [docs/RELEASE_AUDIT_2.0.0.md](docs/RELEASE_AUDIT_2.0.0.md); it is not final release approval.
+
