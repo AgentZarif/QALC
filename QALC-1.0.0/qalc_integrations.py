@@ -332,14 +332,22 @@ def parse_wannier90_hr(
     )
 
 
-def read_wannier90_hr(path: str | Path) -> Wannier90HR:
+def read_wannier90_hr(
+    path: str | Path,
+    *,
+    max_records: int = 5_000_000,
+) -> Wannier90HR:
     """Read a Wannier90 seedname_hr.dat file from disk."""
     source = Path(path)
     try:
         content = source.read_text(encoding="utf-8")
     except OSError as exc:
         raise IntegrationError(f"could not read Wannier90 file {source}: {exc}") from exc
-    return parse_wannier90_hr(content, source_path=str(source))
+    return parse_wannier90_hr(
+        content,
+        source_path=str(source),
+        max_records=max_records,
+    )
 
 
 def from_kwant(
