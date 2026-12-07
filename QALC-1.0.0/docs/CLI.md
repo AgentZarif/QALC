@@ -78,11 +78,11 @@ The k-point is in reduced reciprocal coordinates. One `seedname_hr.dat` file sup
 Create a Python factory that returns a PythTB 2.x `TBModel` or a finalized Kwant finite system, then point QALC at the callable:
 
 ```bash
-qalc import --provider pythtb --factory examples/pythtb_cli_factory.py:build_model --k-point 0.237 --output outputs/pythtb-model.qalc
+qalc import --provider pythtb --factory examples/pythtb_cli_factory.py:build_model --k-point 0.237 --params '{"mass": 0.2}' --output outputs/pythtb-model.qalc
 qalc import --provider kwant --factory examples/kwant_cli_factory.py:build_model --output outputs/kwant-system.qalc
 ```
 
-A factory callable takes no arguments. Scalar model parameters for the upstream Hamiltonian adapter can be passed as JSON:
+The PythTB example defines an onsite parameter named `mass`; the command supplies its value. A factory callable takes no arguments. Scalar model parameters for the upstream Hamiltonian adapter can be passed as JSON:
 
 ```bash
 qalc import --provider pythtb --factory examples/pythtb_cli_factory.py:build_model --k-point 0.237 --params '{"mass": 0.35}' --output model.qalc
@@ -94,11 +94,11 @@ A factory is ordinary Python code executed in the current Python process. Only p
 
 Create an `.npz` file containing a dense array named `H` and, optionally, a same-dimension overlap array named `S`:
 
-```python
+```bash
 python examples/numpy_matrix_cli_quickstart.py
 ```
 
-Then import it:
+The script writes both `external-model.npz` and `model-metadata.json`. Then import them:
 
 ```bash
 qalc import --provider matrix --input external-model.npz --metadata model-metadata.json --output external-model.qalc
