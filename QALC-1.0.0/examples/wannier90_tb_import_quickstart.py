@@ -3,6 +3,8 @@
 Run from the QALC-1.0.0 project directory:
     python examples/wannier90_tb_import_quickstart.py seedname_tb.dat 0 0 0 \
         --output outputs/wannier90-tb-Gamma.qalc
+    python examples/wannier90_tb_import_quickstart.py seedname_tb.dat 0.25 0 0 \
+        --wsvec seedname_wsvec.dat --output outputs/wannier90-tb-k.qalc
 
 The .tb file carries lattice vectors, H(R), and the three Cartesian position
 operators. QALC stores the position arrays as checksummed auxiliary data.
@@ -27,9 +29,19 @@ def main() -> int:
     parser.add_argument("k2", type=float)
     parser.add_argument("k3", type=float)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument(
+        "--wsvec",
+        type=Path,
+        help="matching seedname_wsvec.dat for use_ws_distance interpolation",
+    )
+    parser.add_argument("--max-wsvec-shifts", type=int, default=1_000_000)
     args = parser.parse_args()
 
-    model = read_wannier90_tb(args.tb_file)
+    model = read_wannier90_tb(
+        args.tb_file,
+        wsvec_path=args.wsvec,
+        max_total_ws_shifts=args.max_wsvec_shifts,
+    )
     k_point = [args.k1, args.k2, args.k3]
     imported = model.to_qalc(k_point)
     saved = save_model_bundle(imported, args.output)
