@@ -31,7 +31,27 @@ where the degeneracy factor is applied once. Wannier90 energy values are in eV. 
 
 The importer intentionally does not invent information absent from hr.dat. It does not infer lattice vectors, Wannier centres, orbital labels, spin labels, or a finite-sample geometry. It returns one Bloch Hamiltonian at the explicitly selected k-point; it does not compute a Brillouin-zone invariant from a single point or construct an open-boundary flake.
 
-### Wannier90 Wigner-Seitz distance corrections
+### Wannier90 combined tight-binding files
+
+The official `seedname_tb.dat` output combines the real-space Hamiltonian and position-operator matrices with the three Cartesian lattice vectors. The lattice vectors are in Angstrom; the combined file's energy and position data are documented in eV and Angstrom. QALC parses both matrix sections and validates that the position-operator section repeats the Hamiltonian R-vector sequence exactly.
+
+```python
+from qalc_bundle import save_model_bundle
+from qalc_integrations import read_wannier90_tb
+
+tb = read_wannier90_tb("seedname_tb.dat")
+imported = tb.to_qalc([0.0, 0.0, 0.0])
+save_model_bundle(imported, "model-Gamma.qalc")
+
+print(tb.lattice_vectors_angstrom)
+print(tb.position_operator_bloch([0.0, 0.0, 0.0]).shape)  # (3, num_wann, num_wann)
+```
+
+The `.qalc` bundle stores the selected Bloch Hamiltonian, lattice vectors in metadata, the real-space position arrays, and their matching R vectors as checksummed auxiliary arrays. The position operator is not mixed into the Hamiltonian; its three Cartesian components remain separate. The WSVEC file is not embedded in `seedname_tb.dat`: when the source run used `use_ws_distance=.true.` without `write_ndegen_applied`, supply the matching `seedname_wsvec.dat` to `read_wannier90_tb(..., wsvec_path=...)` or the CLI `--wsvec` option. QALC applies the per-pair shifts to both H and the position-operator interpolation. When `write_ndegen_applied=.true.`, the HR/TB blocks already carry the expanded R list and weights, so the WSVEC file is informational only.
+
+See the [official Wannier90 `write_tb` parameter](https://wannier90.readthedocs.io/en/latest/user_guide/wannier90/parameters/) and [combined TB file specification](https://wannier90.readthedocs.io/en/latest/user_guide/wannier90/files/).
+
+## Wannier90 Wigner-Seitz distance corrections
 
 The WSVEC text reader also defaults to a 256 MiB file-size limit and checks the byte count before decoding/reading the full input. This can be raised with `max_file_bytes` in the Python API or `--max-wsvec-file-bytes` in the CLI.
 
