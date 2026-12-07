@@ -196,6 +196,20 @@ jobs:
             fi
           }
           fetch_fe_and_verify "Fe_tb.dat" "c8dd2b86d14e2910e03c2084582b7eb011bcff56"
+          sbewh_base="https://raw.githubusercontent.com/mathunje/sbewh/0f40ca05262372d1fee0851c3c9e9e9518d64f2e/code/tests/data"
+          fetch_sbewh_and_verify() {
+            local name="$1"
+            local expected_blob="$2"
+            local destination="/tmp/$name"
+            curl --fail --location --retry 3 --silent --show-error "$sbewh_base/$name" -o "$destination"
+            actual_blob="$(git hash-object "$destination")"
+            if [ "$actual_blob" != "$expected_blob" ]; then
+              echo "Git blob hash mismatch for $name: $actual_blob" >&2
+              exit 1
+            fi
+          }
+          fetch_sbewh_and_verify "example_tb.dat" "195bc6a65f77b7ae9d0024e069144558d5675b50"
+          fetch_sbewh_and_verify "example_wsvec.dat" "560bd9d0d9333ff6af4a6fce3eb03d743e2cee70"
       - name: Compare QALC interpolation against all reference bands
         env:
           QALC_WANNIER90_HR_FILE: /tmp/silicon_hr.dat
@@ -207,6 +221,11 @@ jobs:
           QALC_WANNIER90_LCO_BAND_FILE: /tmp/lco_band.dat
           QALC_WANNIER90_FE_TB_FILE: /tmp/Fe_tb.dat
         run: python -m unittest test_real_wannier90 -v
+      - name: Compare real TB+WSVEC Hamiltonian and position interpolation
+        env:
+          QALC_WANNIER90_TB_WSVEC_FILE: /tmp/example_tb.dat
+          QALC_WANNIER90_TB_WSVEC_MAP_FILE: /tmp/example_wsvec.dat
+        run: python -m unittest test_wannier90_wsvec_live -v
 
   live-wannierberri:
     runs-on: ubuntu-latest
