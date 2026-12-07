@@ -265,6 +265,14 @@ class Wannier90ParserTests(unittest.TestCase):
         imported = model.to_qalc([0.25, 0.0, 0.0])
         self.assertTrue(imported.metadata["wsvec_file_supplied"])
         self.assertTrue(imported.metadata["wsvec_file_used"])
+        self.assertIn(
+            "position_operator_wsvec_shifts",
+            imported.auxiliary_arrays,
+        )
+        self.assertIn(
+            "position_operator_wsvec_shift_counts",
+            imported.auxiliary_arrays,
+        )
 
     def test_wannier90_tb_parser_rejects_mismatched_position_r_order(self) -> None:
         text = self._tb_fixture().replace(
