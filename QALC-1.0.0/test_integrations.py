@@ -187,6 +187,14 @@ class PythTBAdapterTests(unittest.TestCase):
         def __init__(self, matrix: np.ndarray, *, periodic: bool = True) -> None:
             self.matrix = np.asarray(matrix, dtype=np.complex128)
             self.periodic = periodic
+            self.lat_vecs = np.asarray([[1.0]])
+            self.orb_vecs = np.asarray([[0.0], [0.5]])
+            self.periodic_dirs = [0] if periodic else []
+            self.dim_r = 1
+            self.dim_k = 1 if periodic else 0
+            self.norb = 2
+            self.spinful = False
+            self.nspin = 1
             self.received_kwargs = None
 
         def hamiltonian(self, **kwargs):
@@ -211,6 +219,16 @@ class PythTBAdapterTests(unittest.TestCase):
         self.assertEqual(imported.metadata["provider"], "PythTB")
         self.assertEqual(imported.metadata["k_point_reduced"], [0.25])
         self.assertIn("convention I", imported.metadata["bloch_convention"])
+        self.assertEqual(
+            imported.metadata["source_geometry"]["lattice_vectors_cartesian"],
+            [[1.0]],
+        )
+        self.assertEqual(
+            imported.metadata["source_geometry"]["orbital_positions_reduced"],
+            [[0.0], [0.5]],
+        )
+        self.assertEqual(imported.metadata["source_geometry"]["periodic_directions"], [0])
+        self.assertFalse(imported.metadata["source_geometry"]["spinful"])
         self.assertEqual(model.received_kwargs["flatten_spin_axis"], True)
         np.testing.assert_allclose(
             imported.hamiltonian.assemble(format="dense"),
@@ -224,6 +242,8 @@ class PythTBAdapterTests(unittest.TestCase):
         imported = from_pythtb(model)
         self.assertTrue(imported.validation.valid)
         self.assertIsNone(imported.metadata["k_point_reduced"])
+        self.assertEqual(imported.metadata["source_geometry"]["periodic_directions"], [])
+        self.assertEqual(imported.metadata["source_geometry"]["reciprocal_space_dimension"], 0)
         self.assertNotIn("k_pts", model.received_kwargs)
         np.testing.assert_allclose(
             imported.hamiltonian.assemble(format="dense"),
@@ -236,6 +256,12 @@ class PythTBAdapterTests(unittest.TestCase):
         with self.assertRaises(IntegrationError):
             from_pythtb(model, k_point=[0.1], params={"mass": [0.0, 1.0]})
         self.assertIsNone(model.received_kwargs)
+
+    def test_rejects_inconsistent_source_geometry_metadata(self) -> None:
+        model = self.FakePythTB(np.eye(2))
+        model.orb_vecs = np.asarray([[0.0], [0.5], [0.75]])
+        with self.assertRaises(IntegrationError):
+            from_pythtb(model, k_point=[0.1])
 
     def test_rejects_unflattened_multi_k_or_non_square_output(self) -> None:
         class BadShape:
