@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.0 development — runnable external-import examples
+
+- Add a parameterized PythTB 2.x factory example, a finalized Kwant finite-system factory example, and a dense H/S NumPy NPZ quickstart that writes JSON provenance metadata.
+- Update the CLI guide to use these runnable example files instead of placeholder factory paths.
+- Execute the exact PythTB/Kwant example factories through `qalc import` in the dedicated live jobs; execute the NumPy example in a temporary directory and import the generated generalized H/S bundle in the CLI regression suite.
+- All seven CI jobs passed in [GitHub Actions run 47771231890](https://github.com/AgentZarif/QALC/actions/runs/47771231890); the unified suite passed 337 tests on Python 3.10–3.13 (8 optional upstream checks skipped in the dependency-light matrix).
+
 ## 2.0.0 development — bounded matrix NPZ import
 
 - Preflight matrix `.npz` ZIP entries before NumPy loads arrays: allow only `H.npy` and optional `S.npy`, reject duplicate/unexpected members, and limit expanded archive size to 256 MiB by default (configurable with `--max-uncompressed-bytes`).
