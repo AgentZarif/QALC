@@ -29,7 +29,7 @@ The GitHub Actions workflow defines a Python 3.10–3.13 matrix. Those hosted jo
 
 ## QALC 2.0 interoperability development validation — 2026-12-07
 
-The QALC 2.0 branch adds 27 core integration and portable-bundle regression tests to the 284-test 1.0.0 baseline. The unified runner registers 313 tests; in the standard Python 3.10–3.13 matrix, two live-Kwant tests and one real-Wannier90 test class are skipped because their optional upstream inputs are not installed. Those three checks run in dedicated integration jobs. The core matrix passed on Python 3.10–3.13 in GitHub Actions run [47758160366](https://github.com/AgentZarif/QALC/actions/runs/47758160366).
+The QALC 2.0 branch adds 33 core integration and portable-bundle regression tests to the 284-test 1.0.0 baseline. The unified runner registers 322 tests, including two live-Kwant, three live-PythTB and one live-Wannier90 test. The dependency-light Python 3.10–3.13 matrix skips the six live upstream test methods (plus the optional Wannier90 class setup); dedicated jobs install/fetch their external inputs and execute them. The base integration matrix passed on Python 3.10–3.13 in GitHub Actions run [47758160366](https://github.com/AgentZarif/QALC/actions/runs/47758160366).
 
 Core tests cover synthetic Wannier90 fixtures, Wigner-Seitz degeneracy handling, malformed/incomplete files, non-finite inputs, parser allocation limits, generic external H/S import, non-orthogonal generalized eigenproblems, mocked Kwant API behavior, portable bundle round-trips with/without overlap matrices, checksums and archive rejection cases.
 
