@@ -10,6 +10,28 @@ on:
   workflow_dispatch:
 
 jobs:
+
+  live-kwant:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: QALC-1.0.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mamba-org/setup-micromamba@v2
+        with:
+          environment-file: environment-kwant.yml
+          environment-name: qalc-kwant
+          cache-environment: true
+          cache-downloads: true
+      - name: Install QALC without replacing the conda scientific stack
+        run: python -m pip install -e . --no-deps
+        shell: bash -el {0}
+      - name: Test against real Kwant finalized systems
+        run: python -m unittest test_kwant_live -v
+        shell: bash -el {0}
+
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 30
