@@ -1,0 +1,198 @@
+"""Regression tests for the QALC command-line interface."""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+import qalc_cli
+import numpy as np
+
+from qalc_bundle import load_model_bundle
+
+
+class QALCCLITests(unittest.TestCase):
+    def test_models_command_lists_scoped_models(self) -> None:
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            code = qalc_cli.main(["models"])
+        self.assertEqual(code, 0)
+        self.assertIn("periodic_chain", output.getvalue())
+        self.assertIn("not computed", output.getvalue())
+
+    def test_models_json_is_parseable(self) -> None:
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            code = qalc_cli.main(["models", "--json"])
+        self.assertEqual(code, 0)
+        payload = json.loads(output.getvalue())
+        self.assertEqual(
+            {item["name"] for item in payload},
+            {"periodic_chain", "mackay_peierls", "surface_texture"},
+        )
+
+    def test_run_command_emits_strict_json(self) -> None:
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            code = qalc_cli.main([
+                "run",
+                "--model", "periodic_chain",
+                "--n-sites", "8",
+                "--steps", "3",
+                "--dt", "0.02",
+            ])
+        self.assertEqual(code, 0)
+        payload = json.loads(output.getvalue())
+        self.assertTrue(payload["completed"])
+        self.assertEqual(payload["model"], "periodic_chain")
+        self.assertEqual(payload["steps_requested"], 3)
+        json.dumps(payload, allow_nan=False)
+
+    def test_request_file_and_cli_overrides(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            request_path = root / "request.json"
+            output_path = root / "nested" / "result.json"
+            request_path.write_text(
+                json.dumps({"model": "periodic_chain", "n_sites": 8, "steps": 2}),
+                encoding="utf-8",
+            )
+            code = qalc_cli.main([
+                "run",
+                "--request", str(request_path),
+                "--steps", "4",
+                "--output", str(output_path),
+            ])
+            self.assertEqual(code, 0)
+            payload = json.loads(output_path.read_text(encoding="utf-8"))
+            self.assertEqual(payload["steps_requested"], 4)
+            self.assertEqual(payload["model_metadata"]["n_sites"], 8)
+
+    def test_matrix_import_and_inspect_round_trip_retains_overlap_and_metadata(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "matrices.npz"
+            bundle = root / "sample.qalc"
+            report_path = root / "inspect.json"
+            hamiltonian = np.asarray([[1.0, 0.1], [0.1, 2.0]])
+            overlap = np.asarray([[1.0, 0.02], [0.02, 1.0]])
+            np.savez(source, H=hamiltonian, S=overlap)
+            metadata_path = root / "metadata.json"
+            metadata_path.write_text(
+                json.dumps({"energy_unit": "eV", "basis_order": ["a", "b"]}),
+                encoding="utf-8",
+            )
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = qalc_cli.main([
+                    "import", "--provider", "matrix",
+                    "--input", str(source),
+                    "--params", '{"field": 0.25}',
+                    "--metadata", str(metadata_path),
+                    "--output", str(bundle),
+                ])
+            self.assertEqual(code, 0)
+            loaded = load_model_bundle(bundle)
+            self.assertTrue(loaded.hamiltonian.generalized)
+            self.assertEqual(loaded.metadata["parameters"]["field"], 0.25)
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = qalc_cli.main([
+                    "inspect", str(bundle), "--output", str(report_path)
+                ])
+            self.assertEqual(code, 0)
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+            self.assertEqual(report["dimension"], 2)
+            self.assertTrue(report["generalized_eigenproblem"])
+            self.assertEqual(report["metadata"]["provider"], "NumPy NPZ")
+            self.assertEqual(report["status"], "valid")
+
+    def test_wannier90_import_saves_one_validated_bloch_matrix(self) -> None:
+        hr_text = """Created by CLI test
+1
+1
+1
+0 0 0 1 1 2.0 0.0
+"""
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "seed_hr.dat"
+            bundle = root / "wannier.qalc"
+            source.write_text(hr_text, encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = qalc_cli.main([
+                    "import", "--provider", "wannier90",
+                    "--input", str(source),
+                    "--k-point", "0,0,0",
+                    "--output", str(bundle),
+                ])
+            self.assertEqual(code, 0)
+            imported = load_model_bundle(bundle)
+            self.assertEqual(imported.metadata["provider"], "Wannier90")
+            self.assertEqual(imported.hamiltonian.dimension, 1)
+            self.assertAlmostEqual(
+                imported.hamiltonian.eigenpairs(k=1).eigenvalues[0],
+                2.0,
+            )
+
+    def test_factory_import_loads_a_trusted_finite_model_builder(self) -> None:
+        factory_source = """import numpy as np
+from scipy import sparse
+
+class FinalizedModel:
+    def hamiltonian_submatrix(self, **kwargs):
+        matrix = sparse.csr_matrix(np.asarray([[1.0, -0.5], [-0.5, 1.0]]))
+        orbitals = np.asarray([1, 1], dtype=np.int64)
+        return matrix, orbitals, orbitals.copy()
+
+def build_model():
+    return FinalizedModel()
+"""
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            factory = root / "model_factory.py"
+            bundle = root / "kwant.qalc"
+            factory.write_text(factory_source, encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = qalc_cli.main([
+                    "import", "--provider", "kwant",
+                    "--factory", f"{factory}:build_model",
+                    "--params", '{"gate": 0.1}',
+                    "--output", str(bundle),
+                ])
+            self.assertEqual(code, 0)
+            imported = load_model_bundle(bundle)
+            self.assertEqual(imported.metadata["provider"], "Kwant")
+            self.assertEqual(imported.metadata["orbitals_per_site"], [1, 1])
+            self.assertEqual(imported.metadata["parameters"], {"gate": 0.1})
+
+    def test_inspect_rejects_invalid_bundle_with_nonzero_exit(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "invalid.qalc"
+            path.write_bytes(b"not a zip archive")
+            errors = io.StringIO()
+            with contextlib.redirect_stderr(errors):
+                code = qalc_cli.main(["inspect", str(path)])
+            self.assertEqual(code, 2)
+            self.assertIn("QALC inspection error", errors.getvalue())
+
+    def test_invalid_request_returns_nonzero_without_json_success(self) -> None:
+        output = io.StringIO()
+        errors = io.StringIO()
+        with tempfile.TemporaryDirectory() as temporary:
+            request_path = Path(temporary) / "bad.json"
+            request_path.write_text(
+                json.dumps({"model": "periodic_chain", "unexpected": True}),
+                encoding="utf-8",
+            )
+            with contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
+                code = qalc_cli.main(["run", "--request", str(request_path)])
+        self.assertEqual(code, 2)
+        self.assertEqual(output.getvalue(), "")
+        self.assertIn("unexpected", errors.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
