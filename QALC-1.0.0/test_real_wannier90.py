@@ -134,6 +134,13 @@ class OfficialWannier90ReferenceTests(unittest.TestCase):
             )
             maximum_error = max(maximum_error, point_error)
 
+        print(
+            "Official Wannier90 silicon reference: "
+            f"max_band_error_eV={maximum_error:.12g}, "
+            f"max_hermiticity_residual={maximum_hermiticity_residual:.3g}, "
+            f"max_eigenpair_residual={maximum_eigenpair_residual:.3g}, "
+            f"bands={hr.num_wann}, k_points={kpoints.shape[0]}"
+        )
         self.assertLess(maximum_hermiticity_residual, 1.0e-10)
         self.assertLess(maximum_eigenpair_residual, 1.0e-10)
         self.assertLess(
