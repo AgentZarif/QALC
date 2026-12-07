@@ -32,3 +32,12 @@ The GitHub Actions workflow defines a Python 3.10–3.13 matrix. Those hosted jo
 The QALC 2.0.0 interoperability development branch adds 27 integration and portable-bundle regression tests to the 284-test 1.0.0 baseline (311 tests total). GitHub Actions run [47756101309](https://github.com/AgentZarif/QALC/actions/runs/47756101309) completed successfully on Python 3.10, 3.11, 3.12 and 3.13.
 
 The new tests cover Wannier90 parsing and Bloch-matrix construction from synthetic one- and two-orbital fixtures, Wigner-Seitz degeneracy handling, malformed and incomplete files, non-finite values, allocation limits, generic external H/S matrix import, non-orthogonal generalized eigenproblems, a mocked Kwant sparse-matrix interface, portable bundle round-trips with and without overlap matrices, checksums, unsupported schemas, unexpected archive members, and decompression-size limits. The adapters have not yet been validated against a production Wannier90 export or an installed live Kwant package; those remain explicit 2.0.0 release gates.
+
+## QALC 2.0 external-model integration validation
+
+The dedicated optional-integration CI jobs now exercise both upstream formats against real reference inputs:
+
+- **Kwant 1.5.0:** a real finalized two-site single-orbital chain and a two-site two-orbital chain are imported. The single-orbital matrix and eigenvalues are checked against an independently constructed analytic NumPy reference.
+- **Wannier90 silicon tutorial:** the workflow downloads the files at pinned commit \`1ea0739ca792092de14d492fe035a7f251c5f8d6\`, verifies the Git blob IDs for all three source files, parses the 8-Wannier / 93-R-vector Hamiltonian, and compares all eight QALC interpolated bands at all 190 supplied k-points against \`silicon_band.dat\`.
+
+The tutorial data are fetched during CI and are not redistributed in this repository. The tests are optional in the normal dependency-light Python matrix; the dedicated jobs install/fetch their external reference inputs.
