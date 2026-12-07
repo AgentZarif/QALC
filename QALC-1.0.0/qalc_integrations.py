@@ -331,21 +331,54 @@ class Wannier90TB:
         if self.source_path is not None:
             object.__setattr__(self, "source_path", str(self.source_path))
 
+    def wannier_centers_cart_angstrom(self) -> NDArray[np.float64]:
+        """Return Wannier centres inferred from the convention-II onsite AA block.
+
+        This follows WannierBerri's default seedname_tb.dat convention-II to
+        convention-I conversion. Centres are the real diagonal elements of
+        the R=0 position block after its Wigner-Seitz degeneracy weight.
+        """
+        zero_indices = np.flatnonzero(
+            np.all(self.hamiltonian.r_vectors == 0, axis=1)
+        )
+        if zero_indices.size != 1:
+            raise IntegrationError(
+                "convention-II to convention-I conversion requires exactly one R=0 block"
+            )
+        ir0 = int(zero_indices[0])
+        onsite = (
+            self.position_matrices_angstrom[ir0]
+            / float(self.hamiltonian.degeneracies[ir0])
+        )
+        centers = np.diagonal(onsite, axis1=1, axis2=2).T.real.copy()
+        if centers.shape != (self.hamiltonian.num_wann, 3) or not np.all(
+            np.isfinite(centers)
+        ):
+            raise IntegrationError("inferred Wannier centres must be finite Cartesian 3-vectors")
+        centers.setflags(write=False)
+        return centers
+
     def position_operator_bloch(
         self,
         k_point: Any,
         *,
         hermitian: bool = True,
+        convention_ii_to_i: bool = False,
     ) -> NDArray[np.complex128]:
         """Return the Cartesian Bloch position matrices at one reduced k.
 
         By default, each Cartesian matrix is projected onto its Hermitian
         part, matching WannierBerri's AA interpolation convention.
         Set hermitian=False to obtain the direct Fourier sum of the
-        real-space values stored in the Wannier90 TB file.
+        real-space values stored in the Wannier90 TB file. Set
+        convention_ii_to_i=True to subtract the inferred Wannier centres
+        from the onsite diagonal, matching WannierBerri's default gauge
+        conversion for a combined Wannier90 TB file.
         """
         if not isinstance(hermitian, (bool, np.bool_)):
             raise IntegrationError("hermitian must be boolean")
+        if not isinstance(convention_ii_to_i, (bool, np.bool_)):
+            raise IntegrationError("convention_ii_to_i must be boolean")
         raw_k = np.asarray(k_point)
         if np.iscomplexobj(raw_k):
             raise IntegrationError("k_point must be real-valued")
@@ -397,6 +430,12 @@ class Wannier90TB:
                 self.position_matrices_angstrom,
                 optimize=True,
             )
+        if convention_ii_to_i:
+            centers = self.wannier_centers_cart_angstrom()
+            diagonal = np.arange(self.hamiltonian.num_wann)
+            result = result.copy()
+            for axis in range(3):
+                result[axis, diagonal, diagonal] -= centers[:, axis]
         if not np.all(np.isfinite(result.real)) or not np.all(np.isfinite(result.imag)):
             raise IntegrationError("Bloch position operator contains non-finite values")
         if hermitian:
@@ -440,6 +479,11 @@ class Wannier90TB:
                     "(ndegen(R) * number_of_WS_shifts)"
                     if self.hamiltonian.wsvec_shifts is not None
                     else "sum_R exp(+2 pi i k.R) r_alpha(R) / ndegen(R)"
+                ),
+                "source_convention": "Wannier90 convention II",
+                "convention_ii_to_i_conversion": (
+                    "available through position_operator_bloch(convention_ii_to_i=True); "
+                    "stored source arrays remain in convention II"
                 ),
                 "bloch_hermitian_projection": (
                     "enabled by default in position_operator_bloch; "
