@@ -231,6 +231,41 @@ class Wannier90ParserTests(unittest.TestCase):
             model.hamiltonian.r_vectors,
         )
 
+    def test_wannier90_tb_wsvec_corrects_hamiltonian_and_position_interpolation(self) -> None:
+        text = self._tb_fixture()
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            tb_path = root / "model_tb.dat"
+            wsvec_path = root / "model_wsvec.dat"
+            tb_path.write_text(text, encoding="utf-8")
+            wsvec_path.write_text("""## written with use_ws_distance=.true.
+0 0 0 1 1
+1
+0 0 0
+0 0 0 1 2
+2
+0 0 0
+1 0 0
+0 0 0 2 1
+2
+0 0 0
+-1 0 0
+0 0 0 2 2
+1
+0 0 0
+""", encoding="utf-8")
+            model = read_wannier90_tb(tb_path, wsvec_path=wsvec_path)
+        self.assertTrue(model.hamiltonian.ws_distance_enabled)
+        self.assertTrue(model.hamiltonian.wsvec_supplied)
+        position = model.position_operator_bloch([0.25, 0.0, 0.0])
+        self.assertAlmostEqual(position[0, 0, 1].real, -0.005, places=14)
+        self.assertAlmostEqual(position[0, 0, 1].imag, 0.015, places=14)
+        self.assertAlmostEqual(position[0, 1, 0].real, -0.005, places=14)
+        self.assertAlmostEqual(position[0, 1, 0].imag, -0.015, places=14)
+        imported = model.to_qalc([0.25, 0.0, 0.0])
+        self.assertTrue(imported.metadata["wsvec_file_supplied"])
+        self.assertTrue(imported.metadata["wsvec_file_used"])
+
     def test_wannier90_tb_parser_rejects_mismatched_position_r_order(self) -> None:
         text = self._tb_fixture().replace(
             "0 0 0\n1 1 0.1 0.0",
