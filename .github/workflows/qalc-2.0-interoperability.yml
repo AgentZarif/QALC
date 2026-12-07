@@ -256,7 +256,7 @@ jobs:
           }
           fetch_te_and_verify "Te_tb.dat" "31fda41b4e629cbf877aa9a72dadba8d5874321c"
           fetch_te_and_verify "Te.win" "7fb58c66981640462e878974818c97be96a99247"
-      - name: Compare Fe bands with WannierBerri
+      - name: Compare Fe/Te spectra and position matrices with WannierBerri
         env:
           QALC_WANNIER90_FE_TB_FILE: /tmp/Fe_tb.dat
           QALC_WANNIER90_FE_WIN_FILE: /tmp/Fe.win
