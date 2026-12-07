@@ -6,7 +6,7 @@
 - Add `qalc import --provider wannier90_tb` and optional paired WSVEC import; apply per-`(R,m,n)` translations to both Hamiltonian and position-operator interpolation, and retain lattice/position/WSVEC data.
 - Add QALC bundle format v2 with typed, checksummed auxiliary arrays and backward-compatible version-1 loading. The format stores the TB position-operator matrices, R vectors and WSVEC shifts/counts. Enforce 256 MiB combined auxiliary expanded size and 1 MiB manifest limit.
 - Add a pinned, checksum-verified real-material `Fe_tb.dat` regression from the official Wannier tutorials snapshot (`1ea0739ca792092de14d492fe035a7f251c5f8d6`, Git blob `c8dd2b86d14e2910e03c2084582b7eb011bcff56`). The test checks 18 Wannier functions, 27 R vectors, the Cartesian lattice, and fixed Gamma-point Hamiltonian and position-operator values; the dataset is downloaded in CI rather than copied into the QALC repository.
-- All eight CI jobs passed in [GitHub Actions run 47794883913](https://github.com/AgentZarif/QALC/actions/runs/47794883913); Python 3.10–3.13 passed 361 tests (10 optional live checks skipped in the base matrix), with dedicated live checks for Wannier90 silicon, LaCoO3/WSVEC and real-material Fe combined TB, Kwant, PythTB, and wheel/sdist packaging.
+- All eight CI jobs passed in [GitHub Actions run 47794883913](https://github.com/AgentZarif/QALC/actions/runs/47794883913); Python 3.10–3.13 ran 361 tests (10 optional live checks skipped in the base matrix), with dedicated live checks for Wannier90 silicon, LaCoO3/WSVEC and real-material Fe combined TB, Kwant, PythTB, and wheel/sdist packaging.
 
 ## 2.0.0 development — WSVEC reader byte and header validation
 
