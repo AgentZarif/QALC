@@ -11,7 +11,7 @@ This document records the present evidence for the QALC 2.0.0 engineering gates.
 
 The QALC 2.0 interoperability layer now includes Wannier90 HR/WSVEC, the combined Wannier90 TB file, PythTB, Kwant, generic H/S matrices, a CLI, and portable model bundles with typed auxiliary arrays. Eight jobs passed in [run 47789869146](https://github.com/AgentZarif/QALC/actions/runs/47789869146): the Python 3.10–3.13 regression matrix, live Kwant 1.5.0, live PythTB 2.0.2, two Wannier90 band references plus one real-material combined-TB dataset check, and source/wheel packaging checks.
 
-The Python 3.13 regression log reports **361 tests passed, 10 skipped**. Those ten optional upstream-specific checks are executed by dedicated CI jobs. The package-build job verified 325 source-distribution entries and 45 wheel entries, installed the wheel and source archive in isolated environments, and smoke-tested the installed `qalc` executable and runtime imports outside the source tree.
+The Python 3.13 regression log reports **361 tests run, 10 skipped**. Those ten optional upstream-specific checks are executed by dedicated CI jobs. The package-build job verified 325 source-distribution entries and 45 wheel entries, installed the wheel and source archive in isolated environments, and smoke-tested the installed `qalc` executable and runtime imports outside the source tree.
 
 The `.qalc` file format is now version 2, with typed auxiliary-array members; the loader remains compatible with version-1 bundles. The Python package version remains 1.0.0.
 
