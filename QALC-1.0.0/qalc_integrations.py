@@ -408,8 +408,11 @@ def from_kwant(
     metadata = {
         "provider": "Kwant",
         "source_type": type(system).__name__,
+        "energy_unit": "defined by the source model; not inferred or converted",
         "basis_order": "Kwant finalized-system site order; per-site orbital counts recorded",
         "orbitals_per_site": to_norb.tolist(),
+        "geometry": "not serialized by this adapter",
+        "boundary_conditions": "not inferred; remain those of the imported finalized system",
         "parameters": {} if params is None else dict(params),
     }
     return _wrap_external_matrix(
