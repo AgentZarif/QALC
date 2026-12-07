@@ -96,7 +96,7 @@ python test_qalc.py
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python test_qalc.py
 ```
 
-The QALC 1.0.0 release baseline contained 284 tests. QALC 2.0 development adds 27 integration/bundle tests, two live-Kwant integration tests, and one real-Wannier90 reference test. The normal Python 3.10–3.13 matrix runs 313 tests with three optional integration checks skipped; dedicated CI jobs execute those three checks against real upstream inputs. The official silicon comparison covers 8 Wannier bands at 190 k-points, with maximum absolute energy error 1.4522e-5 eV. See `TESTED_ENVIRONMENT.md` and `docs/ROADMAP_2.0.md` for exact protocols and CI records. QALC remains at package version 1.0.0 until the 2.0.0 release gates are complete. The optional `acceleration` extra installs Numba for the Stage 20 weak-disorder benchmark; the NumPy fallback remains available without it.
+The QALC 1.0.0 release baseline contained 284 tests. QALC 2.0 development adds 33 integration/bundle tests plus six optional real-upstream test methods for Kwant, PythTB and Wannier90. The unified test runner registers 322 tests; the dependency-light Python 3.10–3.13 matrix skips the six tests requiring optional upstream inputs, and dedicated CI jobs exercise them against real software/reference inputs. The official silicon comparison covers eight Wannier bands at 190 k-points, with maximum absolute energy error 1.4522e-5 eV. See `TESTED_ENVIRONMENT.md` and `docs/ROADMAP_2.0.md` for exact protocols and CI records. QALC remains at package version 1.0.0 until the 2.0.0 release gates are complete. The optional `acceleration` extra installs Numba for the Stage 20 weak-disorder benchmark; the NumPy fallback remains available without it.
 
 ### 3. Start the API
 
