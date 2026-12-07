@@ -103,5 +103,11 @@ Existing QALC model builders and the Cayley propagator are unchanged. An existin
 - There is no automatic basis ordering, unit conversion, spatial metadata, or physical-term registry.
 - Large overlap-matrix positive-definiteness is not proven by `validate()`.
 - Generalized sparse eigensolver conditioning and shift-invert factorization can still be expensive.
-- Non-Hermitian eigenvalue solvers, time-dependent Hamiltonian composition, and external Wannier/DFT adapters are not implemented here.
+- Non-Hermitian eigenvalue solvers and time-dependent Hamiltonian composition are not implemented here.
+- Initial external import adapters are being developed separately in qalc_integrations.py: Wannier90 seedname_hr.dat Bloch matrices and finite Kwant system matrices. They do not infer missing lattice, basis, unit, or boundary metadata.
 - A mathematically valid matrix is not automatically a physically valid model.
+
+
+## External-model interoperability (QALC 2.0 development)
+
+The matrix core remains provider-neutral. Initial adapters in qalc_integrations.py convert selected external Hamiltonians into this representation only after recording source metadata and passing a Hermiticity audit. The Wannier90 adapter evaluates a Bloch matrix at an explicitly supplied reduced k-point; it does not infer lattice vectors or turn a periodic model into a finite flake. The Kwant adapter imports the finalized system matrix in Kwant's site order and records the per-site orbital multiplicities. See the QALC 2.0 roadmap for supported scope and release gates.
