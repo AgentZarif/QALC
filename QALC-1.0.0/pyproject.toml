@@ -34,6 +34,9 @@ dependencies = [
   "httpx>=0.27,<1",
 ]
 
+[project.scripts]
+qalc = "qalc_cli:main"
+
 [project.optional-dependencies]
 acceleration = ["numba>=0.58,<1"]
 pythtb = ["pythtb>=2.0,<3"]
@@ -42,6 +45,7 @@ pythtb = ["pythtb>=2.0,<3"]
 py-modules = [
   "clusters",
   "main_api",
+  "qalc_cli",
   "qalc_core",
   "qalc_hamiltonian",
   "qalc_integrations",
