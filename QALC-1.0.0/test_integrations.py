@@ -16,7 +16,9 @@ from qalc_integrations import (
     from_pythtb,
     parse_wannier90_hr,
     parse_wannier90_wsvec,
+    parse_wannier90_tb,
     read_wannier90_hr,
+    read_wannier90_tb,
     read_wannier90_wsvec,
 )
 
@@ -173,6 +175,83 @@ class Wannier90ParserTests(unittest.TestCase):
         nonfinite = _minimal_hr().replace("2.0 0.0", "nan 0.0", 1)
         with self.assertRaises(IntegrationError):
             parse_wannier90_hr(nonfinite)
+
+    @staticmethod
+    def _tb_fixture() -> str:
+        return """written on 07Dec2026 at 12:00:00
+2.0 0.0 0.0
+0.0 3.0 0.0
+0.0 0.0 4.0
+2
+1
+1
+0 0 0
+1 1 1.0 0.0
+1 2 0.25 -0.1
+2 1 0.25 0.1
+2 2 2.0 0.0
+0 0 0
+1 1 0.1 0.0 0.2 0.0 0.3 0.0
+1 2 0.01 0.02 0.03 0.04 0.05 0.06
+2 1 0.01 -0.02 0.03 -0.04 0.05 -0.06
+2 2 0.4 0.0 0.5 0.0 0.6 0.0
+"""
+
+    def test_wannier90_tb_parser_preserves_hamiltonian_lattice_and_position_data(self) -> None:
+        model = parse_wannier90_tb(self._tb_fixture(), source_path="fixture_tb.dat")
+        self.assertEqual(model.hamiltonian.num_wann, 2)
+        self.assertEqual(model.hamiltonian.nrpts, 1)
+        self.assertEqual(model.source_path, "fixture_tb.dat")
+        np.testing.assert_allclose(
+            model.lattice_vectors_angstrom,
+            np.diag([2.0, 3.0, 4.0]),
+            atol=0.0,
+        )
+        np.testing.assert_allclose(
+            model.hamiltonian.hopping_matrices[0],
+            np.asarray([[1.0, 0.25 - 0.1j], [0.25 + 0.1j, 2.0]]),
+            atol=1e-14,
+        )
+        np.testing.assert_allclose(
+            model.position_matrices_angstrom[0, 0],
+            np.asarray([[0.1, 0.01 + 0.02j], [0.01 - 0.02j, 0.4]]),
+            atol=1e-14,
+        )
+        bloch_position = model.position_operator_bloch([0.0, 0.0, 0.0])
+        self.assertEqual(bloch_position.shape, (3, 2, 2))
+        imported = model.to_qalc([0.0, 0.0, 0.0])
+        self.assertTrue(imported.validation.valid)
+        self.assertEqual(imported.metadata["source_format"], "seedname_tb.dat")
+        np.testing.assert_allclose(
+            imported.auxiliary_arrays["position_operator_real_space_angstrom"],
+            model.position_matrices_angstrom,
+        )
+        np.testing.assert_array_equal(
+            imported.auxiliary_arrays["position_operator_r_vectors"],
+            model.hamiltonian.r_vectors,
+        )
+
+    def test_wannier90_tb_parser_rejects_mismatched_position_r_order(self) -> None:
+        text = self._tb_fixture().replace(
+            "0 0 0\n1 1 0.1 0.0",
+            "1 0 0\n1 1 0.1 0.0",
+        )
+        with self.assertRaisesRegex(IntegrationError, "does not match"):
+            parse_wannier90_tb(text)
+
+    def test_wannier90_tb_parser_enforces_record_and_byte_limits(self) -> None:
+        text = self._tb_fixture()
+        with self.assertRaisesRegex(IntegrationError, "max_records"):
+            parse_wannier90_tb(text, max_records=3)
+        with self.assertRaisesRegex(IntegrationError, "max_file_bytes"):
+            parse_wannier90_tb(text, max_file_bytes=32)
+
+    def test_wannier90_tb_file_reader_enforces_byte_limit(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "large_tb.dat"
+            path.write_bytes(b"x" * 100)
+            with self.assertRaisesRegex(IntegrationError, "max_file_bytes"):
+                read_wannier90_tb(path, max_file_bytes=16)
 
     def test_wsvec_averages_element_specific_shifts_and_preserves_hermiticity(self) -> None:
         hr_text = """Created for QALC WS-vector test
