@@ -112,10 +112,41 @@ class LiveWannierBerriFeReferenceTests(unittest.TestCase):
         )
         self.assertEqual(reference_system.num_wann, 18)
 
+        qalc_weighted_hoppings = (
+            qalc_tb.hamiltonian.hopping_matrices
+            / qalc_tb.hamiltonian.degeneracies[:, None, None]
+        )
+        reference_weighted_hoppings = np.asarray(
+            reference_system.get_R_mat("Ham"), dtype=np.complex128
+        )
+        reference_r_vectors = np.asarray(reference_system.rvec.iRvec, dtype=np.int64)
+        same_r_order = np.array_equal(
+            qalc_tb.hamiltonian.r_vectors, reference_r_vectors
+        )
+        self.assertTrue(
+            same_r_order,
+            "WannierBerri and QALC readers returned different R-vector orderings",
+        )
+        real_space_error = float(
+            np.max(np.abs(qalc_weighted_hoppings - reference_weighted_hoppings))
+        )
+
         maximum_error = 0.0
         maximum_hermiticity_residual = 0.0
+        maximum_bloch_matrix_error = 0.0
+        maximum_reference_internal_error = 0.0
         for index, k_point in enumerate(kpoints):
             qalc_matrix = qalc_tb.hamiltonian.bloch_hamiltonian(k_point)
+            reference_direct_matrix = np.einsum(
+                "r,rij->ij",
+                np.exp(2.0j * np.pi * (reference_r_vectors @ k_point)),
+                reference_weighted_hoppings,
+                optimize=True,
+            )
+            maximum_bloch_matrix_error = max(
+                maximum_bloch_matrix_error,
+                float(np.max(np.abs(qalc_matrix - reference_direct_matrix))),
+            )
             hermiticity_residual = float(
                 np.max(np.abs(qalc_matrix - qalc_matrix.conj().T))
             )
@@ -142,12 +173,22 @@ class LiveWannierBerriFeReferenceTests(unittest.TestCase):
             self.assertTrue(np.all(np.isfinite(reference_bands)))
             point_error = float(np.max(np.abs(qalc_bands - reference_bands)))
             maximum_error = max(maximum_error, point_error)
+            direct_bands = np.linalg.eigvalsh(
+                0.5 * (reference_direct_matrix + reference_direct_matrix.conj().T)
+            )
+            maximum_reference_internal_error = max(
+                maximum_reference_internal_error,
+                float(np.max(np.abs(direct_bands - reference_bands))),
+            )
 
         print(
             "Independent Fe TB spectrum: "
             f"bands=18, k_points={len(kpoints)}, "
             f"max_abs_energy_error_eV={maximum_error:.12g}, "
-            f"max_raw_hermiticity_residual_eV={maximum_hermiticity_residual:.12g}"
+            f"max_raw_hermiticity_residual_eV={maximum_hermiticity_residual:.12g}, "
+            f"max_real_space_matrix_error_eV={real_space_error:.12g}, "
+            f"max_bloch_matrix_error_eV={maximum_bloch_matrix_error:.12g}, "
+            f"max_WannierBerri_internal_error_eV={maximum_reference_internal_error:.12g}"
         )
         self.assertLess(
             maximum_error,
