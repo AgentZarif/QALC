@@ -11,6 +11,7 @@ from scipy import sparse
 
 from qalc_integrations import (
     IntegrationError,
+    Wannier90TB,
     from_external_matrix,
     from_kwant,
     from_pythtb,
@@ -230,6 +231,40 @@ class Wannier90ParserTests(unittest.TestCase):
             imported.auxiliary_arrays["position_operator_r_vectors"],
             model.hamiltonian.r_vectors,
         )
+
+    def test_wannier90_tb_position_bloch_defaults_to_hermitian_projection(self) -> None:
+        parsed = parse_wannier90_tb(self._tb_fixture())
+        positions = parsed.position_matrices_angstrom.copy()
+        positions[0, 0, 0, 1] += 0.2j
+        model = Wannier90TB(
+            hamiltonian=parsed.hamiltonian,
+            lattice_vectors_angstrom=parsed.lattice_vectors_angstrom,
+            position_matrices_angstrom=positions,
+            source_path="nonhermitian_position_fixture.tb",
+        )
+
+        raw = model.position_operator_bloch(
+            [0.0, 0.0, 0.0],
+            hermitian=False,
+        )
+        projected = model.position_operator_bloch([0.0, 0.0, 0.0])
+        expected = 0.5 * (raw + raw.swapaxes(-1, -2).conj())
+        np.testing.assert_allclose(projected, expected, atol=1e-14)
+        np.testing.assert_allclose(
+            projected,
+            projected.swapaxes(-1, -2).conj(),
+            atol=1e-14,
+        )
+        self.assertGreater(
+            float(np.max(np.abs(raw - raw.swapaxes(-1, -2).conj()))),
+            1.0e-3,
+        )
+        with self.assertRaisesRegex(IntegrationError, "hermitian must be boolean"):
+            model.position_operator_bloch(
+                [0.0, 0.0, 0.0],
+                hermitian="yes",
+            )
+
 
     def test_wannier90_tb_wsvec_corrects_hamiltonian_and_position_interpolation(self) -> None:
         text = self._tb_fixture()
