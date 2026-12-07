@@ -204,6 +204,7 @@ Read [Scientific scope and limitations](docs/SCIENTIFIC_SCOPE.md) and the comple
 
 - [API reference](docs/API.md)
 - [QALC 2.0.0 interoperability roadmap](docs/ROADMAP_2.0.md)
+- [External model integration guide](docs/EXTERNAL_INTEGRATIONS.md)
 - [Hamiltonian core](docs/HAMILTONIAN_CORE.md)
 - [Geometry and model building](docs/GEOMETRY_MODELING.md)
 - [Basis and block Hamiltonians](docs/BASIS_BLOCK_MODELING.md)
