@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.0 development — PythTB provenance enrichment
+
+- Preserve PythTB 2.x public unit-cell geometry in imported-model metadata: Cartesian lattice vectors, reduced orbital positions, periodic directions, real/reciprocal dimensions, orbital count and spin layout.
+- Validate consistency between exposed PythTB geometry properties before accepting the imported Hamiltonian.
+- Extend mocked and real PythTB tests to check periodic and finite geometry metadata.
+- Enable the QALC interoperability workflow on pushes to `main`; the 2026-12-07 main-branch run passed all seven jobs, including the Python 3.10–3.13 matrix and live Kwant, PythTB and Wannier90 checks. The Python 3.13 regression suite ran 323 tests successfully.
+
 ## 2.0.0 development — initial interoperability work
 
 - Added an initial Wannier90 seedname_hr.dat parser with Wigner-Seitz degeneracy handling and reduced-coordinate Bloch Hamiltonian evaluation.
