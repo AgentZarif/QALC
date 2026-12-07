@@ -104,7 +104,7 @@ def _serialize_expanded_tb_dat(model, h_blocks, position_blocks) -> str:
                 lines.append(
                     f"{row + 1} {column + 1} " + " ".join(components)
                 )
-    return "\\n".join(lines) + "\\n"
+    return "\n".join(lines) + "\n"
 
 
 @unittest.skipUnless(
@@ -254,7 +254,7 @@ class LiveWannier90TBWSVecReferenceTests(unittest.TestCase):
         model = self.model
         h_expanded, position_expanded = _expanded_real_space_reference(model)
         original_wsvec = self.wsvec_path.read_text(encoding="utf-8")
-        header, separator, body = original_wsvec.partition("\\n")
+        header, separator, body = original_wsvec.partition("\n")
         self.assertTrue(separator)
         expanded_header = header + " write_ndegen_applied=.true."
 
@@ -267,7 +267,7 @@ class LiveWannier90TBWSVecReferenceTests(unittest.TestCase):
                 encoding="utf-8",
             )
             informational_wsvec_path.write_text(
-                expanded_header + "\\n" + body,
+                expanded_header + "\n" + body,
                 encoding="utf-8",
             )
             expanded_model = read_wannier90_tb(
