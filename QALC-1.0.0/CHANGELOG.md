@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.0 development — bounded matrix NPZ import
+
+- Preflight matrix `.npz` ZIP entries before NumPy loads arrays: allow only `H.npy` and optional `S.npy`, reject duplicate/unexpected members, and limit expanded archive size to 256 MiB by default (configurable with `--max-uncompressed-bytes`).
+- Add regression tests proving oversized and unexpected-member archives are rejected before a `.qalc` bundle is created.
+- All seven CI jobs passed in [GitHub Actions run 47770589698](https://github.com/AgentZarif/QALC/actions/runs/47770589698); the Python 3.10–3.13 matrix passed 336 tests, and all live upstream-provider checks passed.
+
 ## 2.0.0 development — live CLI provider verification
 
 - Add end-to-end `qalc import` tests using real PythTB 2.0.2 and Kwant 1.5.0 objects returned by temporary Python model factories; each test writes and reloads a `.qalc` bundle and compares the imported matrix with the upstream Hamiltonian.
