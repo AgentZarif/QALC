@@ -97,10 +97,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     imported.add_argument(
         "--provider",
-        choices=("wannier90", "pythtb", "kwant", "matrix"),
+        choices=("wannier90", "wannier90_tb", "pythtb", "kwant", "matrix"),
         required=True,
     )
-    imported.add_argument("--input", type=Path, help="source file (.hr.dat or dense H/S .npz)")
+    imported.add_argument("--input", type=Path, help="source file (.hr.dat, .tb.dat, or dense H/S .npz)")
     imported.add_argument(
         "--wsvec",
         type=Path,
@@ -387,6 +387,7 @@ def _import_command(args: argparse.Namespace) -> int:
         from_kwant,
         from_pythtb,
         read_wannier90_hr,
+        read_wannier90_tb,
     )
 
     provider = args.provider
@@ -401,7 +402,7 @@ def _import_command(args: argparse.Namespace) -> int:
     if args.wsvec is not None and provider != "wannier90":
         raise ValueError("--wsvec is supported only with --provider wannier90")
 
-    if provider in {"wannier90", "matrix"}:
+    if provider in {"wannier90", "wannier90_tb", "matrix"}:
         if args.input is None or args.factory is not None:
             raise ValueError(f"--provider {provider} requires --input and does not use --factory")
     else:
@@ -426,6 +427,21 @@ def _import_command(args: argparse.Namespace) -> int:
         imported = hr.to_qalc(
             point,
             name=args.name or "Wannier90 Bloch Hamiltonian",
+        )
+
+    elif provider == "wannier90_tb":
+        if point is None:
+            raise ValueError("Wannier90 TB import requires --k-point in reduced reciprocal coordinates")
+        if params:
+            raise ValueError("--params is not used by the Wannier90 TB importer")
+        if args.metadata is not None:
+            raise ValueError("--metadata is not used by the Wannier90 TB importer")
+        if args.wsvec is not None:
+            raise ValueError("--wsvec is supported only with --provider wannier90 and .hr.dat input")
+        tb_model = read_wannier90_tb(args.input)
+        imported = tb_model.to_qalc(
+            point,
+            name=args.name or "Wannier90 TB Bloch Hamiltonian",
         )
 
     elif provider == "pythtb":
@@ -483,6 +499,13 @@ def _import_command(args: argparse.Namespace) -> int:
         "provider": imported.metadata.get("provider"),
         "dimension": imported.hamiltonian.dimension,
         "overlap_present": imported.hamiltonian.overlap is not None,
+        "auxiliary_arrays": {
+            name: {
+                "shape": list(array.shape),
+                "dtype": array.dtype.str,
+            }
+            for name, array in imported.auxiliary_arrays.items()
+        },
         "validation": imported.validation.to_dict(),
     }
     _write_json(report, Path("-"))
@@ -514,6 +537,13 @@ def _inspect_command(args: argparse.Namespace) -> int:
             "nonzero_entries": int(overlap.nnz),
         },
         "generalized_eigenproblem": overlap is not None,
+        "auxiliary_arrays": {
+            name: {
+                "shape": list(array.shape),
+                "dtype": array.dtype.str,
+            }
+            for name, array in imported.auxiliary_arrays.items()
+        },
         "metadata": imported.metadata,
         "validation": imported.validation.to_dict(),
     }
