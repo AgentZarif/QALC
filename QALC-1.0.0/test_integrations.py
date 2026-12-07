@@ -124,6 +124,8 @@ class Wannier90ParserTests(unittest.TestCase):
         self.assertTrue(imported.validation.valid)
         self.assertEqual(imported.hamiltonian.dimension, 1)
         self.assertEqual(imported.metadata["provider"], "Wannier90")
+        self.assertFalse(imported.hamiltonian.generalized)
+        self.assertIsNone(imported.hamiltonian.overlap)
         result = imported.hamiltonian.eigenpairs(k=1)
         self.assertAlmostEqual(result.eigenvalues[0], 2.0 - np.sqrt(2.0), places=10)
 
