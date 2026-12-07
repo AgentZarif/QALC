@@ -225,7 +225,7 @@ jobs:
           python -m pip install -e .
           python -m pip install "wannierberri==26.11"
           python -m pip install numba
-      - name: Fetch the matching official Fe TB and input files
+      - name: Fetch pinned official Fe and Te TB reference files
         run: |
           set -euo pipefail
           base="https://raw.githubusercontent.com/wannier-developers/wannier-tutorials/1ea0739ca792092de14d492fe035a7f251c5f8d6/2022_05_Trieste/DAY2_WBERRI/advanced/symmetrization/Fe_data"
@@ -242,8 +242,20 @@ jobs:
           }
           fetch_and_verify "Fe_tb.dat" "c8dd2b86d14e2910e03c2084582b7eb011bcff56"
           fetch_and_verify "Fe.win" "5c4472b4b758591cce9d6792a523dd42fd811102"
-          fetch_and_verify "Te_tb.dat" "31fda41b4e629cbf877aa9a72dadba8d5874321c"
-          fetch_and_verify "Te.win" "7fb58c66981640462e878974818c97be96a99247"
+          te_base="https://raw.githubusercontent.com/wannier-developers/wannier-tutorials/1ea0739ca792092de14d492fe035a7f251c5f8d6/2022_05_Trieste/DAY2_WBERRI/advanced/symmetrization/Te_data"
+          fetch_te_and_verify() {
+            local name="$1"
+            local expected_blob="$2"
+            local destination="/tmp/$name"
+            curl --fail --location --retry 3 --silent --show-error "$te_base/$name" -o "$destination"
+            actual_blob="$(git hash-object "$destination")"
+            if [ "$actual_blob" != "$expected_blob" ]; then
+              echo "Git blob hash mismatch for $name: $actual_blob" >&2
+              exit 1
+            fi
+          }
+          fetch_te_and_verify "Te_tb.dat" "31fda41b4e629cbf877aa9a72dadba8d5874321c"
+          fetch_te_and_verify "Te.win" "7fb58c66981640462e878974818c97be96a99247"
       - name: Compare Fe bands with WannierBerri
         env:
           QALC_WANNIER90_FE_TB_FILE: /tmp/Fe_tb.dat
