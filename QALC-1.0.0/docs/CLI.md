@@ -1,0 +1,120 @@
+# QALC command-line interface
+
+The `qalc` command provides a direct local workflow for the built-in finite-system models. It calls the same validated simulation path as the FastAPI endpoint, so the CLI does not implement a second numerical solver.
+
+## Install
+
+From the `QALC-1.0.0` project directory, install the project into an active Python 3.10+ environment:
+
+```bash
+python -m pip install -e .
+```
+
+The installation registers the `qalc` command.
+
+## List models
+
+```bash
+qalc models
+qalc models --json
+```
+
+The catalogue includes:
+
+- `periodic_chain`: a one-dimensional periodic nearest-neighbour tight-binding chain. The current two-dimensional topology diagnostics are not defined for this model.
+- `mackay_peierls`: a finite three-dimensional Mackay icosahedral graph with orbital Peierls phases. QALC does not report a full three-dimensional bulk Chern invariant for it.
+- `surface_texture`: an adiabatically projected outer-surface spin-texture model. Its reported first Chern number belongs to the surface spinor line bundle, not the full three-dimensional cluster.
+
+## Run a simulation
+
+A small periodic-chain simulation:
+
+```bash
+qalc run --model periodic_chain --n-sites 16 --steps 100 --dt 0.05
+```
+
+Write the strict-JSON result to a file:
+
+```bash
+qalc run --model periodic_chain --n-sites 16 --steps 100 --dt 0.05 --output outputs/chain.json
+```
+
+A JSON request file can also be used. Explicit CLI options override the corresponding values in the file:
+
+```bash
+qalc run --request examples/periodic_chain_request.json --output outputs/chain.json
+```
+
+The request schema is the same as `POST /simulate`; see [the API reference](API.md) for field ranges and model-specific parameters. Invalid requests or sentinel halts produce a nonzero exit code and a structured error on standard error. QALC never silently normalizes a user-supplied initial state.
+
+## Start the local API
+
+```bash
+qalc serve
+```
+
+The default bind address is `127.0.0.1:8000`. The interactive API documentation is available at `http://127.0.0.1:8000/docs` while the service is running.
+
+The service is a local research/development API, not a hardened public server. It does not provide authentication, rate limiting, TLS termination, durable job scheduling, or production resource isolation. Keep the default loopback bind unless those controls have been added and reviewed.
+
+## Scope
+
+The CLI exposes the three models supported by the current `/simulate` service. It does not make QALC an ab-initio DFT/Hartree–Fock package, and it does not expose every research-stage driver as a stable command. The research sweep scripts remain documented separately so their parameters and output contracts can mature before they are promoted to a public CLI.
+
+## Import external Hamiltonians
+
+QALC can import one Wannier90 Bloch matrix, a PythTB model matrix, a finalized Kwant finite-system matrix, or a dense matrix stored in a NumPy `.npz` file. Every import is checked for matrix structure and Hermiticity before it is saved as a portable `.qalc` bundle.
+
+### Wannier90
+
+```bash
+qalc import --provider wannier90 --input silicon_hr.dat --k-point 0,0,0 --output silicon-Gamma.qalc
+```
+
+The k-point is in reduced reciprocal coordinates. One `seedname_hr.dat` file supplies the Hamiltonian and the requested k-point selects the single Bloch matrix saved in the bundle.
+
+### PythTB and Kwant
+
+Create a Python factory that returns a PythTB 2.x `TBModel` or a finalized Kwant finite system, then point QALC at the callable:
+
+```bash
+qalc import --provider pythtb --factory examples/my_pythtb_model.py:build_model --k-point 0.25 --output pythtb-model.qalc
+qalc import --provider kwant --factory examples/my_kwant_system.py:build_model --output kwant-system.qalc
+```
+
+A factory callable takes no arguments. Scalar model parameters for the upstream Hamiltonian adapter can be passed as JSON:
+
+```bash
+qalc import --provider pythtb --factory examples/my_model.py:build_model --k-point 0.25 --params '{"mass": 0.35}' --output model.qalc
+```
+
+A factory is ordinary Python code executed in the current Python process. Only point QALC at model files and modules you trust. QALC does not sandbox user code. PythTB and Kwant remain optional dependencies.
+
+### Generic dense matrix import
+
+Create an `.npz` file containing a dense array named `H` and, optionally, a same-dimension overlap array named `S`:
+
+```python
+import numpy as np
+np.savez("external-model.npz", H=H, S=S)
+```
+
+Then import it:
+
+```bash
+qalc import --provider matrix --input external-model.npz --metadata model-metadata.json --output external-model.qalc
+```
+
+The optional metadata file must contain a JSON object. The optional `--params` argument supplies scalar parameter metadata. When `S` is present, the bundle preserves the generalized eigenproblem `H c = E S c`.
+
+### Inspect a saved bundle
+
+```bash
+qalc inspect external-model.qalc
+qalc inspect external-model.qalc --output inspection.json
+```
+
+Inspection reloads the archive, checks its schema and hashes, reconstructs the matrices, and reruns the Hermiticity audit. The JSON report includes dimension, matrix sparsity, overlap presence, validation details, and retained import provenance.
+
+These are matrix-level workflows. They do not infer missing units, reorder bases, reconstruct source hopping models, or compute band topology automatically. See [external integrations](EXTERNAL_INTEGRATIONS.md) and [portable bundles](MODEL_BUNDLE.md) for provider-specific boundaries.
+
