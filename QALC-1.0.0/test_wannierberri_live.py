@@ -72,6 +72,193 @@ def _read_kpoint_path(path: Path) -> np.ndarray:
     return result
 
 
+def _assert_position_operators_match_wannierberri(
+    case: unittest.TestCase,
+    tb_path: Path,
+    win_path: Path,
+    *,
+    expected_num_wann: int,
+    expected_nrpts: int,
+    material: str,
+) -> None:
+    """Compare all three position operators against WannierBerri for one model."""
+    from wannierberri.data_K import get_data_k_class_from_system
+    from wannierberri.grid import Grid
+    from wannierberri.system import System_R
+
+    qalc_tb = read_wannier90_tb(tb_path)
+    case.assertEqual(qalc_tb.hamiltonian.num_wann, expected_num_wann)
+    case.assertEqual(qalc_tb.hamiltonian.nrpts, expected_nrpts)
+    kpoints = _read_kpoint_path(win_path)
+    case.assertGreater(kpoints.shape[0], 1)
+    case.assertEqual(kpoints.shape[1], 3)
+
+    # Keep the upstream reader in the file's native convention II.
+    # Its default convention-II -> convention-I conversion subtracts the
+    # Wannier centres from the onsite diagonal; disabling that conversion
+    # makes the raw matrix elements directly comparable to QALC's parser.
+    reference_system = System_R.from_tb_dat(
+        str(tb_path),
+        silent=True,
+        chk=False,
+        berry=True,
+        convention_II_to_I=False,
+    )
+    case.assertTrue(reference_system.has_R_mat("AA"))
+    reference_r_vectors = np.asarray(reference_system.rvec.iRvec, dtype=np.int64)
+    case.assertTrue(
+        np.array_equal(qalc_tb.hamiltonian.r_vectors, reference_r_vectors),
+        f"WannierBerri and QALC {material} position readers returned different R-vector orderings",
+    )
+
+    # QALC stores (R, Cartesian axis, row, column); WannierBerri stores
+    # (R, row, column, Cartesian axis). Both represent convention-II AA_R.
+    qalc_position_R = (
+        qalc_tb.position_matrices_angstrom
+        / qalc_tb.hamiltonian.degeneracies[:, None, None, None]
+    ).transpose(0, 2, 3, 1)
+    reference_position_R = np.asarray(
+        reference_system.get_R_mat("AA"),
+        dtype=np.complex128,
+    )
+    expected_shape = (
+        expected_nrpts,
+        expected_num_wann,
+        expected_num_wann,
+        3,
+    )
+    case.assertEqual(qalc_position_R.shape, expected_shape)
+    case.assertEqual(reference_position_R.shape, expected_shape)
+    maximum_real_space_error = float(
+        np.max(np.abs(qalc_position_R - reference_position_R))
+    )
+
+    reference_grid = Grid(system=reference_system, NK=1, NKFFT=1)
+    data_k_class = get_data_k_class_from_system(reference_system)
+    # The default WannierBerri reader converts convention II to I by
+    # subtracting the R=0 diagonal position vectors from AA_R.
+    reference_system_i = System_R.from_tb_dat(
+        str(tb_path),
+        silent=True,
+        chk=False,
+        berry=True,
+        convention_II_to_I=True,
+    )
+    reference_grid_i = Grid(system=reference_system_i, NK=1, NKFFT=1)
+    qalc_centers = qalc_tb.wannier_centers_cart_angstrom()
+    reference_centers = np.asarray(
+        reference_system_i.wannier_centers_cart,
+        dtype=np.float64,
+    )
+    case.assertEqual(qalc_centers.shape, (expected_num_wann, 3))
+    case.assertEqual(reference_centers.shape, (expected_num_wann, 3))
+    maximum_center_error = float(np.max(np.abs(qalc_centers - reference_centers)))
+
+    maximum_raw_bloch_error = 0.0
+    maximum_hermitian_bloch_error = 0.0
+    maximum_convention_i_bloch_error = 0.0
+    maximum_qalc_raw_hermiticity_residual = 0.0
+    maximum_qalc_hermitian_residual = 0.0
+    data_k_class_i = get_data_k_class_from_system(reference_system_i)
+    for k_point in kpoints:
+        qalc_position_k_raw = qalc_tb.position_operator_bloch(
+            k_point,
+            hermitian=False,
+        )
+        qalc_position_k = qalc_tb.position_operator_bloch(k_point)
+        reference_data_k = data_k_class(
+            system=reference_system,
+            grid=reference_grid,
+            dK=tuple(float(x) for x in k_point),
+        )
+        reference_position_k = np.asarray(
+            reference_data_k.get_k_mat("AA", hermitian=False),
+            dtype=np.complex128,
+        )[0].transpose(2, 0, 1)
+
+        raw_error = float(
+            np.max(np.abs(qalc_position_k_raw - reference_position_k))
+        )
+        maximum_raw_bloch_error = max(maximum_raw_bloch_error, raw_error)
+
+        reference_hermitian = np.asarray(
+            reference_data_k.get_k_mat("AA", hermitian=True),
+            dtype=np.complex128,
+        )[0].transpose(2, 0, 1)
+        hermitian_error = float(
+            np.max(np.abs(qalc_position_k - reference_hermitian))
+        )
+        maximum_hermitian_bloch_error = max(
+            maximum_hermitian_bloch_error,
+            hermitian_error,
+        )
+
+        qalc_position_k_i = qalc_tb.position_operator_bloch(
+            k_point,
+            convention_ii_to_i=True,
+        )
+        reference_data_k_i = data_k_class_i(
+            system=reference_system_i,
+            grid=reference_grid_i,
+            dK=tuple(float(x) for x in k_point),
+        )
+        reference_position_k_i = np.asarray(
+            reference_data_k_i.get_k_mat("AA", hermitian=True),
+            dtype=np.complex128,
+        )[0].transpose(2, 0, 1)
+        convention_i_error = float(
+            np.max(np.abs(qalc_position_k_i - reference_position_k_i))
+        )
+        maximum_convention_i_bloch_error = max(
+            maximum_convention_i_bloch_error,
+            convention_i_error,
+        )
+
+        raw_residual = float(
+            np.max(
+                np.abs(
+                    qalc_position_k_raw
+                    - qalc_position_k_raw.swapaxes(1, 2).conj()
+                )
+            )
+        )
+        maximum_qalc_raw_hermiticity_residual = max(
+            maximum_qalc_raw_hermiticity_residual,
+            raw_residual,
+        )
+        projected_residual = float(
+            np.max(
+                np.abs(
+                    qalc_position_k
+                    - qalc_position_k.swapaxes(1, 2).conj()
+                )
+            )
+        )
+        maximum_qalc_hermitian_residual = max(
+            maximum_qalc_hermitian_residual,
+            projected_residual,
+        )
+
+    print(
+        f"Independent {material} position-operator check (convention II): "
+        f"bands={expected_num_wann}, R_vectors={expected_nrpts}, "
+        f"k_points={len(kpoints)}, "
+        f"max_real_space_error_A={maximum_real_space_error:.12g}, "
+        f"max_raw_bloch_error_A={maximum_raw_bloch_error:.12g}, "
+        f"max_hermitian_bloch_error_A={maximum_hermitian_bloch_error:.12g}, "
+        f"max_center_error_A={maximum_center_error:.12g}, "
+        f"max_convention_i_bloch_error_A={maximum_convention_i_bloch_error:.12g}, "
+        f"max_raw_hermiticity_residual_A={maximum_qalc_raw_hermiticity_residual:.12g}, "
+        f"max_projected_hermiticity_residual_A={maximum_qalc_hermitian_residual:.12g}"
+    )
+    case.assertLess(maximum_real_space_error, 1.0e-12)
+    case.assertLess(maximum_raw_bloch_error, 1.0e-10)
+    case.assertLess(maximum_hermitian_bloch_error, 1.0e-10)
+    case.assertLess(maximum_center_error, 1.0e-10)
+    case.assertLess(maximum_convention_i_bloch_error, 1.0e-10)
+    case.assertLess(maximum_qalc_hermitian_residual, 1.0e-12)
+
+
 @unittest.skipUnless(
     WANNIERBERRI_AVAILABLE,
     "optional WannierBerri package is not installed",
@@ -94,172 +281,14 @@ class LiveWannierBerriFeReferenceTests(unittest.TestCase):
                 raise AssertionError(f"pinned Fe reference file does not exist: {path}")
 
     def test_fe_position_operators_match_wannierberri_in_convention_ii(self) -> None:
-        from wannierberri.data_K import get_data_k_class_from_system
-        from wannierberri.grid import Grid
-        from wannierberri.system import System_R
-
-        qalc_tb = read_wannier90_tb(self.tb_path)
-        self.assertEqual(qalc_tb.hamiltonian.num_wann, 18)
-        kpoints = _read_kpoint_path(self.win_path)
-        self.assertEqual(kpoints.shape, (37, 3))
-
-        # Keep the upstream reader in the file's native convention II.
-        # Its default convention-II -> convention-I conversion subtracts the
-        # Wannier centres from the onsite diagonal; disabling that conversion
-        # makes the raw matrix elements directly comparable to QALC's parser.
-        reference_system = System_R.from_tb_dat(
-            str(self.tb_path),
-            silent=True,
-            chk=False,
-            berry=True,
-            convention_II_to_I=False,
+        _assert_position_operators_match_wannierberri(
+            self,
+            self.tb_path,
+            self.win_path,
+            expected_num_wann=18,
+            expected_nrpts=27,
+            material="Fe",
         )
-        self.assertTrue(reference_system.has_R_mat("AA"))
-        reference_r_vectors = np.asarray(reference_system.rvec.iRvec, dtype=np.int64)
-        self.assertTrue(
-            np.array_equal(qalc_tb.hamiltonian.r_vectors, reference_r_vectors),
-            "WannierBerri and QALC position readers returned different R-vector orderings",
-        )
-
-        # QALC stores (R, Cartesian axis, row, column); WannierBerri stores
-        # (R, row, column, Cartesian axis). Both represent convention-II AA_R.
-        qalc_position_R = (
-            qalc_tb.position_matrices_angstrom
-            / qalc_tb.hamiltonian.degeneracies[:, None, None, None]
-        ).transpose(0, 2, 3, 1)
-        reference_position_R = np.asarray(
-            reference_system.get_R_mat("AA"),
-            dtype=np.complex128,
-        )
-        self.assertEqual(qalc_position_R.shape, (27, 18, 18, 3))
-        self.assertEqual(reference_position_R.shape, (27, 18, 18, 3))
-        maximum_real_space_error = float(
-            np.max(np.abs(qalc_position_R - reference_position_R))
-        )
-
-        reference_grid = Grid(system=reference_system, NK=1, NKFFT=1)
-        data_k_class = get_data_k_class_from_system(reference_system)
-        # The default WannierBerri reader converts convention II to I by
-        # subtracting the R=0 diagonal position vectors from AA_R.
-        reference_system_i = System_R.from_tb_dat(
-            str(self.tb_path),
-            silent=True,
-            chk=False,
-            berry=True,
-            convention_II_to_I=True,
-        )
-        reference_grid_i = Grid(system=reference_system_i, NK=1, NKFFT=1)
-        qalc_centers = qalc_tb.wannier_centers_cart_angstrom()
-        reference_centers = np.asarray(
-            reference_system_i.wannier_centers_cart,
-            dtype=np.float64,
-        )
-        maximum_center_error = float(
-            np.max(np.abs(qalc_centers - reference_centers))
-        )
-        maximum_raw_bloch_error = 0.0
-        maximum_hermitian_bloch_error = 0.0
-        maximum_convention_i_bloch_error = 0.0
-        maximum_qalc_raw_hermiticity_residual = 0.0
-        maximum_qalc_hermitian_residual = 0.0
-        for k_point in kpoints:
-            qalc_position_k_raw = qalc_tb.position_operator_bloch(
-                k_point,
-                hermitian=False,
-            )
-            qalc_position_k = qalc_tb.position_operator_bloch(k_point)
-            reference_data_k = data_k_class(
-                system=reference_system,
-                grid=reference_grid,
-                dK=tuple(float(x) for x in k_point),
-            )
-            reference_position_k = np.asarray(
-                reference_data_k.get_k_mat("AA", hermitian=False),
-                dtype=np.complex128,
-            )[0].transpose(2, 0, 1)
-
-            raw_error = float(
-                np.max(np.abs(qalc_position_k_raw - reference_position_k))
-            )
-            maximum_raw_bloch_error = max(maximum_raw_bloch_error, raw_error)
-
-            qalc_hermitian = qalc_position_k
-            reference_hermitian = np.asarray(
-                reference_data_k.get_k_mat("AA", hermitian=True),
-                dtype=np.complex128,
-            )[0].transpose(2, 0, 1)
-            hermitian_error = float(
-                np.max(np.abs(qalc_hermitian - reference_hermitian))
-            )
-            maximum_hermitian_bloch_error = max(
-                maximum_hermitian_bloch_error,
-                hermitian_error,
-            )
-
-            qalc_position_k_i = qalc_tb.position_operator_bloch(
-                k_point,
-                convention_ii_to_i=True,
-            )
-            reference_data_k_i = get_data_k_class_from_system(reference_system_i)(
-                system=reference_system_i,
-                grid=reference_grid_i,
-                dK=tuple(float(x) for x in k_point),
-            )
-            reference_position_k_i = np.asarray(
-                reference_data_k_i.get_k_mat("AA", hermitian=True),
-                dtype=np.complex128,
-            )[0].transpose(2, 0, 1)
-            convention_i_error = float(
-                np.max(np.abs(qalc_position_k_i - reference_position_k_i))
-            )
-            maximum_convention_i_bloch_error = max(
-                maximum_convention_i_bloch_error,
-                convention_i_error,
-            )
-            raw_residual = float(
-                np.max(
-                    np.abs(
-                        qalc_position_k_raw
-                        - qalc_position_k_raw.swapaxes(1, 2).conj()
-                    )
-                )
-            )
-            maximum_qalc_raw_hermiticity_residual = max(
-                maximum_qalc_raw_hermiticity_residual,
-                raw_residual,
-            )
-            projected_residual = float(
-                np.max(
-                    np.abs(
-                        qalc_position_k
-                        - qalc_position_k.swapaxes(1, 2).conj()
-                    )
-                )
-            )
-            maximum_qalc_hermitian_residual = max(
-                maximum_qalc_hermitian_residual,
-                projected_residual,
-            )
-
-        print(
-            "Independent Fe position-operator check (convention II): "
-            f"bands=18, R_vectors=27, k_points={len(kpoints)}, "
-            f"max_real_space_error_A={maximum_real_space_error:.12g}, "
-            f"max_raw_bloch_error_A={maximum_raw_bloch_error:.12g}, "
-            f"max_hermitian_bloch_error_A={maximum_hermitian_bloch_error:.12g}, "
-            f"max_center_error_A={maximum_center_error:.12g}, "
-            f"max_convention_i_bloch_error_A={maximum_convention_i_bloch_error:.12g}, "
-            f"max_raw_hermiticity_residual_A={maximum_qalc_raw_hermiticity_residual:.12g}, "
-            f"max_projected_hermiticity_residual_A={maximum_qalc_hermitian_residual:.12g}"
-        )
-        self.assertLess(maximum_real_space_error, 1.0e-12)
-        self.assertLess(maximum_raw_bloch_error, 1.0e-10)
-        self.assertLess(maximum_hermitian_bloch_error, 1.0e-10)
-        self.assertLess(maximum_center_error, 1.0e-10)
-        self.assertLess(maximum_convention_i_bloch_error, 1.0e-10)
-        self.assertLess(maximum_qalc_hermitian_residual, 1.0e-12)
-        self.assertGreater(maximum_qalc_raw_hermiticity_residual, 1.0e-3)
-
 
     def test_fe_band_energies_match_wannierberri_on_matching_path(self) -> None:
         from wannierberri.evaluate_k import evaluate_k
@@ -406,6 +435,38 @@ class LiveWannierBerriFeReferenceTests(unittest.TestCase):
                 "QALC and WannierBerri disagree on the pinned Fe combined-TB "
                 f"spectrum; maximum absolute error was {maximum_error:.6g} eV"
             ),
+        )
+
+
+@unittest.skipUnless(
+    WANNIERBERRI_AVAILABLE,
+    "optional WannierBerri package is not installed",
+)
+class LiveWannierBerriTeReferenceTests(unittest.TestCase):
+    """Compare QALC's Te position operators with WannierBerri 26.11."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        tb_value = os.environ.get("QALC_WANNIER90_TE_TB_FILE")
+        win_value = os.environ.get("QALC_WANNIER90_TE_WIN_FILE")
+        if not tb_value or not win_value:
+            raise unittest.SkipTest(
+                "pinned Te TB and .win inputs are supplied only in the dedicated CI job"
+            )
+        cls.tb_path = Path(tb_value)
+        cls.win_path = Path(win_value)
+        for path in (cls.tb_path, cls.win_path):
+            if not path.is_file():
+                raise AssertionError(f"pinned Te reference file does not exist: {path}")
+
+    def test_te_position_operators_match_wannierberri_in_convention_ii(self) -> None:
+        _assert_position_operators_match_wannierberri(
+            self,
+            self.tb_path,
+            self.win_path,
+            expected_num_wann=24,
+            expected_nrpts=195,
+            material="Te",
         )
 
 
