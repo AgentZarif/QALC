@@ -38,6 +38,7 @@ import test_kitaev_riccati
 import test_kitaev_scattering
 import test_anderson_perturbation
 import test_integrations
+import test_bundle
 import test_stage14_audit
 import test_stage15_audit
 import test_stage16_disorder_finite_size
@@ -256,6 +257,7 @@ def _build_unified_suite() -> unittest.TestSuite:
         test_kitaev_scattering,
         test_anderson_perturbation,
         test_integrations,
+        test_bundle,
         test_stage14_audit,
         test_stage15_audit,
         test_stage16_disorder_finite_size,
