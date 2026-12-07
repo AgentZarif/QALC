@@ -78,14 +78,14 @@ The k-point is in reduced reciprocal coordinates. One `seedname_hr.dat` file sup
 Create a Python factory that returns a PythTB 2.x `TBModel` or a finalized Kwant finite system, then point QALC at the callable:
 
 ```bash
-qalc import --provider pythtb --factory examples/my_pythtb_model.py:build_model --k-point 0.25 --output pythtb-model.qalc
-qalc import --provider kwant --factory examples/my_kwant_system.py:build_model --output kwant-system.qalc
+qalc import --provider pythtb --factory examples/pythtb_cli_factory.py:build_model --k-point 0.237 --output outputs/pythtb-model.qalc
+qalc import --provider kwant --factory examples/kwant_cli_factory.py:build_model --output outputs/kwant-system.qalc
 ```
 
 A factory callable takes no arguments. Scalar model parameters for the upstream Hamiltonian adapter can be passed as JSON:
 
 ```bash
-qalc import --provider pythtb --factory examples/my_model.py:build_model --k-point 0.25 --params '{"mass": 0.35}' --output model.qalc
+qalc import --provider pythtb --factory examples/pythtb_cli_factory.py:build_model --k-point 0.237 --params '{"mass": 0.35}' --output model.qalc
 ```
 
 A factory is ordinary Python code executed in the current Python process. Only point QALC at model files and modules you trust. QALC does not sandbox user code. PythTB and Kwant remain optional dependencies.
@@ -95,8 +95,7 @@ A factory is ordinary Python code executed in the current Python process. Only p
 Create an `.npz` file containing a dense array named `H` and, optionally, a same-dimension overlap array named `S`:
 
 ```python
-import numpy as np
-np.savez("external-model.npz", H=H, S=S)
+python examples/numpy_matrix_cli_quickstart.py
 ```
 
 Then import it:
@@ -107,7 +106,7 @@ qalc import --provider matrix --input external-model.npz --metadata model-metada
 
 The CLI checks the ZIP member list and total expanded array size before NumPy loads the matrices. The default expanded-size limit is 256 MiB; use `--max-uncompressed-bytes` to set a different positive limit deliberately.
 
-The optional metadata file must contain a JSON object. The optional `--params` argument supplies scalar parameter metadata. When `S` is present, the bundle preserves the generalized eigenproblem `H c = E S c`.
+The optional metadata file must contain a JSON object. The optional `--params` argument supplies scalar parameter metadata. When `S` is present, the bundle preserves the generalized eigenproblem `H c = E S c`. The importer preflights the ZIP member list and expanded size before NumPy loads arrays; the default expanded-size limit is 256 MiB and can be changed with `--max-uncompressed-bytes`.
 
 ### Inspect a saved bundle
 
