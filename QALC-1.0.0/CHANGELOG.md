@@ -1,11 +1,13 @@
 # Changelog
 
-## 2.0.0 development — Hermitian Bloch position operators and Fe cross-check
+## 2.0.0 development — Hermitian Bloch position operators and Fe/Te cross-checks
 
 - Change `Wannier90TB.position_operator_bloch(k)` to return the Hermitian projection of each Cartesian Bloch position matrix by default, matching WannierBerri's AA interpolation. Pass `hermitian=False` to inspect the direct raw Fourier sum; stored real-space matrices and bundle auxiliary arrays remain unchanged. Add `wannier_centers_cart_angstrom()` and the opt-in `convention_ii_to_i=True` conversion to match WannierBerri's default convention-I gauge.
 - Add strict boolean validation for the projection option and a synthetic regression test proving the default projection and raw opt-out behave as specified.
 - Extend the pinned real Fe comparison to all three position-operator components: real-space matrices match at printed precision, raw Bloch matrices agree within 5.55111773712e-16 Angstrom, and Hermitian-projected matrices agree within 5.55111512313e-16 Angstrom across 37 k-points. The raw convention-II sum can have a 0.138875428406 Angstrom anti-Hermitian residual; the default projected result has zero residual.
-- All nine CI jobs passed in [GitHub Actions run 47805291138](https://github.com/AgentZarif/QALC/actions/runs/47805291138). Python 3.13 passed 362 tests (10 optional checks skipped); the dedicated live provider jobs and wheel/sdist packaging checks passed. The sdist contains 326 entries and the wheel 45.
+- Add a second live position-operator comparison using the pinned Te model (24 Wannier functions, 195 R vectors and 37 path points): real-space matrices match at printed precision; raw and Hermitian-projected Bloch matrices agree within 5.3291e-15 Angstrom; inferred centres match at printed precision; and convention-I matrices agree within 2.7756e-15 Angstrom. The raw Te convention-II sum has an anti-Hermitian residual up to 0.805682698403 Angstrom.
+- All nine jobs passed in [GitHub Actions run 47849343910](https://github.com/AgentZarif/QALC/actions/runs/47849343910). Python 3.13 passed 362 tests (10 optional checks skipped); the dedicated WannierBerri job passed Fe spectra and Fe/Te position checks, and the source/wheel checks verified 326 and 45 entries, respectively.
+
 
 ## 2.0.0 development — independent Fe spectral cross-check
 
