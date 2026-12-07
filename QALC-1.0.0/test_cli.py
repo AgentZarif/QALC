@@ -5,6 +5,8 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 import zipfile
@@ -146,6 +148,39 @@ class QALCCLITests(unittest.TestCase):
             self.assertEqual(code, 2)
             self.assertIn("H.npy and optional S.npy only", errors.getvalue())
             self.assertFalse(output.exists())
+
+    def test_numpy_matrix_example_creates_files_that_cli_can_import(self) -> None:
+        example = Path(__file__).resolve().parent / "examples" / "numpy_matrix_cli_quickstart.py"
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            completed = subprocess.run(
+                [sys.executable, str(example)],
+                cwd=root,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(completed.returncode, 0, completed.stderr)
+            source = root / "external-model.npz"
+            metadata = root / "model-metadata.json"
+            bundle = root / "external-model.qalc"
+            self.assertTrue(source.is_file())
+            self.assertTrue(metadata.is_file())
+            with contextlib.redirect_stdout(io.StringIO()):
+                exit_code = qalc_cli.main([
+                    "import",
+                    "--provider", "matrix",
+                    "--input", str(source),
+                    "--metadata", str(metadata),
+                    "--output", str(bundle),
+                ])
+            self.assertEqual(exit_code, 0)
+            imported = load_model_bundle(bundle)
+            self.assertTrue(imported.hamiltonian.generalized)
+            self.assertEqual(imported.metadata["energy_unit"], "eV")
+            self.assertEqual(imported.metadata["basis_order"], ["orbital-0", "orbital-1"])
+            self.assertEqual(imported.metadata["parameters"]["coupling"], 0.15)
+
 
     def test_wannier90_import_saves_one_validated_bloch_matrix(self) -> None:
         hr_text = """Created by CLI test
