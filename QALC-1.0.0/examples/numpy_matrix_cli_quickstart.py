@@ -9,6 +9,7 @@ Run from the QALC-1.0.0 project directory:
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import numpy as np
@@ -25,8 +26,18 @@ def main() -> Path:
         dtype=np.float64,
     )
     destination = Path("external-model.npz")
+    metadata_path = Path("model-metadata.json")
     np.savez(destination, H=hamiltonian, S=overlap)
+    metadata_path.write_text(
+        json.dumps({
+            "energy_unit": "eV",
+            "basis_order": ["orbital-0", "orbital-1"],
+            "parameters": {"coupling": 0.15},
+        }, indent=2),
+        encoding="utf-8",
+    )
     print(f"Wrote {destination.resolve()}")
+    print(f"Wrote {metadata_path.resolve()}")
     return destination
 
 
