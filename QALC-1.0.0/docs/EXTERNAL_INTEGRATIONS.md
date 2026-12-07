@@ -6,7 +6,7 @@ This page documents the first external Hamiltonian adapters. They are developmen
 
 The reader accepts the standard Wannier90 seedname_hr.dat layout: number of Wannier functions, number of Wigner-Seitz vectors, the degeneracy block, then the matrix records R1 R2 R3 m n Re(H) Im(H).
 
-\`\`\`python
+```python
 from qalc_integrations import read_wannier90_hr
 
 hr = read_wannier90_hr("seedname_hr.dat")
@@ -17,7 +17,7 @@ print("Wigner-Seitz vectors:", hr.nrpts)
 imported = hr.to_qalc([0.0, 0.0, 0.0])
 print(imported.validation.to_dict())
 print(imported.hamiltonian.eigenpairs(k=min(6, hr.num_wann)).eigenvalues)
-\`\`\`
+```
 
 The Bloch matrix is evaluated with
 
@@ -37,7 +37,7 @@ For unusually large files, the parser defaults to a five-million-record allocati
 
 Kwant is optional and is not imported by QALC itself. Build and finalize a finite Kwant system with the upstream package, then pass that object to the adapter:
 
-\`\`\`python
+```python
 import kwant
 from qalc_integrations import from_kwant
 
@@ -49,7 +49,7 @@ print(imported.validation.to_dict())
 print(imported.metadata["orbitals_per_site"])
 spectrum = imported.hamiltonian.eigenpairs(k=6)
 print(spectrum.eigenvalues)
-\`\`\`
+```
 
 The adapter requests a sparse Hamiltonian matrix and the row/column orbital counts from the finalized system. It verifies that both orbital layouts agree and that their total dimension matches the matrix. The imported basis order is Kwant's finalized-system site order.
 
