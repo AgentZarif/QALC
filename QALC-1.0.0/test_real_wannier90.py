@@ -155,5 +155,95 @@ class OfficialWannier90ReferenceTests(unittest.TestCase):
         )
 
 
+
+class OfficialWannier90LaCoO3ReferenceTests(unittest.TestCase):
+    """Pinned real-material reference for Wannier90 WS-distance interpolation."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        environment_names = (
+            "QALC_WANNIER90_LCO_HR_FILE",
+            "QALC_WANNIER90_LCO_WSVEC_FILE",
+            "QALC_WANNIER90_LCO_KPT_FILE",
+            "QALC_WANNIER90_LCO_BAND_FILE",
+        )
+        values = [os.environ.get(name) for name in environment_names]
+        if any(not value for value in values):
+            raise unittest.SkipTest(
+                "official LaCoO3 reference files are supplied only in the dedicated CI job"
+            )
+        (
+            cls.hr_path,
+            cls.wsvec_path,
+            cls.kpt_path,
+            cls.band_path,
+        ) = (Path(value) for value in values if value is not None)
+        for path in (cls.hr_path, cls.wsvec_path, cls.kpt_path, cls.band_path):
+            if not path.is_file():
+                raise AssertionError(f"reference file does not exist: {path}")
+
+    def test_official_lacoo_hr_wsvec_reproduces_reference_band(self) -> None:
+        hr = read_wannier90_hr(
+            self.hr_path,
+            wsvec_path=self.wsvec_path,
+        )
+        self.assertEqual(hr.num_wann, 1)
+        self.assertEqual(hr.nrpts, 397)
+        self.assertTrue(hr.ws_distance_enabled)
+        self.assertFalse(hr.wsvec_already_applied)
+        self.assertIsNotNone(hr.wsvec_shifts)
+        kpoints = _read_kpoints(self.kpt_path)
+        reference = np.loadtxt(self.band_path, dtype=np.float64)
+        self.assertEqual(kpoints.shape, (371, 3))
+        self.assertEqual(reference.shape, (371, 2))
+
+        maximum_error = 0.0
+        maximum_imaginary_part = 0.0
+        maximum_hermiticity_residual = 0.0
+        maximum_eigenpair_residual = 0.0
+        for index, k_point in enumerate(kpoints):
+            imported = hr.to_qalc(k_point)
+            matrix = imported.hamiltonian.assemble(format="dense")
+            maximum_imaginary_part = max(
+                maximum_imaginary_part,
+                float(np.max(np.abs(matrix.imag))),
+            )
+            scale = max(1.0, float(np.linalg.norm(matrix, ord="fro")))
+            maximum_hermiticity_residual = max(
+                maximum_hermiticity_residual,
+                float(
+                    np.linalg.norm(matrix - matrix.conj().T, ord="fro") / scale
+                ),
+            )
+            eigenpairs = imported.hamiltonian.eigenpairs(k=1)
+            maximum_eigenpair_residual = max(
+                maximum_eigenpair_residual,
+                float(eigenpairs.residuals.max(initial=0.0)),
+            )
+            maximum_error = max(
+                maximum_error,
+                abs(float(eigenpairs.eigenvalues[0]) - float(reference[index, 1])),
+            )
+        print(
+            "Official Wannier90 LaCoO3 reference: "
+            f"max_band_error_eV={maximum_error:.12g}, "
+            f"max_hermiticity_residual={maximum_hermiticity_residual:.3g}, "
+            f"max_eigenpair_residual={maximum_eigenpair_residual:.3g}, "
+            f"max_imaginary_part={maximum_imaginary_part:.3g}, "
+            f"bands=1, k_points={kpoints.shape[0]}"
+        )
+        self.assertLess(maximum_hermiticity_residual, 1.0e-10)
+        self.assertLess(maximum_eigenpair_residual, 1.0e-10)
+        self.assertLess(maximum_imaginary_part, 1.0e-10)
+        self.assertLess(
+            maximum_error,
+            5.0e-5,
+            msg=(
+                "QALC WS-distance interpolation differs from the pinned LaCoO3 "
+                f"reference; maximum absolute error was {maximum_error:.6g} eV"
+            ),
+        )
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
