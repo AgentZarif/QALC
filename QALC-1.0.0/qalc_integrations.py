@@ -487,6 +487,7 @@ def parse_wannier90_wsvec(
     *,
     source_path: str | None = None,
     max_shifts_per_element: int = 8,
+    max_total_shifts: int = 1_000_000,
 ) -> Wannier90HR:
     """Attach Wannier90 per-matrix-element WS translations to an HR model.
 
@@ -507,6 +508,19 @@ def parse_wannier90_wsvec(
         or max_shifts_per_element < 1
     ):
         raise IntegrationError("max_shifts_per_element must be a positive integer")
+    if (
+        isinstance(max_total_shifts, (bool, np.bool_))
+        or not isinstance(max_total_shifts, (int, np.integer))
+        or max_total_shifts < 1
+    ):
+        raise IntegrationError("max_total_shifts must be a positive integer")
+    element_count = hamiltonian.nrpts * hamiltonian.num_wann * hamiltonian.num_wann
+    if element_count > int(max_total_shifts):
+        raise IntegrationError(
+            f"HR model has {element_count} matrix elements, exceeding "
+            f"max_total_shifts={max_total_shifts}; raise the limit deliberately "
+            "only when adequate memory is available"
+        )
 
     lines = [
         (line_number, line.strip())
@@ -558,6 +572,7 @@ def parse_wannier90_wsvec(
         for n in range(hamiltonian.num_wann)
     }
     shifts_by_key: dict[tuple[int, int, int, int, int], tuple[tuple[int, int, int], ...]] = {}
+    total_shifts = 0
     cursor = 1
     while cursor < len(lines):
         line_number, record_line = lines[cursor]
@@ -603,6 +618,13 @@ def parse_wannier90_wsvec(
             raise IntegrationError(
                 f"line {count_line_number}: WS shift count must lie in "
                 f"1..{max_shifts_per_element}"
+            )
+        total_shifts += count
+        if total_shifts > int(max_total_shifts):
+            raise IntegrationError(
+                f"line {count_line_number}: total WS shifts exceed "
+                f"max_total_shifts={max_total_shifts}; raise the limit deliberately "
+                "only when adequate memory is available"
             )
         shifts: list[tuple[int, int, int]] = []
         for _ in range(count):
@@ -665,6 +687,7 @@ def read_wannier90_wsvec(
     hamiltonian: Wannier90HR,
     *,
     max_shifts_per_element: int = 8,
+    max_total_shifts: int = 1_000_000,
 ) -> Wannier90HR:
     """Read a seedname_wsvec.dat file and attach its translations to an HR model."""
     source = Path(path)
@@ -677,6 +700,7 @@ def read_wannier90_wsvec(
         hamiltonian,
         source_path=str(source),
         max_shifts_per_element=max_shifts_per_element,
+        max_total_shifts=max_total_shifts,
     )
 
 
@@ -685,6 +709,7 @@ def read_wannier90_hr(
     *,
     wsvec_path: str | Path | None = None,
     max_records: int = 5_000_000,
+    max_total_ws_shifts: int = 1_000_000,
 ) -> Wannier90HR:
     """Read a Wannier90 HR file, optionally applying a paired wsvec file."""
     source = Path(path)
@@ -699,7 +724,11 @@ def read_wannier90_hr(
     )
     if wsvec_path is None:
         return model
-    return read_wannier90_wsvec(wsvec_path, model)
+    return read_wannier90_wsvec(
+        wsvec_path,
+        model,
+        max_total_shifts=max_total_ws_shifts,
+    )
 
 
 def _extract_pythtb_geometry(model: Any) -> dict[str, Any]:
