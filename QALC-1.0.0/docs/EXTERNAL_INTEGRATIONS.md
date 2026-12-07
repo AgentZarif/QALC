@@ -60,7 +60,7 @@ Kwant model units are user-defined, so QALC does not assign an energy unit or pe
 
 When an upstream application can export a finite matrix but does not yet have a dedicated adapter, use the generic matrix interface. It accepts a dense NumPy array or SciPy sparse matrix and an optional overlap matrix.
 
-\`\`\`python
+```python
 from qalc_integrations import from_external_matrix
 
 imported = from_external_matrix(
@@ -75,7 +75,7 @@ imported = from_external_matrix(
 )
 print(imported.validation.to_dict())
 spectrum = imported.hamiltonian.eigenpairs(k=8)
-\`\`\`
+```
 
 The provider is mandatory. QALC supplies explicit “not supplied” metadata for units, basis ordering, geometry and boundary conditions unless the caller provides them. No automatic unit conversion or basis permutation occurs. For overlap matrices of dimension at most 256, QALC checks positive definiteness using a dense Hermitian eigensolve; for larger matrices the current Hamiltonian core reports that positive definiteness was not established rather than silently claiming it was proven.
 
