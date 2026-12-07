@@ -9,25 +9,27 @@ This document records the present evidence for the QALC 2.0.0 engineering gates.
 
 ## Executive result
 
-The core QALC 2.0 interoperability workflow, CLI, portable model bundle, source-distribution manifest, wheel build and isolated wheel/sdist installation have been implemented and exercised in GitHub Actions. Eight jobs passed in [run 47776934883](https://github.com/AgentZarif/QALC/actions/runs/47776934883): the Python 3.10–3.13 regression matrix, live Kwant 1.5.0, live PythTB 2.0.2, two pinned Wannier90 reference tests (silicon and LaCoO3/WSVEC), and package build/install checks.
+The QALC 2.0 interoperability layer now includes Wannier90 HR/WSVEC, the combined Wannier90 TB file, PythTB, Kwant, generic H/S matrices, a CLI, and portable model bundles with typed auxiliary arrays. Eight jobs passed in [run 47789869146](https://github.com/AgentZarif/QALC/actions/runs/47789869146): the Python 3.10–3.13 regression matrix, live Kwant 1.5.0, live PythTB 2.0.2, two pinned Wannier90 material references, and source/wheel packaging checks.
 
-The Python 3.13 regression log reports **344 tests passed, 9 skipped**. Those nine optional upstream-specific methods are executed by dedicated jobs. The package-build job verified 324 source-distribution entries and 45 wheel entries, installed the wheel in an isolated virtual environment, then rebuilt/installed the sdist and smoke-tested the installed `qalc` executable and runtime imports outside the source tree.
+The Python 3.13 regression log reports **361 tests passed, 9 skipped**. Those nine optional upstream-specific methods are executed by dedicated CI jobs. The package-build job verified 325 source-distribution entries and 45 wheel entries, installed the wheel and source archive in isolated environments, and smoke-tested the installed `qalc` executable and runtime imports outside the source tree.
+
+The `.qalc` file format is now version 2, with typed auxiliary-array members; the loader remains compatible with version-1 bundles. The Python package version remains 1.0.0.
 
 ## Additional Wannier90 validation: Wigner-Seitz vector mapping
 
 The pinned LaCoO3 tutorial has `use_ws_distance=.true.` and supplies `lco_wsvec.dat` alongside its HR and 371-point band path. QALC reads per-`(R,m,n)` superlattice translations and evaluates each element using the Fourier phase average over `R+T), divided by both the HR degeneracy and the shift multiplicity. It recognizes `write_ndegen_applied=.true.` and avoids applying translations twice. The real reference passes with maximum absolute band error 2.42905052357e-05 eV, Hermiticity residual 8.9e-17, eigenpair residual 2.23e-17 and maximum imaginary component 5.53e-16. The silicon reference also passes with maximum absolute band error 1.45211321421e-05 eV.
 
-Both live references, the CLI WSVEC bundle-import path, the Python quickstart, the WSVEC allocation-limit rejection tests, the four-version 344-test matrix and the packaging checks passed in [run 47777967302](https://github.com/AgentZarif/QALC).
+Both live references, the CLI WSVEC bundle-import path, the Python quickstarts, the 361-test Python 3.10–3.13 matrix and the packaging checks passed in [run 47789869146](https://github.com/AgentZarif/QALC).
 
 ## Release-gate assessment
 
 | Gate | Current assessment | Evidence and remaining boundary |
 |---|---|---|
-| At least two documented real external workflows | **Passed for current scope** | Real finite-system imports with Kwant; periodic/finite model imports with PythTB; two pinned Wannier90 material references (silicon and LaCoO3 with WSVEC). |
+| At least two documented real external workflows | **Passed for current scope** | Real finite-system imports with Kwant; periodic/finite model imports with PythTB; two pinned Wannier90 HR references (silicon and LaCoO3 with WSVEC). The combined TB format is implemented and writer-fixture tested, but awaits its own independent real-material reference file. |
 | Explicit basis, units, parameters and missing metadata | **Passed with stated limitations** | Adapters record source basis ordering, units where defined, parameters and explicit omissions. QALC does not invent source metadata. PythTB unit-cell lattice/orbital descriptors are retained; full hopping and finite-cut serialization is not. |
 | Reject malformed or invalid imports without silent repair | **Passed for implemented paths** | Wannier90 parser guards, Hermiticity checks, generalized H/S validation, bundle schema/hash/size checks, and NPZ ZIP-member/expanded-size preflight are tested. |
 | Independent matrix/spectrum reference checks | **Passed for current fixtures** | Silicon: 8 bands at 190 k-points, max energy error 1.45211321421e-05 eV; LaCoO3/WSVEC: 1 band at 371 k-points, max energy error 2.42905052357e-05 eV, Hermiticity residual 8.9e-17, eigenpair residual 2.23e-17. PythTB matrices are compared with the upstream API; Kwant matrices/spectra with analytic references. |
-| Preserve QALC 1.0 regression behavior | **Passed in current CI matrix** | Unified runner reports 342 tests. Python 3.10, 3.11, 3.12 and 3.13 jobs all passed. Nine optional upstream methods are run separately. |
+| Preserve QALC 1.0 regression behavior | **Passed in current CI matrix** | Unified runner reports 361 tests. Python 3.10, 3.11, 3.12 and 3.13 jobs all passed. Nine optional upstream methods are run separately. |
 | Python API and user documentation state physics boundaries | **Passed for current documented features** | CLI, external integration, bundle and roadmap docs distinguish matrix import from reconstruction of source models or automatic topology computation. QALC is not represented as a DFT/Hartree–Fock package. |
 | Build source and wheel distributions | **Passed** | CI built one `qalc_research_prototype-1.0.0.tar.gz` and one `qalc_research_prototype-1.0.0-py3-none-any.whl`. |
 | Verify packaged file contents | **Passed for checked files** | The sdist contained 324 entries, including the CLI, integration modules, tests, documentation and runnable examples. The wheel contained 45 entries, including the CLI and runtime integration/bundle modules. |
@@ -38,7 +40,7 @@ Both live references, the CLI WSVEC bundle-import path, the Python quickstart, t
 
 ### External Hamiltonian import
 
-- **Wannier90:** strict `seedname_hr.dat` parsing, Wigner–Seitz degeneracy handling, reduced-coordinate Bloch evaluation, optional `seedname_wsvec.dat` per-element translation averaging for `use_ws_distance=.true.`, double-application avoidance for `write_ndegen_applied=.true.`, and Hermiticity validation.
+- **Wannier90:** strict `seedname_hr.dat` and combined `seedname_tb.dat` parsing, reduced-coordinate Bloch evaluation, optional `seedname_wsvec.dat` per-element translation averaging for both H and position matrices, double-application avoidance for `write_ndegen_applied=.true.`, and Hermiticity validation. The TB adapter preserves Angstrom lattice vectors and all three position-operator components.
 - **Kwant:** finalized finite-system sparse-matrix import, retaining site-order orbital multiplicities and caller parameters.
 - **PythTB 2.x:** one periodic Bloch matrix or a finite zero-dimensional matrix per call; public unit-cell geometry and spin descriptors are copied into JSON provenance where exposed by the model.
 - **Generic matrix:** dense `H` with optional overlap `S), retaining the generalized eigenproblem `H c = E S c` when supplied.
@@ -47,7 +49,7 @@ PythTB and Kwant remain optional upstream dependencies. Their CLI routes use a u
 
 ### Portable model bundles
 
-The `.qalc` ZIP format stores a sparse CSR Hamiltonian, optional overlap matrix, JSON metadata, source validation record and SHA-256 checksums. Load-time checks reject unexpected/duplicate members, unsupported schema versions, oversized archives, checksum mismatches, shape mismatches and invalid Hermitian matrices.
+The `.qalc` v2 ZIP format stores a sparse CSR Hamiltonian, optional overlap matrix, JSON metadata, source validation record, typed auxiliary arrays and SHA-256 checksums. The loader remains compatible with v1. Load-time checks reject unexpected/duplicate members, unsupported schema versions, oversized archives/arrays, checksum mismatches, shape/dtype mismatches and invalid Hermitian matrices.
 
 ### Command line
 
@@ -59,9 +61,9 @@ The official Wannier90 methodology forms Wannier functions from Bloch states usi
 
 ## Remaining release blockers and limitations
 
-1. **Broader external reference coverage.** The pinned silicon Wannier90 tutorial is a real upstream reference, but it is only one material/system. Additional independently sourced material references are needed before treating Wannier90 support as broadly validated.
+1. **Broader external reference coverage.** Two pinned Wannier90 HR references (silicon and LaCoO3/WSVEC) pass. The combined TB parser currently uses synthetic fixtures matching the official writer format, including CLI and quickstart tests, but still needs an independently sourced real-material `seedname_tb.dat` comparison before its numerical interpretation is considered independently reference-validated.
 2. **Provider-specific overlap imports, only where applicable.** The standard Wannier90 `seedname_hr.dat` is in the orthonormal Wannier-function basis and does not require a separate generalized-eigenproblem `S` matrix. Wannier90's `.mmn` contains neighboring-k Bloch overlaps used for Wannierization, and `.r.dat` contains position-operator elements; neither is `S`. The current Kwant/PythTB tight-binding adapters likewise do not expose a separate non-orthogonal `S` through their present contracts. The generic QALC H/S importer and bundle already support a genuine overlap matrix when an upstream provider supplies one in the same basis. Future provider-specific overlap support should be added only for a verified non-orthogonal source format/API.
-3. **Source-model reconstruction.** A bundle preserves the imported matrix and metadata, not the full source object. PythTB hopping terms, Kwant leads and lead modes, finite cuts, full geometry and source-specific boundary-condition structures are not comprehensively serialized.
+3. **Source-model reconstruction.** A bundle preserves the imported matrix and declared auxiliary arrays, not the full source object. Wannier90 TB lattice vectors and position matrices are retained; PythTB hopping terms, Kwant leads and lead modes, finite cuts, full model geometry and source-specific boundary-condition structures are not comprehensively serialized.
 4. **Platform coverage.** The current hosted matrix and packaging smoke test run on Ubuntu. Windows and macOS installation/build compatibility has not been established by this workflow.
 5. **Release engineering review.** A final compatibility audit, version/metadata review, release notes, source/wheel provenance and explicit approval remain necessary.
 
