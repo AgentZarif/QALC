@@ -9,7 +9,7 @@ This document records the present evidence for the QALC 2.0.0 engineering gates.
 
 ## Executive result
 
-The core 2.0 interoperability workflow, CLI, portable model bundle, source-distribution manifest, wheel build and isolated wheel installation have all been implemented and exercised in GitHub Actions. Eight jobs passed in [run 47771840032](https://github.com/AgentZarif/QALC/actions/runs/47771840032): the Python 3.10–3.13 regression matrix, live Kwant 1.5.0, live PythTB 2.0.2, pinned Wannier90 silicon validation, and a source/wheel packaging job.
+The core 2.0 interoperability workflow, CLI, portable model bundle, source-distribution manifest, wheel build and isolated wheel installation have all been implemented and exercised in GitHub Actions. Eight jobs passed in [run 47772331447](https://github.com/AgentZarif/QALC/actions/runs/47772331447): the Python 3.10–3.13 regression matrix, live Kwant 1.5.0, live PythTB 2.0.2, pinned Wannier90 silicon validation, and a source/wheel packaging job.
 
 The Python 3.13 regression log reports **337 tests passed, 8 skipped**. Those eight optional upstream-specific tests are executed by dedicated CI jobs. The package-build job built one sdist and one wheel, checked their contents, installed the wheel in an isolated virtual environment, and smoke-tested the installed `qalc` executable outside the source tree.
 
@@ -24,8 +24,9 @@ The Python 3.13 regression log reports **337 tests passed, 8 skipped**. Those ei
 | Preserve QALC 1.0 regression behavior | **Passed in current CI matrix** | Unified runner reports 337 tests. Python 3.10, 3.11, 3.12 and 3.13 jobs all passed. Eight optional live tests are run separately. |
 | Python API and user documentation state physics boundaries | **Passed for current documented features** | CLI, external integration, bundle and roadmap docs distinguish matrix import from reconstruction of source models or automatic topology computation. QALC is not represented as a DFT/Hartree–Fock package. |
 | Build source and wheel distributions | **Passed** | CI built one `qalc_research_prototype-1.0.0.tar.gz` and one `qalc_research_prototype-1.0.0-py3-none-any.whl`. |
-| Verify packaged file contents | **Passed for checked files** | The sdist contained 323 entries, including the CLI, integration modules, tests, documentation and runnable examples. The wheel contained 45 entries, including the CLI and runtime integration/bundle modules. |
+| Verify packaged file contents | **Passed for checked files** | The sdist contained 324 entries, including the CLI, integration modules, tests, documentation and runnable examples. The wheel contained 45 entries, including the CLI and runtime integration/bundle modules. |
 | Install and execute the built wheel | **Passed on CI Python 3.12 / Ubuntu** | Wheel was installed into a fresh virtual environment. The installed `qalc --version`, `--help`, `models --json`, `import --help` and `inspect --help` commands ran outside the source tree; installed module imports passed. |
+| Install and execute from the built sdist | **Passed on CI Python 3.12 / Ubuntu** | The sdist was installed with pip into the same isolated environment, which built and installed the package from source. The installed `qalc` version, model list, import/inspect help and runtime module imports passed outside the source tree. |
 
 ## Implemented software surface
 
