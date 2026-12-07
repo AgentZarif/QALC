@@ -409,6 +409,14 @@ class Wannier90TB:
             "position_operator": {
                 "auxiliary_array": "position_operator_real_space_angstrom",
                 "r_vectors_auxiliary_array": "position_operator_r_vectors",
+                "wsvec_shifts_auxiliary_array": (
+                    "position_operator_wsvec_shifts"
+                    if self.hamiltonian.wsvec_shifts is not None else None
+                ),
+                "wsvec_shift_counts_auxiliary_array": (
+                    "position_operator_wsvec_shift_counts"
+                    if self.hamiltonian.wsvec_shifts is not None else None
+                ),
                 "meaning": "<m,0|r_alpha|n,R>",
                 "cartesian_components": ["x", "y", "z"],
                 "length_unit": "Angstrom",
@@ -424,6 +432,27 @@ class Wannier90TB:
         auxiliary = dict(imported.auxiliary_arrays)
         auxiliary["position_operator_real_space_angstrom"] = self.position_matrices_angstrom
         auxiliary["position_operator_r_vectors"] = self.hamiltonian.r_vectors
+        if self.hamiltonian.wsvec_shifts is not None:
+            n_r = self.hamiltonian.nrpts
+            n_wann = self.hamiltonian.num_wann
+            counts = np.zeros((n_r, n_wann, n_wann), dtype=np.int64)
+            max_count = max(len(group) for group in self.hamiltonian.wsvec_shifts)
+            shifts_array = np.zeros(
+                (n_r, n_wann, n_wann, max_count, 3),
+                dtype=np.int64,
+            )
+            for ir in range(n_r):
+                for row in range(n_wann):
+                    for column in range(n_wann):
+                        index = ir * n_wann * n_wann + row * n_wann + column
+                        group = self.hamiltonian.wsvec_shifts[index]
+                        counts[ir, row, column] = len(group)
+                        shifts_array[ir, row, column, : len(group), :] = np.asarray(
+                            group,
+                            dtype=np.int64,
+                        )
+            auxiliary["position_operator_wsvec_shifts"] = shifts_array
+            auxiliary["position_operator_wsvec_shift_counts"] = counts
         return ImportedHamiltonian(
             hamiltonian=imported.hamiltonian,
             metadata=metadata,
