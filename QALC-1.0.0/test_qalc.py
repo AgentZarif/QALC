@@ -42,6 +42,7 @@ import test_bundle
 import test_kwant_live
 import test_real_wannier90
 import test_pythtb_live
+import test_cli
 import test_stage14_audit
 import test_stage15_audit
 import test_stage16_disorder_finite_size
@@ -264,6 +265,7 @@ def _build_unified_suite() -> unittest.TestSuite:
         test_kwant_live,
         test_real_wannier90,
         test_pythtb_live,
+        test_cli,
         test_stage14_audit,
         test_stage15_audit,
         test_stage16_disorder_finite_size,
