@@ -108,3 +108,9 @@ All eight jobs passed in [GitHub Actions run 47773260966](https://github.com/Age
 The Wannier90 reader accepts an optional paired `seedname_wsvec.dat`. For `use_ws_distance=.true.`, the importer uses the per-matrix-element Wigner-Seitz translations and divides each Fourier contribution by the HR degeneracy and shift multiplicity. If the header says `write_ndegen_applied=.true.`, QALC records this and does not apply the translations a second time.
 
 The dedicated live job validates two official upstream examples from pinned commit `1ea0739ca792092de14d492fe035a7f251c5f8d6`: silicon (8 bands, 190 k-points; max energy error 1.45211321421e-05 eV) and LaCoO3 with WSVEC (1 band, 371 k-points; max energy error 2.42905052357e-05 eV; max Hermiticity residual 8.9e-17; max eigenpair residual 2.23e-17). The WSVEC test ran successfully in [run 47775694492](https://github.com/AgentZarif/QALC/actions/runs/47775694492).
+
+## QALC 2.0 WSVEC CLI and runnable quickstart validation — 2026-12-07
+
+The Wannier90 `qalc import` command now accepts `--wsvec` to import the HR matrix with its paired Wigner-Seitz translation file. The CLI test saves and reloads a `.qalc` bundle and verifies the WSVEC metadata and corrected Bloch matrix. The Python `examples/wannier90_import_quickstart.py` also accepts `--wsvec`; a regression test executes it against a synthetic HR/WSVEC pair.
+
+All eight jobs passed in [GitHub Actions run 47776934883](https://github.com/AgentZarif/QALC/actions/runs/47776934883). The unified matrix passed **342 tests** on Python 3.10–3.13; Python 3.13 reports 342 tests, OK (skipped=9). Live Wannier90 passed both pinned references: silicon (8 bands, 190 k-points; max energy error 1.45211321421e-05 eV) and LaCoO3 with WSVEC (1 band, 371 k-points; max energy error 2.42905052357e-05 eV). The package job installed both wheel and sdist and passed the installed CLI/module smoke tests.
