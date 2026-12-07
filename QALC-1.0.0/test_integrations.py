@@ -13,6 +13,7 @@ from qalc_integrations import (
     IntegrationError,
     from_external_matrix,
     from_kwant,
+    from_pythtb,
     parse_wannier90_hr,
     read_wannier90_hr,
 )
@@ -179,6 +180,79 @@ class Wannier90ParserTests(unittest.TestCase):
         model = parse_wannier90_hr(text)
         with self.assertRaises(IntegrationError):
             model.to_qalc([0, 0, 0])
+
+
+class PythTBAdapterTests(unittest.TestCase):
+    class FakePythTB:
+        def __init__(self, matrix: np.ndarray, *, periodic: bool = True) -> None:
+            self.matrix = np.asarray(matrix, dtype=np.complex128)
+            self.periodic = periodic
+            self.received_kwargs = None
+
+        def hamiltonian(self, **kwargs):
+            self.received_kwargs = kwargs
+            if self.periodic:
+                return self.matrix[np.newaxis, :, :]
+            return self.matrix
+
+    def test_imports_periodic_bloch_matrix_and_records_convention(self) -> None:
+        matrix = np.asarray(
+            [[0.2, 0.3 + 0.4j], [0.3 - 0.4j, -0.1]],
+            dtype=np.complex128,
+        )
+        model = self.FakePythTB(matrix)
+        imported = from_pythtb(
+            model,
+            k_point=[0.25],
+            params={"mass": 0.2},
+        )
+        self.assertTrue(imported.validation.valid)
+        self.assertEqual(imported.hamiltonian.dimension, 2)
+        self.assertEqual(imported.metadata["provider"], "PythTB")
+        self.assertEqual(imported.metadata["k_point_reduced"], [0.25])
+        self.assertIn("convention I", imported.metadata["bloch_convention"])
+        self.assertEqual(model.received_kwargs["flatten_spin_axis"], True)
+        np.testing.assert_allclose(
+            imported.hamiltonian.assemble(format="dense"),
+            matrix,
+            atol=1e-14,
+        )
+
+    def test_imports_finite_zero_dimensional_model_without_k_point(self) -> None:
+        matrix = np.asarray([[1.0, -0.5], [-0.5, 2.0]], dtype=np.complex128)
+        model = self.FakePythTB(matrix, periodic=False)
+        imported = from_pythtb(model)
+        self.assertTrue(imported.validation.valid)
+        self.assertIsNone(imported.metadata["k_point_reduced"])
+        self.assertNotIn("k_pts", model.received_kwargs)
+        np.testing.assert_allclose(
+            imported.hamiltonian.assemble(format="dense"),
+            matrix,
+            atol=1e-14,
+        )
+
+    def test_rejects_parameter_sweeps_for_single_matrix_import(self) -> None:
+        model = self.FakePythTB(np.eye(2))
+        with self.assertRaises(IntegrationError):
+            from_pythtb(model, k_point=[0.1], params={"mass": [0.0, 1.0]})
+        self.assertIsNone(model.received_kwargs)
+
+    def test_rejects_unflattened_multi_k_or_non_square_output(self) -> None:
+        class BadShape:
+            def hamiltonian(self, **kwargs):
+                return np.zeros((2, 2, 2), dtype=np.complex128)
+
+        with self.assertRaises(IntegrationError):
+            from_pythtb(BadShape(), k_point=[0.1])
+
+    def test_rejects_nonhermitian_pythtb_result(self) -> None:
+        model = self.FakePythTB(np.asarray([[0.0, 1.0], [0.0, 0.0]]))
+        with self.assertRaises(IntegrationError):
+            from_pythtb(model, k_point=[0.2])
+
+    def test_rejects_object_without_pythtb_hamiltonian_method(self) -> None:
+        with self.assertRaises(IntegrationError):
+            from_pythtb(object())
 
 
 class KwantAdapterTests(unittest.TestCase):
