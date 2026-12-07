@@ -1,0 +1,152 @@
+"""Independent Fe spectral cross-check against WannierBerri 26.11.
+
+Both engines read the exact same pinned Wannier90 combined TB file.  The
+comparison is an interoperability/eigenvalue benchmark, not a DFT-accuracy
+claim about the underlying Wannier model.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import os
+from pathlib import Path
+import unittest
+
+import numpy as np
+
+from qalc_integrations import read_wannier90_tb
+
+
+WANNIERBERRI_AVAILABLE = importlib.util.find_spec("wannierberri") is not None
+
+
+def _read_kpoint_path(path: Path) -> np.ndarray:
+    """Read and sample all segments in the matching Wannier90 .win path."""
+    in_section = False
+    segments: list[tuple[np.ndarray, np.ndarray]] = []
+    for line_number, raw_line in enumerate(
+        path.read_text(encoding="utf-8").splitlines(), start=1
+    ):
+        line = raw_line.split("!")[0].split("#")[0].strip()
+        lowered = line.lower()
+        if lowered == "begin kpoint_path":
+            if in_section:
+                raise AssertionError("nested begin kpoint_path section")
+            in_section = True
+            continue
+        if lowered == "end kpoint_path":
+            if not in_section:
+                raise AssertionError("end kpoint_path without matching begin")
+            in_section = False
+            break
+        if not in_section or not line:
+            continue
+        fields = line.split()
+        if len(fields) != 8:
+            raise AssertionError(
+                f"kpoint_path line {line_number} must have two labels and six coordinates"
+            )
+        try:
+            start = np.asarray([float(x) for x in fields[1:4]], dtype=np.float64)
+            end = np.asarray([float(x) for x in fields[5:8]], dtype=np.float64)
+        except ValueError as exc:
+            raise AssertionError(
+                f"kpoint_path line {line_number} has invalid coordinates"
+            ) from exc
+        if not np.all(np.isfinite(start)) or not np.all(np.isfinite(end)):
+            raise AssertionError(
+                f"kpoint_path line {line_number} has non-finite coordinates"
+            )
+        segments.append((start, end))
+    if not segments:
+        raise AssertionError("no kpoint_path segments found in matching Fe.win file")
+
+    sampled: list[np.ndarray] = []
+    fractions = np.linspace(0.0, 1.0, 5)
+    for segment_index, (start, end) in enumerate(segments):
+        points = [(1.0 - t) * start + t * end for t in fractions]
+        sampled.extend(points if segment_index == 0 else points[1:])
+    result = np.asarray(sampled, dtype=np.float64)
+    if result.ndim != 2 or result.shape[1] != 3:
+        raise AssertionError("sampled Fe path does not have shape (nk, 3)")
+    return result
+
+
+@unittest.skipUnless(
+    WANNIERBERRI_AVAILABLE,
+    "optional WannierBerri package is not installed",
+)
+class LiveWannierBerriFeReferenceTests(unittest.TestCase):
+    """Compare QALC and WannierBerri on one identical real Fe TB model."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        tb_value = os.environ.get("QALC_WANNIER90_FE_TB_FILE")
+        win_value = os.environ.get("QALC_WANNIER90_FE_WIN_FILE")
+        if not tb_value or not win_value:
+            raise unittest.SkipTest(
+                "pinned Fe TB and .win inputs are supplied only in the dedicated CI job"
+            )
+        cls.tb_path = Path(tb_value)
+        cls.win_path = Path(win_value)
+        for path in (cls.tb_path, cls.win_path):
+            if not path.is_file():
+                raise AssertionError(f"pinned Fe reference file does not exist: {path}")
+
+    def test_fe_band_energies_match_wannierberri_on_matching_path(self) -> None:
+        from wannierberri.evaluate_k import evaluate_k
+        from wannierberri.system import System_R
+
+        qalc_tb = read_wannier90_tb(self.tb_path)
+        self.assertEqual(qalc_tb.hamiltonian.num_wann, 18)
+        kpoints = _read_kpoint_path(self.win_path)
+        self.assertEqual(kpoints.shape, (37, 3))
+
+        # System_R.from_tb_dat is WannierBerri's independent combined-TB reader.
+        # Its default convention-II to convention-I transformation is a basis
+        # gauge change and must not change the band energies.
+        reference_system = System_R.from_tb_dat(
+            str(self.tb_path),
+            silent=True,
+            chk=False,
+        )
+        self.assertEqual(reference_system.num_wann, 18)
+
+        maximum_error = 0.0
+        for index, k_point in enumerate(kpoints):
+            qalc_matrix = qalc_tb.hamiltonian.bloch_hamiltonian(k_point)
+            qalc_bands = np.linalg.eigvalsh(qalc_matrix)
+            reference_bands = np.asarray(
+                evaluate_k(
+                    system=reference_system,
+                    k=tuple(float(x) for x in k_point),
+                    quantities=["energy"],
+                ),
+                dtype=np.float64,
+            ).reshape(-1)
+            self.assertEqual(
+                reference_bands.shape,
+                (18,),
+                msg=f"WannierBerri returned an unexpected spectrum at k index {index}",
+            )
+            self.assertTrue(np.all(np.isfinite(reference_bands)))
+            point_error = float(np.max(np.abs(qalc_bands - reference_bands)))
+            maximum_error = max(maximum_error, point_error)
+
+        print(
+            "Independent Fe TB spectrum: "
+            f"bands=18, k_points={len(kpoints)}, "
+            f"max_abs_energy_error_eV={maximum_error:.12g}"
+        )
+        self.assertLess(
+            maximum_error,
+            5.0e-7,
+            msg=(
+                "QALC and WannierBerri disagree on the pinned Fe combined-TB "
+                f"spectrum; maximum absolute error was {maximum_error:.6g} eV"
+            ),
+        )
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
