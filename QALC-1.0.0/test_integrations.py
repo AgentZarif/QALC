@@ -154,6 +154,7 @@ class KwantAdapterTests(unittest.TestCase):
         self.assertEqual(imported.hamiltonian.dimension, 3)
         self.assertEqual(imported.metadata["provider"], "Kwant")
         self.assertEqual(imported.metadata["orbitals_per_site"], [1, 2])
+        self.assertIn("not inferred", imported.metadata["energy_unit"])
         self.assertEqual(system.received_kwargs["sparse"], True)
         self.assertEqual(system.received_kwargs["params"], {"gate": 0.25})
 
@@ -169,6 +170,14 @@ class KwantAdapterTests(unittest.TestCase):
 
         with self.assertRaises(IntegrationError):
             from_kwant(BadLayout())
+
+    def test_rejects_matrix_shape_that_disagrees_with_orbital_counts(self) -> None:
+        class BadShape:
+            def hamiltonian_submatrix(self, **kwargs):
+                return sparse.eye(3), np.asarray([1, 1]), np.asarray([1, 1])
+
+        with self.assertRaises(IntegrationError):
+            from_kwant(BadShape())
 
     def test_rejects_objects_without_kwant_matrix_method(self) -> None:
         with self.assertRaises(IntegrationError):
