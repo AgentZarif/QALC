@@ -30,11 +30,13 @@ This is an interoperability release, not a self-consistent ab-initio release. QA
 
 ### Current implementation status — 2026-12-07
 
-- Implemented in this development branch: a strict Wannier90 hr.dat parser, reduced-coordinate Bloch Hamiltonian evaluation, QALC wrapping with Hermiticity checks, Kwant and PythTB 2.x adapters, and a generic finite-matrix importer supporting optional non-orthogonal overlap matrices.
-- Added 33 core integration and model-bundle tests, two optional real-Kwant tests, three optional real-PythTB tests and one optional end-to-end real-Wannier90 reference test. The unified runner registers 322 tests; the dependency-light Python 3.10–3.13 matrix skips the six upstream-specific test methods, while dedicated jobs run all six.
-- The dedicated CI workflow tests pinned official Wannier90 silicon output: 8 Wannier functions, 93 R-vectors, 190 k-points, and all 8 interpolated bands compared to the tutorial's reference. Maximum absolute energy error is 1.45211321421e-05 eV; maximum Hermiticity residual is 2.65e-16; maximum eigenpair residual is 4.23e-14. It also constructs actual periodic and finite PythTB 2.x models, tests scalar parameter evaluation and compares imported matrices/spectra against the upstream API; the live Kwant job tests real finite one- and two-orbital systems. All core and live-integration jobs passed in GitHub Actions run 47759223513.
-- Implemented a versioned portable .qalc bundle with sparse matrix/optional overlap persistence, SHA-256 integrity checks, strict archive/schema/size checks, and load-time Hermiticity revalidation.
-- Still outstanding: broader real-material reference coverage beyond the silicon tutorial example, provider-level overlap-matrix import for specific adapters, additional import formats, and stable CLI import/inspection commands.
+- Implemented the external-model layer: strict Wannier90 `seedname_hr.dat` parsing and reduced-coordinate Bloch evaluation; Kwant finalized finite-system import; PythTB 2.x Bloch/finite import with PythTB unit-cell geometry and spin descriptors retained; and a generic finite-matrix importer with optional non-orthogonal overlap matrices.
+- Implemented the versioned portable `.qalc` bundle: sparse Hamiltonian and optional overlap persistence, source metadata, source validation record, SHA-256 integrity checks, strict archive/schema/size checks, and load-time matrix revalidation.
+- Implemented the installed `qalc` command with `models`, `run`, `serve`, `import`, and `inspect`. Import providers are Wannier90, PythTB 2.x, Kwant, and dense NumPy `H`/optional `S` matrices. PythTB and Kwant CLI imports use an explicitly trusted user-supplied Python model factory; factory code executes in the user's Python process and is not sandboxed.
+- The unified runner now registers **334 tests**. Eight optional live methods/classes cover three real-Kwant paths, four real-PythTB paths and one real-Wannier90 reference check. The dependency-light Python 3.10–3.13 matrix skips those eight when their optional dependencies/reference files are absent; dedicated jobs execute them.
+- The pinned official Wannier90 silicon validation compares all 8 bands at 190 k-points for an 8-Wannier / 93-R-vector Hamiltonian. Maximum absolute energy error is 1.45211321421e-05 eV; maximum Hermiticity residual is 2.65e-16; maximum eigenpair residual is 4.23e-14.
+- The dedicated live jobs validate Kwant 1.5.0 finite systems, PythTB 2.0.2 periodic/finite models and the pinned Wannier90 tutorial reference. The live PythTB and Kwant jobs now also exercise the installed CLI factory-import path end-to-end. The Python matrix smoke-tests the installed `qalc` entry point and its `import`/`inspect` help commands. All seven jobs passed in GitHub Actions run [47770152089](https://github.com/AgentZarif/QALC/actions/runs/47770152089); the Python 3.13 log reports 334 tests, OK (skipped=8).
+- Still outstanding: broader real-material reference coverage beyond the silicon tutorial example; provider-specific overlap imports for adapters whose upstream sources expose overlap data; more import formats; full source hopping/lead/finite-cut serialization; and the final QALC 2.0 release audit/package compatibility review.
 
 ### Work packages
 
@@ -53,10 +55,10 @@ This is an interoperability release, not a self-consistent ab-initio release. QA
 
 **2.0-C — User workflow**
 
-- The first portable .qalc model-bundle format is implemented. It stores the assembled sparse Hamiltonian, optional overlap matrix, metadata, source validation record and checksums; see docs/MODEL_BUNDLE.md.
-- Expose stable Python functions first; only then expose mature import paths through the CLI.
-- Provide import summaries that show dimension, matrix sparsity, Hermiticity residual, source metadata and explicit omissions.
-- Save an auditable portable QALC model bundle after the metadata contract is stable.
+- The versioned portable `.qalc` model-bundle format is implemented. It stores the assembled sparse Hamiltonian, optional overlap matrix, metadata, source validation record and checksums; see docs/MODEL_BUNDLE.md.
+- The installed `qalc` CLI exposes `import` and `inspect` in addition to the existing simulation commands. Import supports Wannier90, PythTB, Kwant and dense NumPy H/S inputs; inspect reloads, checks the bundle schema and hashes, reconstructs matrices and reruns validation.
+- Import summaries report provider, dimension, overlap presence and validation; inspect reports matrix sparsity, Hermiticity residual, source metadata and explicit omissions.
+- CLI regression tests cover matrix H/S and Wannier90 imports, factory loading, bundle inspection and failure handling. Dedicated live tests exercise PythTB and Kwant factory imports against real upstream packages; CI smoke-tests the installed command and its help interfaces.
 
 **2.0-D — Validation and reproducibility**
 
@@ -79,12 +81,12 @@ QALC 2.0.0 is not ready merely because an adapter can read a file. It should shi
 
 ## Engineering sequence
 
-1. Complete and review the initial interoperability primitives and Wannier90 importer.
-2. Add the Kwant adapter and test against a real small finalized system when the optional package is available; retain mock-based tests for the dependency-light core.
-3. Extend and review the portable QALC model bundle so units, basis ordering, geometry, boundary conditions, overlap and provenance are retained whenever supplied by an adapter.
-4. Add a second Bloch-model adapter (PythTB is the current candidate) after verifying its spin and Fourier conventions.
-5. Add CLI import/inspect commands only when the Python API and bundle format are stable.
-6. Prepare the 2.0.0 release audit and compatibility matrix.
+1. Complete and review the initial interoperability primitives and Wannier90 importer. **Done.**
+2. Add the Kwant adapter and test against a real small finalized system while retaining dependency-light mock tests. **Done.**
+3. Implement and test the portable QALC model bundle, including optional overlap storage, integrity checks and provenance. **Done for the current schema and supported metadata.**
+4. Add a second Bloch-model adapter (PythTB) after verifying spin and Fourier conventions. **Done for PythTB 2.x periodic and finite matrix imports.**
+5. Add CLI import/inspect commands after the Python API and bundle format stabilize. **Done; real PythTB/Kwant CLI factory imports are tested end-to-end.**
+6. Prepare the 2.0.0 release audit, packaging checks and compatibility matrix. **Active.**
 
 ## Non-goals for 2.0.0
 
