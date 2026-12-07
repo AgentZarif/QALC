@@ -42,3 +42,9 @@ The dedicated jobs exercise real upstream programs:
 - **Wannier90 silicon tutorial:** files from pinned commit `1ea0739ca792092de14d492fe035a7f251c5f8d6` are fetched and Git-blob-verified. QALC parses the 8-Wannier / 93-R-vector Hamiltonian and compares all eight interpolated bands at all 190 supplied k-points against the upstream `silicon_band.dat` output. The maximum absolute band-energy error is `1.45211321421e-05 eV`; maximum Hermiticity residual is `2.65e-16`; maximum eigenpair residual is `4.23e-14`.
 
 The tutorial data are fetched at the pinned revision during CI and are not redistributed in QALC. All three upstream integration jobs passed in run [47759223513](https://github.com/AgentZarif/QALC/actions/runs/47759223513).
+
+## QALC 2.0 PythTB metadata validation — 2026-12-07
+
+The PythTB adapter now copies the public source-model descriptors exposed by PythTB 2.x into the JSON metadata: Cartesian lattice vectors, reduced-coordinate orbital positions, periodic directions, real- and reciprocal-space dimensions, orbitals per unit cell, and spin layout. These are source unit-cell descriptors; the adapter still does not serialize hopping terms, finite supercell/cut construction, or the upstream model object.
+
+The expanded unified suite passed **323 tests** on Python 3.10, 3.11, 3.12 and 3.13. In the dependency-light matrix, the six live upstream methods/classes are skipped when their optional packages/reference data are unavailable; dedicated jobs then exercise those sources directly. The PythTB 2.0.2 live tests all passed, as did Kwant 1.5.0 and the pinned Wannier90 silicon reference test. All seven jobs passed in [GitHub Actions run 47768165637](https://github.com/AgentZarif/QALC/actions/runs/47768165637). The Python 3.13 log records 323 tests completed successfully.
