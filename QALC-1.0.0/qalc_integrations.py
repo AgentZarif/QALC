@@ -7,7 +7,7 @@ time; the Kwant adapter uses the documented system matrix method by duck typing.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import json
 import math
 import re
@@ -26,11 +26,52 @@ class IntegrationError(ValueError):
 
 @dataclass(frozen=True)
 class ImportedHamiltonian:
-    """A QALC Hamiltonian together with import provenance and validation."""
+    """A QALC Hamiltonian, provenance, validation, and typed auxiliary arrays."""
 
     hamiltonian: Hamiltonian
     metadata: dict[str, Any]
     validation: HamiltonianValidation
+    auxiliary_arrays: dict[str, NDArray[Any]] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.hamiltonian, Hamiltonian):
+            raise TypeError("hamiltonian must be a QALC Hamiltonian")
+        if not isinstance(self.metadata, dict):
+            raise TypeError("metadata must be a dictionary")
+        if not isinstance(self.auxiliary_arrays, Mapping):
+            raise TypeError("auxiliary_arrays must be a mapping")
+        clean: dict[str, NDArray[Any]] = {}
+        for name, value in self.auxiliary_arrays.items():
+            if not isinstance(name, str) or not re.fullmatch(
+                r"[a-z][a-z0-9_]{0,63}", name
+            ):
+                raise IntegrationError(
+                    "auxiliary array names must match [a-z][a-z0-9_]{0,63}"
+                )
+            try:
+                array = np.asarray(value)
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise IntegrationError(
+                    f"auxiliary array {name!r} could not be converted to NumPy"
+                ) from exc
+            if array.ndim < 1 or array.ndim > 5 or any(
+                dimension < 1 for dimension in array.shape
+            ):
+                raise IntegrationError(
+                    f"auxiliary array {name!r} must have between 1 and 5 non-empty dimensions"
+                )
+            if array.dtype.kind not in "iufc":
+                raise IntegrationError(
+                    f"auxiliary array {name!r} must have a real or complex numeric dtype"
+                )
+            if not np.all(np.isfinite(array)):
+                raise IntegrationError(
+                    f"auxiliary array {name!r} must contain only finite values"
+                )
+            frozen = np.array(array, copy=True)
+            frozen.setflags(write=False)
+            clean[name] = frozen
+        object.__setattr__(self, "auxiliary_arrays", clean)
 
 
 @dataclass(frozen=True)
