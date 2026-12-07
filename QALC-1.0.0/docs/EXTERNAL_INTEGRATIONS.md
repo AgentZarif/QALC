@@ -4,7 +4,7 @@ This page documents the first external Hamiltonian adapters. They are developmen
 
 ## Wannier90 real-space Hamiltonians
 
-The reader accepts the standard Wannier90 seedname_hr.dat layout: number of Wannier functions, number of Wigner-Seitz vectors, the degeneracy block, then the matrix records R1 R2 R3 m n Re(H) Im(H).
+The reader follows the [official Wannier90 hr.dat file specification](https://wannier90.readthedocs.io/en/latest/user_guide/wannier90/files/). The reader accepts the standard Wannier90 seedname_hr.dat layout: number of Wannier functions, number of Wigner-Seitz vectors, the degeneracy block, then the matrix records R1 R2 R3 m n Re(H) Im(H).
 
 ```python
 from qalc_integrations import read_wannier90_hr
@@ -35,7 +35,7 @@ For unusually large files, the parser defaults to a five-million-record allocati
 
 ## Kwant finite systems
 
-Kwant is optional and is not imported by QALC itself. Build and finalize a finite Kwant system with the upstream package, then pass that object to the adapter:
+The adapter follows the [Kwant 1.5.0 FiniteSystem matrix API](https://kwant-project.org/doc/1/reference/generated/kwant.builder.FiniteSystem). Kwant is optional and is not imported by QALC itself. Build and finalize a finite Kwant system with the upstream package, then pass that object to the adapter:
 
 ```python
 import kwant
