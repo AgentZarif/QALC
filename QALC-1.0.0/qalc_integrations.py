@@ -385,9 +385,15 @@ def from_kwant(
             "Kwant must return (matrix, to_norb, from_norb) when return_norb=True"
         )
     matrix, to_norb_raw, from_norb_raw = result
+    raw_to_norb = np.asarray(to_norb_raw)
+    raw_from_norb = np.asarray(from_norb_raw)
+    if not np.issubdtype(raw_to_norb.dtype, np.integer) or not np.issubdtype(
+        raw_from_norb.dtype, np.integer
+    ):
+        raise IntegrationError("Kwant orbital-count arrays must contain integers")
     try:
-        to_norb = np.asarray(to_norb_raw, dtype=np.int64)
-        from_norb = np.asarray(from_norb_raw, dtype=np.int64)
+        to_norb = np.asarray(raw_to_norb, dtype=np.int64)
+        from_norb = np.asarray(raw_from_norb, dtype=np.int64)
     except (TypeError, ValueError, OverflowError) as exc:
         raise IntegrationError("Kwant orbital-count arrays are invalid") from exc
     if to_norb.ndim != 1 or from_norb.ndim != 1:
