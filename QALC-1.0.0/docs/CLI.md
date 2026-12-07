@@ -137,3 +137,11 @@ qalc inspect --help
 ```
 
 Import commands always validate the assembled matrix before writing the bundle. A failed import exits with status code 2 and does not report a successful bundle write. Inspection applies the same archive, checksum, matrix-shape and Hermiticity checks used by the Python bundle loader.
+
+### Python quickstart with WSVEC
+
+The Python example accepts the same optional paired WSVEC file:
+
+```bash
+python examples/wannier90_import_quickstart.py lco_hr.dat 0.25 -0.25 0.25 --wsvec lco_wsvec.dat
+```
