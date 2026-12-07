@@ -488,6 +488,7 @@ def parse_wannier90_wsvec(
     source_path: str | None = None,
     max_shifts_per_element: int = 8,
     max_total_shifts: int = 1_000_000,
+    max_file_bytes: int = 256 * 1024 * 1024,
 ) -> Wannier90HR:
     """Attach Wannier90 per-matrix-element WS translations to an HR model.
 
@@ -514,6 +515,21 @@ def parse_wannier90_wsvec(
         or max_total_shifts < 1
     ):
         raise IntegrationError("max_total_shifts must be a positive integer")
+    if (
+        isinstance(max_file_bytes, (bool, np.bool_))
+        or not isinstance(max_file_bytes, (int, np.integer))
+        or max_file_bytes < 1
+    ):
+        raise IntegrationError("max_file_bytes must be a positive integer")
+    try:
+        encoded_size = len(text.encode("utf-8"))
+    except UnicodeEncodeError as exc:
+        raise IntegrationError("wsvec text must be valid UTF-8 content") from exc
+    if encoded_size > int(max_file_bytes):
+        raise IntegrationError(
+            f"wsvec input is {encoded_size} bytes, exceeding "
+            f"max_file_bytes={max_file_bytes}"
+        )
     element_count = hamiltonian.nrpts * hamiltonian.num_wann * hamiltonian.num_wann
     if element_count > int(max_total_shifts):
         raise IntegrationError(
@@ -547,6 +563,10 @@ def parse_wannier90_wsvec(
             flags=re.IGNORECASE,
         )
     )
+    if already_applied and not use_ws_distance:
+        raise IntegrationError(
+            "wsvec header cannot set write_ndegen_applied=true when use_ws_distance=false"
+        )
     if already_applied:
         if not np.all(hamiltonian.degeneracies == 1):
             raise IntegrationError(
@@ -688,19 +708,38 @@ def read_wannier90_wsvec(
     *,
     max_shifts_per_element: int = 8,
     max_total_shifts: int = 1_000_000,
+    max_file_bytes: int = 256 * 1024 * 1024,
 ) -> Wannier90HR:
     """Read a seedname_wsvec.dat file and attach its translations to an HR model."""
+    if (
+        isinstance(max_file_bytes, (bool, np.bool_))
+        or not isinstance(max_file_bytes, (int, np.integer))
+        or max_file_bytes < 1
+    ):
+        raise IntegrationError("max_file_bytes must be a positive integer")
     source = Path(path)
     try:
-        content = source.read_text(encoding="utf-8")
+        with source.open("rb") as handle:
+            content_bytes = handle.read(int(max_file_bytes) + 1)
     except OSError as exc:
         raise IntegrationError(f"could not read Wannier90 wsvec file {source}: {exc}") from exc
+    if len(content_bytes) > int(max_file_bytes):
+        raise IntegrationError(
+            f"Wannier90 wsvec file {source} exceeds max_file_bytes={max_file_bytes}"
+        )
+    try:
+        content = content_bytes.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise IntegrationError(
+            f"Wannier90 wsvec file {source} is not valid UTF-8: {exc}"
+        ) from exc
     return parse_wannier90_wsvec(
         content,
         hamiltonian,
         source_path=str(source),
         max_shifts_per_element=max_shifts_per_element,
         max_total_shifts=max_total_shifts,
+        max_file_bytes=max_file_bytes,
     )
 
 
@@ -710,6 +749,7 @@ def read_wannier90_hr(
     wsvec_path: str | Path | None = None,
     max_records: int = 5_000_000,
     max_total_ws_shifts: int = 1_000_000,
+    max_wsvec_file_bytes: int = 256 * 1024 * 1024,
 ) -> Wannier90HR:
     """Read a Wannier90 HR file, optionally applying a paired wsvec file."""
     source = Path(path)
@@ -728,6 +768,7 @@ def read_wannier90_hr(
         wsvec_path,
         model,
         max_total_shifts=max_total_ws_shifts,
+        max_file_bytes=max_wsvec_file_bytes,
     )
 
 
