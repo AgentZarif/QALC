@@ -31,6 +31,20 @@ where the degeneracy factor is applied once. Wannier90 energy values are in eV. 
 
 The importer intentionally does not invent information absent from hr.dat. It does not infer lattice vectors, Wannier centres, orbital labels, spin labels, or a finite-sample geometry. It returns one Bloch Hamiltonian at the explicitly selected k-point; it does not compute a Brillouin-zone invariant from a single point or construct an open-boundary flake.
 
+### Wannier90 overlap-file semantics
+
+The standard `seedname_hr.dat` Hamiltonian is expressed in the output Wannier-function basis. In the standard Wannier90 construction, the Wannier functions are formed from Bloch states using a unitary `U(k)` rotation; this basis is orthonormal, so the Hamiltonian imported from `seedname_hr.dat` is an ordinary eigenproblem, `H(k)c = E c`, not a generalized `H(k)c = E S(k)c` problem. The adapter therefore does not attach a separate overlap matrix.
+
+Do not confuse the following Wannier90 files with a generalized-eigenproblem overlap matrix:
+
+- `seedname.mmn` contains `M_mn(k,b) = <u_mk | u_n,k+b>`, overlaps between cell-periodic Bloch states at neighboring k-points used as input to the Wannierization procedure. These are not the `S(k)` matrix between the output Wannier orbitals.
+- `seedname.r.dat` contains position-operator matrix elements `<m,0|r|n,R>`, not overlap elements.
+- The official Wannier90 output-file guide documents `seedname_hr.dat`, `seedname.r.dat`, and `seedname.mmn` with these distinct meanings; it does not document a `seedname_sr.dat` output.
+
+See the [Wannier90 methodology](https://wannier90.readthedocs.io/en/latest/user_guide/wannier90/methodology/), [file-format reference](https://wannier90.readthedocs.io/en/latest/user_guide/wannier90/files/), and [post-processing overlap definition](https://wannier90.readthedocs.io/en/latest/user_guide/wannier90/postproc/). For a different upstream code that genuinely exports a non-orthogonal-basis overlap matrix in the same basis as its Hamiltonian, use `from_external_matrix(H, overlap=S, ...)` or add a provider adapter only after that file/API contract has been verified.
+
+
+
 For unusually large files, the parser defaults to a five-million-record allocation guard. A caller can raise max_records deliberately when adequate memory is available.
 
 
@@ -127,7 +141,7 @@ A successful Hermiticity audit is a matrix-consistency check. It does not prove 
 ## Current boundaries
 
 - Only Hermitian matrices are accepted by these initial wrappers.
-- The generic matrix adapter accepts an explicit overlap matrix; the Wannier90 and Kwant provider adapters do not currently import provider-specific overlap data.
+- The generic matrix adapter accepts an explicit non-orthogonal overlap matrix. The standard Wannier90 `seedname_hr.dat` is already in the orthonormal Wannier-function basis; `seedname.mmn` and `seedname.r.dat` have different meanings and are not substitutes for generalized-eigenproblem S. The Kwant and PythTB adapters import their documented tight-binding Hamiltonian matrices and do not expose a separate S matrix through the current adapter contracts.
 - The Wannier90 adapter currently imports one Bloch matrix at one k-point; it does not build a finite supercell or calculate Chern numbers.
 - The Kwant adapter currently imports finite-system matrices; lead scattering data and translationally infinite systems are not converted into QALC models.
 - The PythTB adapter imports one periodic Bloch matrix or one finite zero-dimensional matrix per call; array-valued parameter sweeps and full model/hopping/finite-cut serialization are not implemented. Public unit-cell geometry and spin descriptors are retained in import metadata.
