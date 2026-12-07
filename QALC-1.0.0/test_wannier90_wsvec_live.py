@@ -127,8 +127,17 @@ class LiveWannier90TBWSVecReferenceTests(unittest.TestCase):
         )
 
         h_expanded, position_expanded = _expanded_real_space_reference(model)
-        self.assertGreater(len(h_expanded), model.hamiltonian.nrpts)
+        # For this fixture R+T maps back onto the same 21 unique lattice
+        # vectors, but different orbital pairs use different translations.
+        self.assertEqual(len(h_expanded), model.hamiltonian.nrpts)
         self.assertEqual(set(h_expanded), set(position_expanded))
+        self.assertTrue(
+            any(
+                tuple(int(x) for x in shift) != (0, 0, 0)
+                for group in model.hamiltonian.wsvec_shifts
+                for shift in group
+            )
+        )
 
         k_points = np.asarray(
             [
