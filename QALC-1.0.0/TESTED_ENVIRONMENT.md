@@ -1,5 +1,11 @@
 # Tested environment
 
+## QALC 2.0 CLI interoperability validation — 2026-12-07
+
+The installed `qalc` entry point now exposes `import` and `inspect`. CLI import paths cover one selected Wannier90 Bloch matrix, one PythTB 2.x matrix from a user-supplied model factory, a finalized Kwant finite-system matrix from a user-supplied factory, and a dense NumPy `.npz` file containing `H` and optional `S`. Imports are checked and saved as the versioned `.qalc` bundle. Inspection reloads the bundle, validates archive structure and checksums, reconstructs the matrices and reruns the Hermiticity audit.
+
+The CLI test module is part of the unified suite. The full suite passed **332 tests** on Python 3.10, 3.11, 3.12 and 3.13 (six optional upstream methods/classes are skipped in the dependency-light matrix). The dedicated real-upstream jobs also passed for Kwant 1.5.0, PythTB 2.0.2 and the pinned Wannier90 silicon reference. All seven jobs passed in [GitHub Actions run 47769766460](https://github.com/AgentZarif/QALC/actions/runs/47769766460). The Python 3.13 run reports 332 tests, OK (skipped=6).
+
 QALC 0.9.5 release validation was performed in:
 
 - Python 3.13.5
