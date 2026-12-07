@@ -360,6 +360,61 @@ class QALCCLITests(unittest.TestCase):
             atol=1e-14,
         )
 
+    def test_wannier90_tb_cli_accepts_wsvec_and_preserves_provenance(self) -> None:
+        tb_text = """written on 07Dec2026 at 12:00:00
+2.0 0.0 0.0
+0.0 3.0 0.0
+0.0 0.0 4.0
+2
+1
+1
+0 0 0
+1 1 1.0 0.0
+1 2 0.25 -0.1
+2 1 0.25 0.1
+2 2 2.0 0.0
+0 0 0
+1 1 0.1 0.0 0.2 0.0 0.3 0.0
+1 2 0.01 0.02 0.03 0.04 0.05 0.06
+2 1 0.01 -0.02 0.03 -0.04 0.05 -0.06
+2 2 0.4 0.0 0.5 0.0 0.6 0.0
+"""
+        wsvec_text = """## written with use_ws_distance=.true.
+0 0 0 1 1
+1
+0 0 0
+0 0 0 1 2
+2
+0 0 0
+1 0 0
+0 0 0 2 1
+2
+0 0 0
+-1 0 0
+0 0 0 2 2
+1
+0 0 0
+"""
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "model_tb.dat"
+            wsvec = root / "model_wsvec.dat"
+            bundle = root / "model.qalc"
+            source.write_text(tb_text, encoding="utf-8")
+            wsvec.write_text(wsvec_text, encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = qalc_cli.main([
+                    "import", "--provider", "wannier90_tb",
+                    "--input", str(source), "--wsvec", str(wsvec),
+                    "--k-point", "0.25,0,0", "--output", str(bundle),
+                ])
+            self.assertEqual(code, 0)
+            loaded = load_model_bundle(bundle)
+        self.assertTrue(loaded.metadata["wsvec_file_supplied"])
+        self.assertTrue(loaded.metadata["wsvec_file_used"])
+        self.assertEqual(loaded.metadata["source_format"], "seedname_tb.dat")
+        self.assertIn("position_operator_real_space_angstrom", loaded.auxiliary_arrays)
+
     def test_wannier90_tb_cli_import_round_trips_geometry_and_position_arrays(self) -> None:
         tb_text = """written on 07Dec2026 at 12:00:00
 2.0 0.0 0.0
