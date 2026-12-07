@@ -67,3 +67,9 @@ recursive-include audit *.py *.json
 recursive-include paper *.md
 
 include PUBLISHING.md publish_to_github.ps1
+
+
+# QALC 2.0 external-model interoperability and command-line interface
+include pyproject.toml environment-kwant.yml CHANGELOG.md TESTED_ENVIRONMENT.md
+include qalc_cli.py qalc_integrations.py qalc_bundle.py
+include test_integrations.py test_bundle.py test_kwant_live.py test_pythtb_live.py test_real_wannier90.py test_cli.py
