@@ -26,3 +26,9 @@ The 1.0.0 wheel was built without dependency resolution, installed into an isola
 
 
 The GitHub Actions workflow defines a Python 3.10–3.13 matrix. Those hosted jobs have not yet run; only the local Python 3.13.5 environment is claimed as tested.
+
+## QALC 2.0 interoperability development validation — 2026-12-07
+
+The QALC 2.0.0 development branch adds 15 external-integration regression tests to the 284-test 1.0.0 suite (299 tests total). GitHub Actions run [47754963655](https://github.com/AgentZarif/QALC/actions/runs/47754963655) completed successfully on Python 3.10, 3.11, 3.12 and 3.13.
+
+The new tests cover the Wannier90 parser and Bloch-matrix construction using synthetic one- and two-orbital fixtures, degeneracy-weight handling, incomplete and duplicate records, non-finite values, an allocation guard, QALC Hermiticity validation, and a mocked object implementing Kwant's documented sparse matrix interface. These tests establish the adapter contract and regression behavior; they do not yet constitute a validation run against a production Wannier90 export or an installed live Kwant package. Those remain explicit 2.0.0 release gates.
