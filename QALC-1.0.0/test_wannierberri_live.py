@@ -141,8 +141,13 @@ class LiveWannierBerriFeReferenceTests(unittest.TestCase):
         data_k_class = get_data_k_class_from_system(reference_system)
         maximum_raw_bloch_error = 0.0
         maximum_hermitian_bloch_error = 0.0
-        maximum_qalc_hermiticity_residual = 0.0
+        maximum_qalc_raw_hermiticity_residual = 0.0
+        maximum_qalc_hermitian_residual = 0.0
         for k_point in kpoints:
+            qalc_position_k_raw = qalc_tb.position_operator_bloch(
+                k_point,
+                hermitian=False,
+            )
             qalc_position_k = qalc_tb.position_operator_bloch(k_point)
             reference_data_k = data_k_class(
                 system=reference_system,
@@ -155,13 +160,11 @@ class LiveWannierBerriFeReferenceTests(unittest.TestCase):
             )[0].transpose(2, 0, 1)
 
             raw_error = float(
-                np.max(np.abs(qalc_position_k - reference_position_k))
+                np.max(np.abs(qalc_position_k_raw - reference_position_k))
             )
             maximum_raw_bloch_error = max(maximum_raw_bloch_error, raw_error)
 
-            qalc_hermitian = 0.5 * (
-                qalc_position_k + qalc_position_k.swapaxes(1, 2).conj()
-            )
+            qalc_hermitian = qalc_position_k
             reference_hermitian = np.asarray(
                 reference_data_k.get_k_mat("AA", hermitian=True),
                 dtype=np.complex128,
@@ -173,7 +176,19 @@ class LiveWannierBerriFeReferenceTests(unittest.TestCase):
                 maximum_hermitian_bloch_error,
                 hermitian_error,
             )
-            residual = float(
+            raw_residual = float(
+                np.max(
+                    np.abs(
+                        qalc_position_k_raw
+                        - qalc_position_k_raw.swapaxes(1, 2).conj()
+                    )
+                )
+            )
+            maximum_qalc_raw_hermiticity_residual = max(
+                maximum_qalc_raw_hermiticity_residual,
+                raw_residual,
+            )
+            projected_residual = float(
                 np.max(
                     np.abs(
                         qalc_position_k
@@ -181,9 +196,9 @@ class LiveWannierBerriFeReferenceTests(unittest.TestCase):
                     )
                 )
             )
-            maximum_qalc_hermiticity_residual = max(
-                maximum_qalc_hermiticity_residual,
-                residual,
+            maximum_qalc_hermitian_residual = max(
+                maximum_qalc_hermitian_residual,
+                projected_residual,
             )
 
         print(
@@ -192,12 +207,14 @@ class LiveWannierBerriFeReferenceTests(unittest.TestCase):
             f"max_real_space_error_A={maximum_real_space_error:.12g}, "
             f"max_raw_bloch_error_A={maximum_raw_bloch_error:.12g}, "
             f"max_hermitian_bloch_error_A={maximum_hermitian_bloch_error:.12g}, "
-            f"max_qalc_hermiticity_residual_A={maximum_qalc_hermiticity_residual:.12g}"
+            f"max_raw_hermiticity_residual_A={maximum_qalc_raw_hermiticity_residual:.12g}, "
+            f"max_projected_hermiticity_residual_A={maximum_qalc_hermitian_residual:.12g}"
         )
         self.assertLess(maximum_real_space_error, 1.0e-12)
         self.assertLess(maximum_raw_bloch_error, 1.0e-10)
         self.assertLess(maximum_hermitian_bloch_error, 1.0e-10)
-        self.assertLess(maximum_qalc_hermiticity_residual, 1.0e-9)
+        self.assertLess(maximum_qalc_hermitian_residual, 1.0e-12)
+        self.assertGreater(maximum_qalc_raw_hermiticity_residual, 1.0e-3)
 
 
     def test_fe_band_energies_match_wannierberri_on_matching_path(self) -> None:
