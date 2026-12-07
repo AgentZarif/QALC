@@ -238,6 +238,59 @@ class QALCCLITests(unittest.TestCase):
             atol=1e-14,
         )
 
+    def test_wannier90_python_quickstart_accepts_wsvec(self) -> None:
+        example = Path(__file__).resolve().parent / "examples" / "wannier90_import_quickstart.py"
+        hr_text = """Created by WSVEC example test
+2
+1
+1
+0 0 0 1 1 1.0 0.0
+0 0 0 1 2 0.5 0.0
+0 0 0 2 1 0.5 0.0
+0 0 0 2 2 2.0 0.0
+"""
+        wsvec_text = """## written with use_ws_distance=.true.
+0 0 0 1 1
+1
+0 0 0
+0 0 0 1 2
+2
+0 0 0
+1 0 0
+0 0 0 2 1
+2
+0 0 0
+-1 0 0
+0 0 0 2 2
+1
+0 0 0
+"""
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            hr_path = root / "seed_hr.dat"
+            wsvec_path = root / "seed_wsvec.dat"
+            hr_path.write_text(hr_text, encoding="utf-8")
+            wsvec_path.write_text(wsvec_text, encoding="utf-8")
+            completed = subprocess.run(
+                [
+                    sys.executable, str(example), str(hr_path),
+                    "0.25", "0", "0", "--wsvec", str(wsvec_path),
+                ],
+                cwd=root,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        report = json.loads(completed.stdout)
+        self.assertTrue(report["metadata"]["wsvec_file_used"])
+        self.assertTrue(report["metadata"]["ws_distance_enabled"])
+        np.testing.assert_allclose(
+            report["eigenvalues_eV"],
+            np.linalg.eigvalsh(np.asarray([[1.0, 0.25 + 0.25j], [0.25 - 0.25j, 2.0]])).tolist(),
+            atol=1e-14,
+        )
+
     def test_wannier90_import_saves_one_validated_bloch_matrix(self) -> None:
         hr_text = """Created by CLI test
 1
