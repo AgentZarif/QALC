@@ -1,0 +1,174 @@
+"""Tests for external Hamiltonian import adapters."""
+
+from __future__ import annotations
+
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+from scipy import sparse
+
+from qalc_integrations import (
+    IntegrationError,
+    from_kwant,
+    parse_wannier90_hr,
+    read_wannier90_hr,
+)
+
+
+def _minimal_hr() -> str:
+    return """Created for QALC test
+1
+3
+1 1 1
+0 0 0 1 1 2.0 0.0
+1 0 0 1 1 -1.0 0.0
+-1 0 0 1 1 -1.0 0.0
+"""
+
+
+class Wannier90ParserTests(unittest.TestCase):
+    def test_parses_minimal_one_orbital_model_and_bloch_dispersion(self) -> None:
+        model = parse_wannier90_hr(_minimal_hr())
+        self.assertEqual(model.num_wann, 1)
+        self.assertEqual(model.nrpts, 3)
+        for kx in (0.0, 0.125, 0.25, 0.5):
+            actual = model.bloch_hamiltonian([kx, 0.0, 0.0])[0, 0]
+            expected = 2.0 - 2.0 * np.cos(2.0 * np.pi * kx)
+            self.assertAlmostEqual(actual.real, expected, places=12)
+            self.assertAlmostEqual(actual.imag, 0.0, places=12)
+
+    def test_degeneracy_weights_are_applied_once(self) -> None:
+        text = """Created for QALC test
+1
+3
+1 2 2
+0 0 0 1 1 2.0 0.0
+1 0 0 1 1 -2.0 0.0
+-1 0 0 1 1 -2.0 0.0
+"""
+        model = parse_wannier90_hr(text)
+        self.assertAlmostEqual(model.bloch_hamiltonian([0, 0, 0])[0, 0].real, 0.0)
+        self.assertAlmostEqual(model.bloch_hamiltonian([0.5, 0, 0])[0, 0].real, 4.0)
+
+    def test_multiorbital_records_preserve_matrix_order(self) -> None:
+        text = """Created for QALC test
+2
+1
+1
+0 0 0 1 1 1.0 0.0
+0 0 0 1 2 0.2 0.3
+0 0 0 2 1 0.2 -0.3
+0 0 0 2 2 2.0 0.0
+"""
+        model = parse_wannier90_hr(text)
+        matrix = model.bloch_hamiltonian([0, 0, 0])
+        np.testing.assert_allclose(
+            matrix,
+            np.asarray([[1.0, 0.2 + 0.3j], [0.2 - 0.3j, 2.0]]),
+            atol=1e-14,
+        )
+
+    def test_to_qalc_wraps_and_validates_bloch_matrix(self) -> None:
+        model = parse_wannier90_hr(_minimal_hr())
+        imported = model.to_qalc([0.125, 0, 0])
+        self.assertTrue(imported.validation.valid)
+        self.assertEqual(imported.hamiltonian.dimension, 1)
+        self.assertEqual(imported.metadata["provider"], "Wannier90")
+        result = imported.hamiltonian.eigenpairs(k=1)
+        self.assertAlmostEqual(result.eigenvalues[0], 2.0 - np.sqrt(2.0), places=10)
+
+    def test_read_file_records_source_path(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "seed_hr.dat"
+            path.write_text(_minimal_hr(), encoding="utf-8")
+            model = read_wannier90_hr(path)
+        self.assertEqual(model.source_path, str(path))
+
+    def test_rejects_incomplete_records(self) -> None:
+        text = """Created for QALC test
+1
+2
+1 1
+0 0 0 1 1 2.0 0.0
+1 0 0 1 1 -1.0 0.0
+"""
+        with self.assertRaises(IntegrationError):
+            parse_wannier90_hr(text)
+
+    def test_rejects_duplicate_records(self) -> None:
+        text = """Created for QALC test
+1
+1
+1
+0 0 0 1 1 2.0 0.0
+0 0 0 1 1 3.0 0.0
+"""
+        with self.assertRaises(IntegrationError):
+            parse_wannier90_hr(text)
+
+    def test_rejects_bad_degeneracy_and_nonfinite_values(self) -> None:
+        bad_degeneracy = _minimal_hr().replace("1 1 1", "1 0 1", 1)
+        with self.assertRaises(IntegrationError):
+            parse_wannier90_hr(bad_degeneracy)
+
+        nonfinite = _minimal_hr().replace("2.0 0.0", "nan 0.0", 1)
+        with self.assertRaises(IntegrationError):
+            parse_wannier90_hr(nonfinite)
+
+    def test_rejects_nonhermitian_bloch_matrix_at_import(self) -> None:
+        text = """Created for QALC test
+1
+1
+1
+0 0 0 1 1 1.0 0.5
+"""
+        model = parse_wannier90_hr(text)
+        with self.assertRaises(IntegrationError):
+            model.to_qalc([0, 0, 0])
+
+
+class KwantAdapterTests(unittest.TestCase):
+    class FakeKwantSystem:
+        def __init__(self, matrix: np.ndarray, orbitals=(1, 2)) -> None:
+            self.matrix = sparse.csr_matrix(matrix)
+            self.orbitals = np.asarray(orbitals, dtype=np.int64)
+            self.received_kwargs = None
+
+        def hamiltonian_submatrix(self, **kwargs):
+            self.received_kwargs = kwargs
+            return self.matrix, self.orbitals, self.orbitals.copy()
+
+    def test_imports_sparse_matrix_and_retains_orbital_layout(self) -> None:
+        system = self.FakeKwantSystem(
+            np.asarray([[1.0, 0.2j, 0.0], [-0.2j, 2.0, 0.1], [0.0, 0.1, 3.0]])
+        )
+        imported = from_kwant(system, params={"gate": 0.25})
+        self.assertTrue(imported.validation.valid)
+        self.assertEqual(imported.hamiltonian.dimension, 3)
+        self.assertEqual(imported.metadata["provider"], "Kwant")
+        self.assertEqual(imported.metadata["orbitals_per_site"], [1, 2])
+        self.assertEqual(system.received_kwargs["sparse"], True)
+        self.assertEqual(system.received_kwargs["params"], {"gate": 0.25})
+
+    def test_rejects_non_hermitian_external_matrix(self) -> None:
+        system = self.FakeKwantSystem(np.asarray([[0.0, 1.0], [0.0, 0.0]]), orbitals=(1, 1))
+        with self.assertRaises(IntegrationError):
+            from_kwant(system)
+
+    def test_rejects_inconsistent_orbital_layout(self) -> None:
+        class BadLayout:
+            def hamiltonian_submatrix(self, **kwargs):
+                return sparse.eye(2), np.asarray([1, 1]), np.asarray([2])
+
+        with self.assertRaises(IntegrationError):
+            from_kwant(BadLayout())
+
+    def test_rejects_objects_without_kwant_matrix_method(self) -> None:
+        with self.assertRaises(IntegrationError):
+            from_kwant(object())
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
