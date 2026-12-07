@@ -113,9 +113,19 @@ class LiveWannierBerriFeReferenceTests(unittest.TestCase):
         self.assertEqual(reference_system.num_wann, 18)
 
         maximum_error = 0.0
+        maximum_hermiticity_residual = 0.0
         for index, k_point in enumerate(kpoints):
             qalc_matrix = qalc_tb.hamiltonian.bloch_hamiltonian(k_point)
-            qalc_bands = np.linalg.eigvalsh(qalc_matrix)
+            hermiticity_residual = float(
+                np.max(np.abs(qalc_matrix - qalc_matrix.conj().T))
+            )
+            maximum_hermiticity_residual = max(
+                maximum_hermiticity_residual, hermiticity_residual
+            )
+            # WannierBerri's reference interpolation explicitly requests
+            # hermitian=True, i.e. it averages H(k) with H(k)^dagger.
+            qalc_hermitian = 0.5 * (qalc_matrix + qalc_matrix.conj().T)
+            qalc_bands = np.linalg.eigvalsh(qalc_hermitian)
             reference_bands = np.asarray(
                 evaluate_k(
                     system=reference_system,
@@ -136,7 +146,8 @@ class LiveWannierBerriFeReferenceTests(unittest.TestCase):
         print(
             "Independent Fe TB spectrum: "
             f"bands=18, k_points={len(kpoints)}, "
-            f"max_abs_energy_error_eV={maximum_error:.12g}"
+            f"max_abs_energy_error_eV={maximum_error:.12g}, "
+            f"max_raw_hermiticity_residual_eV={maximum_hermiticity_residual:.12g}"
         )
         self.assertLess(
             maximum_error,
