@@ -22,7 +22,6 @@ The Kitaev–Anderson transfer-matrix mapping and generic weak-disorder Born coe
 - `solvers.py` — sparse tight-binding Hamiltonians, position operators, periodic-chain reference, and Cayley propagation.
 - `qalc_hamiltonian.py` — composable model-agnostic sparse Hamiltonians, structural validation, generalized eigenproblems, and guarded sparse/dense eigenpair solvers.
 - `qalc_integrations.py` — QALC 2.0 external-model adapters for Wannier90, Kwant, and generic finite H/S matrices, preserving provider/basis metadata and validating Hermiticity.
-- `qalc_bundle.py` — portable `.qalc` model bundles with sparse Hamiltonian/overlap persistence, checksums and provenance.
 - `qalc_bundle.py` — portable, checksummed `.qalc` model bundles preserving assembled sparse matrices, optional overlap matrices, validation summaries and JSON-compatible import provenance.
 - `qalc_basis.py` — explicit site-major basis ordering, orbital/spin internal states, and spin-1/2 operators.
 - `qalc_bdg.py` — explicit particle-first Nambu basis, generic BdG assembly, spinless Kitaev-chain benchmarks, and basis-aware onsite/bond spin-singlet and bond spin-triplet pairing with particle-hole and time-reversal diagnostics.
