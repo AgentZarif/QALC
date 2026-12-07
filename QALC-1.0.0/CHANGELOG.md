@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.0 development — initial interoperability work
+
+- Added an initial Wannier90 seedname_hr.dat parser with Wigner-Seitz degeneracy handling and reduced-coordinate Bloch Hamiltonian evaluation.
+- Added a dependency-light Kwant finite-system matrix adapter that retains per-site orbital multiplicities and checks Hermiticity.
+- Added import provenance, strict input checks, malformed-file tests and an allocation guard for large Wannier90 records.
+- Defined the QALC 2.0.0 release direction and acceptance gates in docs/ROADMAP_2.0.md. This is development work, not a 2.0.0 release.
+
 ## 1.0.0 — stable release
 
 - Promoted the release candidate to the stable 1.0.0 version and retained a complete release-gate audit and manuscript-style Stage 20 reproducibility note.
