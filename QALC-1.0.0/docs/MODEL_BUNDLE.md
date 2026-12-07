@@ -27,7 +27,7 @@ The bundle currently contains:
 - `hamiltonian.npz`: assembled Hamiltonian stored as SciPy CSR sparse data;
 - `overlap.npz`: optional generalized-eigenproblem overlap matrix \(S\).
 
-The manifest uses fixed internal filenames. The loader rejects duplicate or unexpected archive members, unsupported schema versions, checksum mismatches, dimension mismatches and invalid Hermitian matrices. Its default uncompressed-size limit is 256 MiB; callers can raise that limit deliberately when they have sufficient memory.
+The manifest uses fixed internal filenames. The loader rejects duplicate or unexpected archive members, unsupported schema versions, checksum mismatches, dimension mismatches and invalid Hermitian matrices. Its default uncompressed-size limit is 256 MiB for the outer archive and for each nested sparse NPZ payload; callers can raise that limit deliberately when they have sufficient memory.
 
 ## What is and is not preserved
 
