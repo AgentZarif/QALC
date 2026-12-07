@@ -89,13 +89,18 @@ class Wannier90ParserTests(unittest.TestCase):
     def test_rejects_incomplete_records(self) -> None:
         text = """Created for QALC test
 1
-2
-1 1
+3
+1 1 1
 0 0 0 1 1 2.0 0.0
 1 0 0 1 1 -1.0 0.0
 """
         with self.assertRaises(IntegrationError):
             parse_wannier90_hr(text)
+
+
+    def test_rejects_excessive_record_allocation_before_matrix_creation(self) -> None:
+        with self.assertRaises(IntegrationError):
+            parse_wannier90_hr(_minimal_hr(), max_records=2)
 
     def test_rejects_duplicate_records(self) -> None:
         text = """Created for QALC test
