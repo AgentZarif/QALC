@@ -11,6 +11,47 @@ on:
 
 jobs:
 
+
+  live-wannier90:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: QALC-1.0.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install QALC and numerical dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e .
+      - name: Fetch pinned official Wannier90 silicon reference files
+        run: |
+          set -euo pipefail
+          base="https://raw.githubusercontent.com/wannier-developers/wannier-tutorials/1ea0739ca792092de14d492fe035a7f251c5f8d6/2022_05_Trieste/DAY4_PM_1_PythTB/A/example_a"
+          fetch_and_verify() {
+            local name="$1"
+            local expected_blob="$2"
+            local destination="/tmp/$name"
+            curl --fail --location --retry 3 --silent --show-error "$base/$name" -o "$destination"
+            actual_blob="$(git hash-object "$destination")"
+            if [ "$actual_blob" != "$expected_blob" ]; then
+              echo "Git blob hash mismatch for $name: $actual_blob" >&2
+              exit 1
+            fi
+          }
+          fetch_and_verify "silicon_hr.dat" "1a4b2b6711490551f1993cf4388e9c8ddc0d3ce8"
+          fetch_and_verify "silicon_band.kpt" "44bb8044dc4756a45cffe3d4806bf74de368bf12"
+          fetch_and_verify "silicon_band.dat" "b599a7c5adc2c41db59267874def9420394cfd9f"
+      - name: Compare QALC interpolation against all reference bands
+        env:
+          QALC_WANNIER90_HR_FILE: /tmp/silicon_hr.dat
+          QALC_WANNIER90_KPT_FILE: /tmp/silicon_band.kpt
+          QALC_WANNIER90_BAND_FILE: /tmp/silicon_band.dat
+        run: python -m unittest test_real_wannier90 -v
+
   live-kwant:
     runs-on: ubuntu-latest
     timeout-minutes: 30
