@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import json
 import math
+import re
 from pathlib import Path
 from typing import Any, Mapping
 
@@ -50,6 +51,10 @@ class Wannier90HR:
     degeneracies: NDArray[np.int64]
     hopping_matrices: NDArray[np.complex128]
     source_path: str | None = None
+    wsvec_shifts: tuple[tuple[tuple[int, int, int], ...], ...] | None = None
+    ws_distance_enabled: bool | None = None
+    wsvec_already_applied: bool = False
+    wsvec_source_path: str | None = None
 
     def __post_init__(self) -> None:
         if isinstance(self.num_wann, (bool, np.bool_)) or not isinstance(
@@ -84,6 +89,43 @@ class Wannier90HR:
             raise IntegrationError("hopping matrices must contain only finite values")
         if len({tuple(int(x) for x in row) for row in r_vectors}) != nrpts:
             raise IntegrationError("R vectors must be unique")
+        if not isinstance(self.wsvec_already_applied, (bool, np.bool_)):
+            raise IntegrationError("wsvec_already_applied must be boolean")
+        if self.ws_distance_enabled is not None and not isinstance(
+            self.ws_distance_enabled, (bool, np.bool_)
+        ):
+            raise IntegrationError("ws_distance_enabled must be boolean or None")
+        clean_wsvec = None
+        if self.wsvec_shifts is not None:
+            if self.wsvec_already_applied:
+                raise IntegrationError(
+                    "WS-vector shifts cannot be attached when they are already applied"
+                )
+            if not isinstance(self.wsvec_shifts, (tuple, list)):
+                raise IntegrationError("wsvec_shifts must be a sequence of shift groups")
+            if len(self.wsvec_shifts) != nrpts * n_wann * n_wann:
+                raise IntegrationError(
+                    "wsvec_shifts must contain one shift group for every (R,m,n) matrix element"
+                )
+            groups: list[tuple[tuple[int, int, int], ...]] = []
+            for group_index, group in enumerate(self.wsvec_shifts):
+                if not isinstance(group, (tuple, list)) or len(group) < 1:
+                    raise IntegrationError(
+                        f"WS-vector shift group {group_index} must be a non-empty sequence"
+                    )
+                clean_group: list[tuple[int, int, int]] = []
+                for shift in group:
+                    if not isinstance(shift, (tuple, list, np.ndarray)):
+                        raise IntegrationError("each WS-vector shift must be an integer 3-vector")
+                    if len(shift) != 3 or any(
+                        isinstance(value, (bool, np.bool_))
+                        or not isinstance(value, (int, np.integer))
+                        for value in shift
+                    ):
+                        raise IntegrationError("each WS-vector shift must be an integer 3-vector")
+                    clean_group.append(tuple(int(value) for value in shift))
+                groups.append(tuple(clean_group))
+            clean_wsvec = tuple(groups)
 
         r_vectors = r_vectors.copy()
         degeneracies = degeneracies.copy()
@@ -98,6 +140,12 @@ class Wannier90HR:
         object.__setattr__(self, "hopping_matrices", matrices)
         if self.source_path is not None:
             object.__setattr__(self, "source_path", str(self.source_path))
+        object.__setattr__(self, "wsvec_shifts", clean_wsvec)
+        if self.ws_distance_enabled is not None:
+            object.__setattr__(self, "ws_distance_enabled", bool(self.ws_distance_enabled))
+        object.__setattr__(self, "wsvec_already_applied", bool(self.wsvec_already_applied))
+        if self.wsvec_source_path is not None:
+            object.__setattr__(self, "wsvec_source_path", str(self.wsvec_source_path))
 
     @property
     def nrpts(self) -> int:
@@ -116,14 +164,43 @@ class Wannier90HR:
         if k.shape != (3,) or not np.all(np.isfinite(k)):
             raise IntegrationError("k_point must be a finite three-component vector")
 
-        phases = np.exp(2.0j * np.pi * (self.r_vectors @ k))
-        weights = phases / self.degeneracies
-        matrix = np.einsum(
-            "r,rij->ij",
-            weights,
-            self.hopping_matrices,
-            optimize=True,
-        )
+        if self.wsvec_shifts is None:
+            phases = np.exp(2.0j * np.pi * (self.r_vectors @ k))
+            weights = phases / self.degeneracies
+            matrix = np.einsum(
+                "r,rij->ij",
+                weights,
+                self.hopping_matrices,
+                optimize=True,
+            )
+        else:
+            # Wannier90's WS-distance interpolation associates shifts with
+            # each (R,m,n), not with an entire R block. Each equivalent image
+            # receives weight 1/(ndegen(R) * number_of_WS_shifts).
+            phase_weights = np.empty_like(self.hopping_matrices)
+            for ir, r_vector in enumerate(self.r_vectors):
+                for row in range(self.num_wann):
+                    for column in range(self.num_wann):
+                        shift_index = (
+                            ir * self.num_wann * self.num_wann
+                            + row * self.num_wann
+                            + column
+                        )
+                        shifts = np.asarray(
+                            self.wsvec_shifts[shift_index],
+                            dtype=np.float64,
+                        )
+                        angles = 2.0 * np.pi * ((shifts + r_vector) @ k)
+                        average_phase = np.mean(np.exp(1.0j * angles))
+                        phase_weights[ir, row, column] = (
+                            average_phase / self.degeneracies[ir]
+                        )
+            matrix = np.einsum(
+                "rij,rij->ij",
+                phase_weights,
+                self.hopping_matrices,
+                optimize=True,
+            )
         if not np.all(np.isfinite(matrix.real)) or not np.all(np.isfinite(matrix.imag)):
             raise IntegrationError("Bloch Hamiltonian contains non-finite values")
         return np.asarray(matrix, dtype=np.complex128)
@@ -148,7 +225,15 @@ class Wannier90HR:
             "num_wann": self.num_wann,
             "nrpts": self.nrpts,
             "k_point_reduced": [float(x) for x in k],
-            "bloch_convention": "sum_R exp(+2 pi i k.R) H(R) / ndegen(R)",
+            "bloch_convention": (
+                "per-(R,m,n) average over exp(+2 pi i k.(R+T)) / "
+                "(ndegen(R) * number_of_WS_shifts)" if self.wsvec_shifts is not None
+                else "sum_R exp(+2 pi i k.R) H(R) / ndegen(R)"
+            ),
+            "ws_distance_enabled": self.ws_distance_enabled,
+            "wsvec_file_used": self.wsvec_source_path is not None,
+            "wsvec_source_path": self.wsvec_source_path,
+            "wsvec_already_applied": self.wsvec_already_applied,
             "energy_unit": "eV",
             "basis": "Wannier functions; orbital labels and centres not inferred",
         }
@@ -394,22 +479,225 @@ def parse_wannier90_hr(
     )
 
 
+def parse_wannier90_wsvec(
+    text: str,
+    hamiltonian: Wannier90HR,
+    *,
+    source_path: str | None = None,
+    max_shifts_per_element: int = 8,
+) -> Wannier90HR:
+    """Attach Wannier90 per-matrix-element WS translations to an HR model.
+
+    The file lists the superlattice translations T for each (R,m,n). For
+    ordinary, non-expanded HR files, each matrix element is Fourier
+    transformed using the average over R+T and the weight
+    ndegen(R)*number_of_translations. If the header says
+    write_ndegen_applied=.true., Wannier90 has already expanded and weighted
+    the HR file, so this reader records the flag but does not apply shifts twice.
+    """
+    if not isinstance(text, str):
+        raise TypeError("text must be a string")
+    if not isinstance(hamiltonian, Wannier90HR):
+        raise TypeError("hamiltonian must be a Wannier90HR instance")
+    if (
+        isinstance(max_shifts_per_element, (bool, np.bool_))
+        or not isinstance(max_shifts_per_element, (int, np.integer))
+        or max_shifts_per_element < 1
+    ):
+        raise IntegrationError("max_shifts_per_element must be a positive integer")
+
+    lines = [
+        (line_number, line.strip())
+        for line_number, line in enumerate(text.splitlines(), start=1)
+        if line.strip()
+    ]
+    if not lines:
+        raise IntegrationError("Wannier90 wsvec file is empty")
+    header_line_number, header = lines[0]
+    use_match = re.search(
+        r"use_ws_distance\s*=\s*\.(true|false)\.",
+        header,
+        flags=re.IGNORECASE,
+    )
+    if use_match is None:
+        raise IntegrationError(
+            f"line {header_line_number}: wsvec header must declare use_ws_distance"
+        )
+    use_ws_distance = use_match.group(1).lower() == "true"
+    already_applied = bool(
+        re.search(
+            r"write_ndegen_applied\s*=\s*\.true\.",
+            header,
+            flags=re.IGNORECASE,
+        )
+    )
+    if already_applied:
+        if not np.all(hamiltonian.degeneracies == 1):
+            raise IntegrationError(
+                "wsvec declares write_ndegen_applied=true but HR degeneracies are not all 1"
+            )
+        # By specification the wsvec R list no longer matches the expanded HR
+        # list in this mode. Its shifts are informational and must not be applied.
+        return Wannier90HR(
+            num_wann=hamiltonian.num_wann,
+            r_vectors=hamiltonian.r_vectors,
+            degeneracies=hamiltonian.degeneracies,
+            hopping_matrices=hamiltonian.hopping_matrices,
+            source_path=hamiltonian.source_path,
+            ws_distance_enabled=use_ws_distance,
+            wsvec_already_applied=True,
+            wsvec_source_path=source_path,
+        )
+
+    expected_keys = {
+        (int(r[0]), int(r[1]), int(r[2]), m + 1, n + 1)
+        for r in hamiltonian.r_vectors
+        for m in range(hamiltonian.num_wann)
+        for n in range(hamiltonian.num_wann)
+    }
+    shifts_by_key: dict[tuple[int, int, int, int, int], tuple[tuple[int, int, int], ...]] = {}
+    cursor = 1
+    while cursor < len(lines):
+        line_number, record_line = lines[cursor]
+        cursor += 1
+        tokens = record_line.split()
+        if len(tokens) != 5:
+            raise IntegrationError(
+                f"line {line_number}: expected R1 R2 R3 m n in wsvec record"
+            )
+        try:
+            rx, ry, rz, m, n = (int(token) for token in tokens)
+        except ValueError as exc:
+            raise IntegrationError(
+                f"line {line_number}: wsvec record indices must be integers"
+            ) from exc
+        key = (rx, ry, rz, m, n)
+        if key not in expected_keys:
+            raise IntegrationError(
+                f"line {line_number}: wsvec record {key} does not match an HR matrix element"
+            )
+        if key in shifts_by_key:
+            raise IntegrationError(
+                f"line {line_number}: duplicate wsvec record for R={key[:3]}, m={m}, n={n}"
+            )
+        if cursor >= len(lines):
+            raise IntegrationError(
+                f"line {line_number}: wsvec file ended before its shift count"
+            )
+        count_line_number, count_line = lines[cursor]
+        cursor += 1
+        count_tokens = count_line.split()
+        if len(count_tokens) != 1:
+            raise IntegrationError(
+                f"line {count_line_number}: expected one integer WS shift count"
+            )
+        try:
+            count = int(count_tokens[0])
+        except ValueError as exc:
+            raise IntegrationError(
+                f"line {count_line_number}: invalid WS shift count"
+            ) from exc
+        if count < 1 or count > int(max_shifts_per_element):
+            raise IntegrationError(
+                f"line {count_line_number}: WS shift count must lie in "
+                f"1..{max_shifts_per_element}"
+            )
+        shifts: list[tuple[int, int, int]] = []
+        for _ in range(count):
+            if cursor >= len(lines):
+                raise IntegrationError(
+                    f"line {count_line_number}: wsvec file ended inside a shift list"
+                )
+            shift_line_number, shift_line = lines[cursor]
+            cursor += 1
+            shift_tokens = shift_line.split()
+            if len(shift_tokens) != 3:
+                raise IntegrationError(
+                    f"line {shift_line_number}: expected three integer shift components"
+                )
+            try:
+                shift = tuple(int(token) for token in shift_tokens)
+            except ValueError as exc:
+                raise IntegrationError(
+                    f"line {shift_line_number}: WS shift components must be integers"
+                ) from exc
+            shifts.append(shift)
+        shifts_by_key[key] = tuple(shifts)
+
+    missing = expected_keys - set(shifts_by_key)
+    if missing:
+        first_missing = sorted(missing)[0]
+        raise IntegrationError(
+            f"wsvec file is incomplete: missing {len(missing)} matrix-element records; "
+            f"first missing key is {first_missing}"
+        )
+    if not use_ws_distance:
+        for key, shifts in shifts_by_key.items():
+            if shifts != ((0, 0, 0),):
+                raise IntegrationError(
+                    f"wsvec header disables WS distance but record {key} contains nonzero/multiple shifts"
+                )
+
+    ordered_shifts = tuple(
+        shifts_by_key[
+            (int(r[0]), int(r[1]), int(r[2]), m + 1, n + 1)
+        ]
+        for r in hamiltonian.r_vectors
+        for m in range(hamiltonian.num_wann)
+        for n in range(hamiltonian.num_wann)
+    )
+    return Wannier90HR(
+        num_wann=hamiltonian.num_wann,
+        r_vectors=hamiltonian.r_vectors,
+        degeneracies=hamiltonian.degeneracies,
+        hopping_matrices=hamiltonian.hopping_matrices,
+        source_path=hamiltonian.source_path,
+        wsvec_shifts=ordered_shifts if use_ws_distance else None,
+        ws_distance_enabled=use_ws_distance,
+        wsvec_source_path=source_path,
+    )
+
+
+def read_wannier90_wsvec(
+    path: str | Path,
+    hamiltonian: Wannier90HR,
+    *,
+    max_shifts_per_element: int = 8,
+) -> Wannier90HR:
+    """Read a seedname_wsvec.dat file and attach its translations to an HR model."""
+    source = Path(path)
+    try:
+        content = source.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise IntegrationError(f"could not read Wannier90 wsvec file {source}: {exc}") from exc
+    return parse_wannier90_wsvec(
+        content,
+        hamiltonian,
+        source_path=str(source),
+        max_shifts_per_element=max_shifts_per_element,
+    )
+
+
 def read_wannier90_hr(
     path: str | Path,
     *,
+    wsvec_path: str | Path | None = None,
     max_records: int = 5_000_000,
 ) -> Wannier90HR:
-    """Read a Wannier90 seedname_hr.dat file from disk."""
+    """Read a Wannier90 HR file, optionally applying a paired wsvec file."""
     source = Path(path)
     try:
         content = source.read_text(encoding="utf-8")
     except OSError as exc:
         raise IntegrationError(f"could not read Wannier90 file {source}: {exc}") from exc
-    return parse_wannier90_hr(
+    model = parse_wannier90_hr(
         content,
         source_path=str(source),
         max_records=max_records,
     )
+    if wsvec_path is None:
+        return model
+    return read_wannier90_wsvec(wsvec_path, model)
 
 
 def _extract_pythtb_geometry(model: Any) -> dict[str, Any]:
@@ -776,6 +1064,8 @@ __all__ = [
     "from_external_matrix",
     "from_kwant",
     "parse_wannier90_hr",
+    "parse_wannier90_wsvec",
     "read_wannier90_hr",
+    "read_wannier90_wsvec",
     "from_pythtb",
 ]
