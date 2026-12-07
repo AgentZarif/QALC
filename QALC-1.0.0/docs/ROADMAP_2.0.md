@@ -31,9 +31,10 @@ This is an interoperability release, not a self-consistent ab-initio release. QA
 ### Current implementation status — 2026-12-07
 
 - Implemented in this development branch: a strict Wannier90 hr.dat parser, reduced-coordinate Bloch Hamiltonian evaluation, QALC wrapping with Hermiticity checks, and a Kwant sparse-matrix adapter with orbital-layout metadata.
-- Added 15 integration tests; the unified 299-test suite passed on Python 3.10–3.13 in GitHub Actions.
-- Validation currently uses hand-computed fixtures for Wannier90 and a mocked Kwant system object. Real source-file and live-Kwant integration runs are still outstanding.
-- Not yet implemented: portable model-bundle persistence, overlap-matrix import, a second Bloch-model adapter, and stable CLI import/inspection commands.
+- Added 24 integration and model-bundle tests; the full 308-test suite is the current CI target.
+- The initial adapter tests use hand-computed Wannier90 fixtures and a mocked Kwant finalized-system interface. A production Wannier90 export and a live installed Kwant system remain release gates.
+- Implemented a versioned portable .qalc bundle with sparse matrix/optional overlap persistence, SHA-256 integrity checks, strict archive/schema/size checks, and load-time Hermiticity revalidation.
+- Still outstanding: provider-level overlap-matrix import, a second Bloch-model adapter, live upstream integration runs, and stable CLI import/inspection commands.
 
 ### Work packages
 
@@ -52,6 +53,7 @@ This is an interoperability release, not a self-consistent ab-initio release. QA
 
 **2.0-C — User workflow**
 
+- The first portable .qalc model-bundle format is implemented. It stores the assembled sparse Hamiltonian, optional overlap matrix, metadata, source validation record and checksums; see docs/MODEL_BUNDLE.md.
 - Expose stable Python functions first; only then expose mature import paths through the CLI.
 - Provide import summaries that show dimension, matrix sparsity, Hermiticity residual, source metadata and explicit omissions.
 - Save an auditable portable QALC model bundle after the metadata contract is stable.
@@ -79,7 +81,7 @@ QALC 2.0.0 is not ready merely because an adapter can read a file. It should shi
 
 1. Complete and review the initial interoperability primitives and Wannier90 importer.
 2. Add the Kwant adapter and test against a real small finalized system when the optional package is available; retain mock-based tests for the dependency-light core.
-3. Define the portable QALC model bundle and record units, basis ordering, geometry, boundary conditions, overlap and provenance.
+3. Extend and review the portable QALC model bundle so units, basis ordering, geometry, boundary conditions, overlap and provenance are retained whenever supplied by an adapter.
 4. Add a second Bloch-model adapter (PythTB is the current candidate) after verifying its spin and Fourier conventions.
 5. Add CLI import/inspect commands only when the Python API and bundle format are stable.
 6. Prepare the 2.0.0 release audit and compatibility matrix.
