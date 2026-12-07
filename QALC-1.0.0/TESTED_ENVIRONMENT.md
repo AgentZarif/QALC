@@ -67,3 +67,10 @@ Before NumPy reads a generic matrix input, the CLI inspects the ZIP central dire
 
 All seven jobs passed in [GitHub Actions run 47770589698](https://github.com/AgentZarif/QALC/actions/runs/47770589698). The 336-test Python 3.10–3.13 regression matrix passed, as did the live Kwant 1.5.0, PythTB 2.0.2 and pinned Wannier90 reference jobs.
 
+
+## QALC 2.0 runnable import examples — 2026-12-07
+
+Three runnable examples now accompany the CLI guide: a parameterized PythTB 2.x model factory, a finalized Kwant finite-system factory, and a dense NumPy `H`/optional `S` writer that also emits JSON metadata. The PythTB and Kwant live CLI tests execute the exact example files, save bundles, reload them, and compare the imported matrix with the upstream model result. The NumPy example is executed in a temporary directory and its files are imported through the CLI as a generalized eigenproblem.
+
+All seven jobs passed in [GitHub Actions run 47771231890](https://github.com/AgentZarif/QALC/actions/runs/47771231890). The unified matrix passed **337 tests** on Python 3.10–3.13; Python 3.13 reports 337 tests, OK (skipped=8). The live PythTB job passed 4 tests, including the CLI example; the live Kwant job passed 3 tests, including the CLI example; the pinned Wannier90 reference job passed.
+
