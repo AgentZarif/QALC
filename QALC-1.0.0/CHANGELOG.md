@@ -1,11 +1,19 @@
 # Changelog
 
+## 2.0.0 development — Wannier90 combined TB and QALC bundle v2
+
+- Add strict parsing of Wannier90 `seedname_tb.dat`: Cartesian lattice vectors, Hamiltonian blocks, and x/y/z complex position-operator blocks, with R-order/dimension/finite-value checks.
+- Add `qalc import --provider wannier90_tb` and optional paired WSVEC import; apply per-`(R,m,n)` translations to both Hamiltonian and position-operator interpolation, and retain lattice/position/WSVEC data.
+- Add QALC bundle format v2 with typed, checksummed auxiliary arrays and backward-compatible version-1 loading. The format stores the TB position-operator matrices, R vectors and WSVEC shifts/counts. Enforce 256 MiB combined auxiliary expanded size and 1 MiB manifest limit.
+- Add an end-to-end CLI test and execute the Wannier90 TB Python quickstart against a synthetic fixture matching the official writer layout. A real-material `seedname_tb.dat` reference remains a release-validation gap.
+- All eight CI jobs passed in [GitHub Actions run 47789869146](https://github.com/AgentZarif/QALC); Python 3.10–3.13 passed 361 tests (9 optional live checks skipped in the base matrix), live Wannier90 silicon/LaCoO3, Kwant, PythTB, and wheel/sdist packaging checks.
+
 ## 2.0.0 development — WSVEC reader byte and header validation
 
 - Add a 256 MiB default byte limit to WSVEC parsing and file reads; the file reader reads at most limit + 1 bytes before rejecting, and the parser independently checks direct text inputs.
 - Expose `--max-wsvec-file-bytes` in the CLI and test file-size rejection without bundle creation.
 - Validate the upstream `write_ndegen_applied=.true.` semantics: Wannier90 may set this flag with either value of `use_ws_distance`. In both modes QALC must avoid applying weights twice; the false mode is not an invalid header.
-- All eight jobs in the previous WSVEC/CI run are being rechecked on the corrected source; see the follow-up commit and CI record.
+- The corrected header semantics passed all eight jobs in [GitHub Actions run 47783343674](https://github.com/AgentZarif/QALC/actions/runs/47783343674).
 
 ## 2.0.0 development — bounded WSVEC translation storage
 
