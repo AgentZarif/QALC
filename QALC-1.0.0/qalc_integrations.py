@@ -293,6 +293,103 @@ class Wannier90HR:
         )
 
 
+
+@dataclass(frozen=True)
+class Wannier90TB:
+    """Parsed combined Wannier90 TB file: Hamiltonian, lattice, and position operator."""
+
+    hamiltonian: Wannier90HR
+    lattice_vectors_angstrom: NDArray[np.float64]
+    position_matrices_angstrom: NDArray[np.complex128]
+    source_path: str | None = None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.hamiltonian, Wannier90HR):
+            raise TypeError("hamiltonian must be a Wannier90HR instance")
+        lattice = np.asarray(self.lattice_vectors_angstrom, dtype=np.float64)
+        positions = np.asarray(self.position_matrices_angstrom, dtype=np.complex128)
+        if lattice.shape != (3, 3) or not np.all(np.isfinite(lattice)):
+            raise IntegrationError("Wannier90 lattice vectors must be a finite 3x3 matrix")
+        if np.linalg.matrix_rank(lattice) != 3:
+            raise IntegrationError("Wannier90 lattice vectors must be linearly independent")
+        expected = (
+            self.hamiltonian.nrpts, 3,
+            self.hamiltonian.num_wann, self.hamiltonian.num_wann,
+        )
+        if positions.shape != expected:
+            raise IntegrationError(
+                f"position matrices must have shape {expected}, got {positions.shape}"
+            )
+        if not np.all(np.isfinite(positions.real)) or not np.all(np.isfinite(positions.imag)):
+            raise IntegrationError("position matrices must contain only finite values")
+        lattice = lattice.copy()
+        positions = positions.copy()
+        lattice.setflags(write=False)
+        positions.setflags(write=False)
+        object.__setattr__(self, "lattice_vectors_angstrom", lattice)
+        object.__setattr__(self, "position_matrices_angstrom", positions)
+        if self.source_path is not None:
+            object.__setattr__(self, "source_path", str(self.source_path))
+
+    def position_operator_bloch(self, k_point: Any) -> NDArray[np.complex128]:
+        """Return the three Cartesian position-operator matrices at one reduced k."""
+        raw_k = np.asarray(k_point)
+        if np.iscomplexobj(raw_k):
+            raise IntegrationError("k_point must be real-valued")
+        try:
+            k = np.asarray(raw_k, dtype=np.float64)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise IntegrationError("k_point must be a finite three-component vector") from exc
+        if k.shape != (3,) or not np.all(np.isfinite(k)):
+            raise IntegrationError("k_point must be a finite three-component vector")
+        phases = np.exp(2.0j * np.pi * (self.hamiltonian.r_vectors @ k))
+        weights = phases / self.hamiltonian.degeneracies
+        result = np.einsum(
+            "r,raij->aij", weights, self.position_matrices_angstrom, optimize=True
+        )
+        if not np.all(np.isfinite(result.real)) or not np.all(np.isfinite(result.imag)):
+            raise IntegrationError("Bloch position operator contains non-finite values")
+        return np.asarray(result, dtype=np.complex128)
+
+    def to_qalc(
+        self,
+        k_point: Any,
+        *,
+        name: str | None = None,
+        hermiticity_tolerance: float = 1.0e-9,
+    ) -> ImportedHamiltonian:
+        """Import one Bloch Hamiltonian and retain geometry/position arrays."""
+        imported = self.hamiltonian.to_qalc(
+            k_point,
+            name=name or "Wannier90 TB Bloch Hamiltonian",
+            hermiticity_tolerance=hermiticity_tolerance,
+        )
+        metadata = dict(imported.metadata)
+        metadata.update({
+            "source_format": "seedname_tb.dat",
+            "source_path": self.source_path or self.hamiltonian.source_path,
+            "lattice_vectors_cartesian_angstrom": self.lattice_vectors_angstrom.tolist(),
+            "position_operator": {
+                "auxiliary_array": "position_operator_real_space_angstrom",
+                "r_vectors_auxiliary_array": "position_operator_r_vectors",
+                "meaning": "<m,0|r_alpha|n,R>",
+                "cartesian_components": ["x", "y", "z"],
+                "length_unit": "Angstrom",
+                "fourier_convention": "sum_R exp(+2 pi i k.R) r_alpha(R) / ndegen(R)",
+                "array_shape": list(self.position_matrices_angstrom.shape),
+            },
+        })
+        auxiliary = dict(imported.auxiliary_arrays)
+        auxiliary["position_operator_real_space_angstrom"] = self.position_matrices_angstrom
+        auxiliary["position_operator_r_vectors"] = self.hamiltonian.r_vectors
+        return ImportedHamiltonian(
+            hamiltonian=imported.hamiltonian,
+            metadata=metadata,
+            validation=imported.validation,
+            auxiliary_arrays=auxiliary,
+        )
+
+
 def _wrap_external_matrix(
     matrix: Any,
     *,
@@ -816,6 +913,265 @@ def read_wannier90_hr(
     )
 
 
+
+def parse_wannier90_tb(
+    text: str,
+    *,
+    source_path: str | None = None,
+    max_records: int = 5_000_000,
+    max_file_bytes: int = 256 * 1024 * 1024,
+) -> Wannier90TB:
+    """Parse the combined seedname_tb.dat file written by Wannier90."""
+    if not isinstance(text, str):
+        raise TypeError("text must be a string")
+    if (
+        isinstance(max_records, (bool, np.bool_))
+        or not isinstance(max_records, (int, np.integer))
+        or max_records < 1
+    ):
+        raise IntegrationError("max_records must be a positive integer")
+    if (
+        isinstance(max_file_bytes, (bool, np.bool_))
+        or not isinstance(max_file_bytes, (int, np.integer))
+        or max_file_bytes < 1
+    ):
+        raise IntegrationError("max_file_bytes must be a positive integer")
+    try:
+        byte_count = len(text.encode("utf-8"))
+    except UnicodeEncodeError as exc:
+        raise IntegrationError("Wannier90 TB text must be valid UTF-8") from exc
+    if byte_count > int(max_file_bytes):
+        raise IntegrationError(
+            f"Wannier90 TB input is {byte_count} bytes, exceeding max_file_bytes={max_file_bytes}"
+        )
+
+    lines = [
+        (line_number, line.strip())
+        for line_number, line in enumerate(text.splitlines(), start=1)
+        if line.strip()
+    ]
+    if len(lines) < 7:
+        raise IntegrationError("Wannier90 tb.dat is missing its header or dimensions")
+
+    def line_tokens(cursor: int, label: str) -> tuple[int, list[str]]:
+        if cursor >= len(lines):
+            raise IntegrationError(f"Wannier90 tb.dat ended while reading {label}")
+        line_number, line = lines[cursor]
+        return line_number, line.split()
+
+    def scalar_integer(cursor: int, label: str) -> tuple[int, int]:
+        line_number, tokens = line_tokens(cursor, label)
+        if len(tokens) != 1:
+            raise IntegrationError(f"line {line_number}: expected one integer for {label}")
+        try:
+            value = int(tokens[0])
+        except ValueError as exc:
+            raise IntegrationError(f"line {line_number}: invalid integer for {label}") from exc
+        if value < 1:
+            raise IntegrationError(f"line {line_number}: {label} must be positive")
+        return value, cursor + 1
+
+    def real_values(tokens: list[str], line_number: int, label: str) -> list[float]:
+        try:
+            values = [
+                float(token.replace("D", "E").replace("d", "e"))
+                for token in tokens
+            ]
+        except ValueError as exc:
+            raise IntegrationError(f"line {line_number}: malformed {label} values") from exc
+        if not all(math.isfinite(value) for value in values):
+            raise IntegrationError(f"line {line_number}: {label} values must be finite")
+        return values
+
+    lattice_rows: list[list[float]] = []
+    cursor = 1  # First non-empty line is the date/time header.
+    for axis in range(3):
+        line_number, tokens = line_tokens(cursor, f"lattice vector {axis + 1}")
+        values = real_values(tokens, line_number, "lattice-vector")
+        if len(values) != 3:
+            raise IntegrationError(
+                f"line {line_number}: each Cartesian lattice vector must have three values"
+            )
+        lattice_rows.append(values)
+        cursor += 1
+    lattice = np.asarray(lattice_rows, dtype=np.float64)
+    if np.linalg.matrix_rank(lattice) != 3:
+        raise IntegrationError("Wannier90 TB lattice vectors must be linearly independent")
+
+    num_wann, cursor = scalar_integer(cursor, "num_wann")
+    nrpts, cursor = scalar_integer(cursor, "nrpts")
+    expected_records = nrpts * num_wann * num_wann
+    if expected_records > int(max_records):
+        raise IntegrationError(
+            f"file requests {expected_records} matrix records, exceeding max_records={max_records}; "
+            "raise the limit deliberately only when sufficient memory is available"
+        )
+
+    degeneracies: list[int] = []
+    while len(degeneracies) < nrpts:
+        line_number, tokens = line_tokens(cursor, "degeneracy block")
+        cursor += 1
+        try:
+            values = [int(token) for token in tokens]
+        except ValueError as exc:
+            raise IntegrationError(
+                f"line {line_number}: degeneracy weights must be integers"
+            ) from exc
+        if any(value <= 0 for value in values):
+            raise IntegrationError(
+                f"line {line_number}: degeneracy weights must be positive"
+            )
+        degeneracies.extend(values)
+        if len(degeneracies) > nrpts:
+            raise IntegrationError("degeneracy block contains more than nrpts values")
+
+    def parse_r_vector(label: str) -> tuple[tuple[int, int, int], int]:
+        nonlocal cursor
+        line_number, tokens = line_tokens(cursor, label)
+        cursor += 1
+        if len(tokens) != 3:
+            raise IntegrationError(
+                f"line {line_number}: {label} must contain exactly three integer coordinates"
+            )
+        try:
+            vector = tuple(int(token) for token in tokens)
+        except ValueError as exc:
+            raise IntegrationError(f"line {line_number}: malformed {label}") from exc
+        return vector, line_number
+
+    hopping = np.zeros((nrpts, num_wann, num_wann), dtype=np.complex128)
+    r_vectors: list[tuple[int, int, int]] = []
+    seen_r: set[tuple[int, int, int]] = set()
+    for ir in range(nrpts):
+        r_vector, r_line = parse_r_vector("Hamiltonian R vector")
+        if r_vector in seen_r:
+            raise IntegrationError(f"line {r_line}: duplicate Hamiltonian R vector {r_vector}")
+        seen_r.add(r_vector)
+        r_vectors.append(r_vector)
+        seen = np.zeros((num_wann, num_wann), dtype=bool)
+        for _ in range(num_wann * num_wann):
+            line_number, tokens = line_tokens(cursor, "Hamiltonian matrix block")
+            cursor += 1
+            if len(tokens) != 4:
+                raise IntegrationError(
+                    f"line {line_number}: expected m n Re(H) Im(H) in TB Hamiltonian block"
+                )
+            try:
+                row, column = int(tokens[0]), int(tokens[1])
+            except ValueError as exc:
+                raise IntegrationError(
+                    f"line {line_number}: Hamiltonian Wannier indices must be integers"
+                ) from exc
+            if not (1 <= row <= num_wann and 1 <= column <= num_wann):
+                raise IntegrationError(
+                    f"line {line_number}: Wannier indices must lie in 1..num_wann"
+                )
+            values = real_values(tokens[2:], line_number, "Hamiltonian matrix")
+            if seen[row - 1, column - 1]:
+                raise IntegrationError(
+                    f"line {line_number}: duplicate Hamiltonian element at R={r_vector}"
+                )
+            seen[row - 1, column - 1] = True
+            hopping[ir, row - 1, column - 1] = complex(values[0], values[1])
+
+    positions = np.zeros(
+        (nrpts, 3, num_wann, num_wann),
+        dtype=np.complex128,
+    )
+    for ir in range(nrpts):
+        r_vector, r_line = parse_r_vector("position-operator R vector")
+        if r_vector != r_vectors[ir]:
+            raise IntegrationError(
+                f"line {r_line}: position R vector {r_vector} does not match "
+                f"Hamiltonian R vector {r_vectors[ir]} at index {ir}"
+            )
+        seen = np.zeros((num_wann, num_wann), dtype=bool)
+        for _ in range(num_wann * num_wann):
+            line_number, tokens = line_tokens(cursor, "position-operator matrix block")
+            cursor += 1
+            if len(tokens) != 8:
+                raise IntegrationError(
+                    f"line {line_number}: expected m n and six position components"
+                )
+            try:
+                row, column = int(tokens[0]), int(tokens[1])
+            except ValueError as exc:
+                raise IntegrationError(
+                    f"line {line_number}: position Wannier indices must be integers"
+                ) from exc
+            if not (1 <= row <= num_wann and 1 <= column <= num_wann):
+                raise IntegrationError(
+                    f"line {line_number}: position indices must lie in 1..num_wann"
+                )
+            values = real_values(tokens[2:], line_number, "position-operator")
+            if seen[row - 1, column - 1]:
+                raise IntegrationError(
+                    f"line {line_number}: duplicate position element at R={r_vector}"
+                )
+            seen[row - 1, column - 1] = True
+            for axis in range(3):
+                positions[ir, axis, row - 1, column - 1] = complex(
+                    values[2 * axis], values[2 * axis + 1]
+                )
+
+    if cursor != len(lines):
+        line_number, _ = lines[cursor]
+        raise IntegrationError(
+            f"line {line_number}: unexpected trailing data after position-operator blocks"
+        )
+
+    hr = Wannier90HR(
+        num_wann=num_wann,
+        r_vectors=np.asarray(r_vectors, dtype=np.int64),
+        degeneracies=np.asarray(degeneracies, dtype=np.int64),
+        hopping_matrices=hopping,
+        source_path=source_path,
+    )
+    return Wannier90TB(
+        hamiltonian=hr,
+        lattice_vectors_angstrom=lattice,
+        position_matrices_angstrom=positions,
+        source_path=source_path,
+    )
+
+
+def read_wannier90_tb(
+    path: str | Path,
+    *,
+    max_records: int = 5_000_000,
+    max_file_bytes: int = 256 * 1024 * 1024,
+) -> Wannier90TB:
+    """Read a Wannier90 seedname_tb.dat file with a bounded byte read."""
+    if (
+        isinstance(max_file_bytes, (bool, np.bool_))
+        or not isinstance(max_file_bytes, (int, np.integer))
+        or max_file_bytes < 1
+    ):
+        raise IntegrationError("max_file_bytes must be a positive integer")
+    source = Path(path)
+    try:
+        with source.open("rb") as handle:
+            payload = handle.read(int(max_file_bytes) + 1)
+    except OSError as exc:
+        raise IntegrationError(f"could not read Wannier90 TB file {source}: {exc}") from exc
+    if len(payload) > int(max_file_bytes):
+        raise IntegrationError(
+            f"Wannier90 TB file {source} exceeds max_file_bytes={max_file_bytes}"
+        )
+    try:
+        text = payload.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise IntegrationError(
+            f"Wannier90 TB file {source} is not valid UTF-8: {exc}"
+        ) from exc
+    return parse_wannier90_tb(
+        text,
+        source_path=str(source),
+        max_records=max_records,
+        max_file_bytes=max_file_bytes,
+    )
+
+
 def _extract_pythtb_geometry(model: Any) -> dict[str, Any]:
     """Copy PythTB 2.x public lattice/basis descriptors into JSON metadata.
 
@@ -1177,11 +1533,14 @@ __all__ = [
     "ImportedHamiltonian",
     "IntegrationError",
     "Wannier90HR",
+    "Wannier90TB",
     "from_external_matrix",
     "from_kwant",
     "parse_wannier90_hr",
+    "parse_wannier90_tb",
     "parse_wannier90_wsvec",
     "read_wannier90_hr",
+    "read_wannier90_tb",
     "read_wannier90_wsvec",
     "from_pythtb",
 ]
