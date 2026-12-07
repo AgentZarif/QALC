@@ -12,6 +12,7 @@ from hashlib import sha256
 from io import BytesIO
 import json
 import os
+import re
 from pathlib import Path
 import tempfile
 from typing import Any
@@ -25,7 +26,7 @@ from qalc_integrations import ImportedHamiltonian
 
 
 BUNDLE_FORMAT = "qalc-model-bundle"
-BUNDLE_FORMAT_VERSION = 1
+BUNDLE_FORMAT_VERSION = 2
 DEFAULT_MAX_UNCOMPRESSED_BYTES = 256 * 1024 * 1024
 _MAX_MANIFEST_BYTES = 1 * 1024 * 1024
 
@@ -55,6 +56,48 @@ def _sparse_npz_bytes(matrix: sparse.spmatrix) -> bytes:
 
 def _sha256(payload: bytes) -> str:
     return sha256(payload).hexdigest()
+
+
+def _auxiliary_npz_bytes(array: np.ndarray) -> bytes:
+    buffer = BytesIO()
+    np.savez_compressed(buffer, data=np.asarray(array))
+    return buffer.getvalue()
+
+
+def _load_auxiliary_npz_bytes(
+    payload: bytes,
+    *,
+    max_uncompressed_bytes: int,
+    label: str,
+) -> np.ndarray:
+    """Load exactly one numeric NPY member from an auxiliary NPZ payload."""
+    try:
+        with zipfile.ZipFile(BytesIO(payload), mode="r") as archive:
+            infos = archive.infolist()
+            names = [info.filename for info in infos]
+            if names != ["data.npy"]:
+                raise BundleError(
+                    f"{label} must be a canonical auxiliary NPZ containing only data.npy"
+                )
+            total_size = sum(info.file_size for info in infos)
+            if total_size > max_uncompressed_bytes:
+                raise BundleError(
+                    f"{label} expands to {total_size} bytes, exceeding "
+                    f"max_uncompressed_bytes={max_uncompressed_bytes}"
+                )
+        with np.load(BytesIO(payload), allow_pickle=False) as archive:
+            if not isinstance(archive, np.lib.npyio.NpzFile) or archive.files != ["data"]:
+                raise BundleError(f"{label} has an invalid auxiliary-array payload")
+            array = np.asarray(archive["data"])
+        if array.ndim < 1 or array.ndim > 5 or any(d < 1 for d in array.shape):
+            raise BundleError(f"{label} has an unsupported array shape")
+        if array.dtype.kind not in "iufc" or not np.all(np.isfinite(array)):
+            raise BundleError(f"{label} must contain finite numeric values")
+        return array
+    except BundleError:
+        raise
+    except (OSError, zipfile.BadZipFile, ValueError, KeyError) as exc:
+        raise BundleError(f"{label} is not a valid auxiliary NPZ array: {exc}") from exc
 
 
 def _load_sparse_npz_bytes(
@@ -117,6 +160,20 @@ def save_model_bundle(
         matrix_bytes = _sparse_npz_bytes(model.assemble(format="csr"))
         overlap_matrix = model.overlap
         overlap_bytes = None if overlap_matrix is None else _sparse_npz_bytes(overlap_matrix)
+        auxiliary_payloads: dict[str, tuple[str, bytes]] = {}
+        auxiliary_specs: dict[str, dict[str, Any]] = {}
+        for name, array in imported.auxiliary_arrays.items():
+            if not re.fullmatch(r"[a-z][a-z0-9_]{0,63}", name):
+                raise BundleError(f"invalid auxiliary array name: {name!r}")
+            member = f"auxiliary/{name}.npz"
+            payload = _auxiliary_npz_bytes(array)
+            auxiliary_payloads[name] = (member, payload)
+            auxiliary_specs[name] = {
+                "file": member,
+                "shape": [int(dimension) for dimension in array.shape],
+                "dtype": array.dtype.str,
+                "sha256": _sha256(payload),
+            }
 
         manifest: dict[str, Any] = {
             "format": BUNDLE_FORMAT,
@@ -129,6 +186,7 @@ def save_model_bundle(
                 "overlap_file": None if overlap_bytes is None else "overlap.npz",
             },
             "metadata": dict(imported.metadata),
+            "auxiliary_arrays": auxiliary_specs,
             "source_validation": validation.to_dict(),
             "integrity": {
                 "hamiltonian_sha256": _sha256(matrix_bytes),
@@ -147,6 +205,8 @@ def save_model_bundle(
             archive.writestr("hamiltonian.npz", matrix_bytes)
             if overlap_bytes is not None:
                 archive.writestr("overlap.npz", overlap_bytes)
+            for member, payload in auxiliary_payloads.values():
+                archive.writestr(member, payload)
 
         # Write beside the destination and replace atomically after the archive
         # has been fully constructed. Never leave a partially written bundle.
@@ -217,13 +277,6 @@ def load_model_bundle(
                 raise BundleError("bundle is missing manifest.json")
             if "hamiltonian.npz" not in names:
                 raise BundleError("bundle is missing hamiltonian.npz")
-            allowed_names = {"manifest.json", "hamiltonian.npz", "overlap.npz"}
-            unexpected = set(names) - allowed_names
-            if unexpected:
-                raise BundleError(
-                    "bundle contains unexpected archive entries: "
-                    + ", ".join(sorted(unexpected))
-                )
             total_size = sum(info.file_size for info in infos)
             if total_size > int(max_uncompressed_bytes):
                 raise BundleError(
@@ -239,9 +292,10 @@ def load_model_bundle(
                 raise BundleError("bundle manifest root must be a JSON object")
             if manifest.get("format") != BUNDLE_FORMAT:
                 raise BundleError("file is not a QALC model bundle")
-            if manifest.get("format_version") != BUNDLE_FORMAT_VERSION:
+            format_version = manifest.get("format_version")
+            if format_version not in (1, BUNDLE_FORMAT_VERSION):
                 raise BundleError(
-                    f"unsupported QALC bundle version: {manifest.get('format_version')!r}"
+                    f"unsupported QALC bundle version: {format_version!r}"
                 )
 
             model_info = manifest.get("model")
@@ -249,6 +303,57 @@ def load_model_bundle(
             integrity = manifest.get("integrity")
             if not isinstance(model_info, dict) or not isinstance(metadata, dict) or not isinstance(integrity, dict):
                 raise BundleError("bundle manifest is missing model, metadata, or integrity objects")
+            auxiliary_manifest = manifest.get(
+                "auxiliary_arrays",
+                {} if format_version == 1 else None,
+            )
+            if not isinstance(auxiliary_manifest, dict):
+                raise BundleError("bundle auxiliary_arrays must be an object")
+            if format_version == 1 and "auxiliary_arrays" in manifest:
+                raise BundleError("version-1 bundles cannot declare auxiliary arrays")
+            auxiliary_files: dict[str, dict[str, Any]] = {}
+            for name, descriptor in auxiliary_manifest.items():
+                if not isinstance(name, str) or not re.fullmatch(
+                    r"[a-z][a-z0-9_]{0,63}", name
+                ):
+                    raise BundleError(f"invalid auxiliary array name: {name!r}")
+                if not isinstance(descriptor, dict):
+                    raise BundleError(f"auxiliary array {name!r} descriptor must be an object")
+                expected_file = f"auxiliary/{name}.npz"
+                if descriptor.get("file") != expected_file:
+                    raise BundleError(f"unsupported auxiliary array path for {name!r}")
+                shape = descriptor.get("shape")
+                if (
+                    not isinstance(shape, list)
+                    or not 1 <= len(shape) <= 5
+                    or any(isinstance(d, bool) or not isinstance(d, int) or d < 1 for d in shape)
+                ):
+                    raise BundleError(f"invalid auxiliary array shape for {name!r}")
+                dtype = descriptor.get("dtype")
+                if not isinstance(dtype, str) or len(dtype) > 32:
+                    raise BundleError(f"invalid auxiliary array dtype for {name!r}")
+                digest = descriptor.get("sha256")
+                if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+                    raise BundleError(f"invalid auxiliary array checksum for {name!r}")
+                auxiliary_files[name] = descriptor
+
+            expected_names = {"manifest.json", "hamiltonian.npz"}
+            if model_info.get("overlap_file") == "overlap.npz":
+                expected_names.add("overlap.npz")
+            expected_names.update(
+                descriptor["file"] for descriptor in auxiliary_files.values()
+            )
+            if set(names) != expected_names:
+                unexpected = set(names) - expected_names
+                missing = expected_names - set(names)
+                details = []
+                if unexpected:
+                    details.append("unexpected: " + ", ".join(sorted(unexpected)))
+                if missing:
+                    details.append("missing: " + ", ".join(sorted(missing)))
+                raise BundleError(
+                    "bundle archive entries disagree with its manifest (" + "; ".join(details) + ")"
+                )
             if model_info.get("matrix_format") != "scipy-csr-npz":
                 raise BundleError("unsupported Hamiltonian matrix format")
             if model_info.get("matrix_file") != "hamiltonian.npz":
@@ -257,6 +362,12 @@ def load_model_bundle(
             matrix_bytes = archive.read("hamiltonian.npz")
             if integrity.get("hamiltonian_sha256") != _sha256(matrix_bytes):
                 raise BundleError("Hamiltonian matrix checksum mismatch")
+            auxiliary_payloads: dict[str, bytes] = {}
+            for name, descriptor in auxiliary_files.items():
+                payload = archive.read(descriptor["file"])
+                if descriptor["sha256"] != _sha256(payload):
+                    raise BundleError(f"auxiliary array checksum mismatch for {name!r}")
+                auxiliary_payloads[name] = payload
 
             overlap_file = model_info.get("overlap_file")
             if overlap_file not in (None, "overlap.npz"):
@@ -298,6 +409,19 @@ def load_model_bundle(
         model_name = model_info.get("name")
         if not isinstance(model_name, str):
             raise BundleError("bundle model name must be a string")
+        auxiliary_arrays: dict[str, np.ndarray] = {}
+        for name, descriptor in auxiliary_files.items():
+            array = _load_auxiliary_npz_bytes(
+                auxiliary_payloads[name],
+                max_uncompressed_bytes=int(max_uncompressed_bytes),
+                label=f"auxiliary array {name!r}",
+            )
+            if array.shape != tuple(descriptor["shape"]):
+                raise BundleError(f"auxiliary array {name!r} shape disagrees with the manifest")
+            if array.dtype.str != descriptor["dtype"]:
+                raise BundleError(f"auxiliary array {name!r} dtype disagrees with the manifest")
+            auxiliary_arrays[name] = array
+
         model = Hamiltonian.from_matrix(
             matrix,
             name=model_name,
@@ -317,6 +441,7 @@ def load_model_bundle(
             hamiltonian=model,
             metadata=metadata,
             validation=validation,
+            auxiliary_arrays=auxiliary_arrays,
         )
     except BundleError:
         raise
