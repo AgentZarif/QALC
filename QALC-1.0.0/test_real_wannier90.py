@@ -1,0 +1,150 @@
+"""Reference integration against the official Wannier90 silicon tutorial output.
+
+The real data files are downloaded by the dedicated CI job from a pinned
+upstream tutorial revision. They are not redistributed in the QALC repository.
+"""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+import unittest
+
+import numpy as np
+
+from qalc_integrations import read_wannier90_hr
+
+
+def _read_kpoints(path: Path) -> np.ndarray:
+    lines = [line.strip() for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    if not lines:
+        raise AssertionError("Wannier90 k-point file is empty")
+    count_tokens = lines[0].split()
+    if len(count_tokens) != 1:
+        raise AssertionError("Wannier90 k-point header must contain one count")
+    count = int(count_tokens[0])
+    rows = [[float(value) for value in line.split()] for line in lines[1:]]
+    if len(rows) != count or any(len(row) < 3 for row in rows):
+        raise AssertionError("Wannier90 k-point count or record width is invalid")
+    points = np.asarray([row[:3] for row in rows], dtype=np.float64)
+    if not np.all(np.isfinite(points)):
+        raise AssertionError("Wannier90 k-point file contains non-finite values")
+    return points
+
+
+def _read_band_blocks(path: Path, expected_points: int) -> np.ndarray:
+    blocks: list[list[tuple[float, float]]] = []
+    current: list[tuple[float, float]] = []
+    for line_number, raw_line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+        line = raw_line.strip()
+        if not line:
+            if current:
+                blocks.append(current)
+                current = []
+            continue
+        columns = line.split()
+        if len(columns) != 2:
+            raise AssertionError(
+                f"band reference line {line_number} must contain distance and energy"
+            )
+        try:
+            distance, energy = (float(value) for value in columns)
+        except ValueError as exc:
+            raise AssertionError(
+                f"band reference line {line_number} contains invalid numeric data"
+            ) from exc
+        if not np.isfinite(distance) or not np.isfinite(energy):
+            raise AssertionError(
+                f"band reference line {line_number} contains non-finite data"
+            )
+        current.append((distance, energy))
+    if current:
+        blocks.append(current)
+
+    if not blocks or any(len(block) != expected_points for block in blocks):
+        raise AssertionError(
+            "reference band blocks do not match the k-point path length"
+        )
+    distances = np.asarray([row[0] for row in blocks[0]], dtype=np.float64)
+    for block in blocks[1:]:
+        block_distances = np.asarray([row[0] for row in block], dtype=np.float64)
+        np.testing.assert_allclose(block_distances, distances, atol=1e-7, rtol=1e-7)
+    energies = np.asarray(
+        [[row[1] for row in block] for block in blocks],
+        dtype=np.float64,
+    )
+    return energies
+
+
+class OfficialWannier90ReferenceTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        environment_names = (
+            "QALC_WANNIER90_HR_FILE",
+            "QALC_WANNIER90_KPT_FILE",
+            "QALC_WANNIER90_BAND_FILE",
+        )
+        values = [os.environ.get(name) for name in environment_names]
+        if any(not value for value in values):
+            raise unittest.SkipTest(
+                "official Wannier90 reference files are supplied only in the dedicated CI job"
+            )
+        cls.hr_path, cls.kpt_path, cls.band_path = (
+            Path(value) for value in values if value is not None
+        )
+        for path in (cls.hr_path, cls.kpt_path, cls.band_path):
+            if not path.is_file():
+                raise AssertionError(f"reference file does not exist: {path}")
+
+    def test_official_silicon_hr_reproduces_all_eight_reference_bands(self) -> None:
+        hr = read_wannier90_hr(self.hr_path)
+        self.assertEqual(hr.num_wann, 8)
+        self.assertEqual(hr.nrpts, 93)
+        self.assertTrue(np.all(hr.degeneracies > 0))
+
+        kpoints = _read_kpoints(self.kpt_path)
+        reference_bands = _read_band_blocks(
+            self.band_path,
+            expected_points=int(kpoints.shape[0]),
+        )
+        self.assertEqual(kpoints.shape, (190, 3))
+        self.assertEqual(reference_bands.shape, (8, 190))
+
+        maximum_error = 0.0
+        maximum_hermiticity_residual = 0.0
+        maximum_eigenpair_residual = 0.0
+        for point_index, k_point in enumerate(kpoints):
+            imported = hr.to_qalc(k_point)
+            matrix = imported.hamiltonian.assemble(format="dense")
+            scale = max(1.0, float(np.linalg.norm(matrix, ord="fro")))
+            hermiticity_residual = float(
+                np.linalg.norm(matrix - matrix.conj().T, ord="fro") / scale
+            )
+            maximum_hermiticity_residual = max(
+                maximum_hermiticity_residual,
+                hermiticity_residual,
+            )
+            eigenpairs = imported.hamiltonian.eigenpairs(k=hr.num_wann)
+            maximum_eigenpair_residual = max(
+                maximum_eigenpair_residual,
+                float(eigenpairs.residuals.max(initial=0.0)),
+            )
+            point_error = float(
+                np.max(np.abs(eigenpairs.eigenvalues - reference_bands[:, point_index]))
+            )
+            maximum_error = max(maximum_error, point_error)
+
+        self.assertLess(maximum_hermiticity_residual, 1.0e-10)
+        self.assertLess(maximum_eigenpair_residual, 1.0e-10)
+        self.assertLess(
+            maximum_error,
+            1.0e-4,
+            msg=(
+                "QALC interpolation differs from the pinned Wannier90 band reference; "
+                f"maximum absolute error was {maximum_error:.6g} eV"
+            ),
+        )
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
