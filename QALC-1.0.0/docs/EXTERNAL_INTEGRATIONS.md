@@ -31,6 +31,23 @@ where the degeneracy factor is applied once. Wannier90 energy values are in eV. 
 
 The importer intentionally does not invent information absent from hr.dat. It does not infer lattice vectors, Wannier centres, orbital labels, spin labels, or a finite-sample geometry. It returns one Bloch Hamiltonian at the explicitly selected k-point; it does not compute a Brillouin-zone invariant from a single point or construct an open-boundary flake.
 
+### Wannier90 Wigner-Seitz distance corrections
+
+For outputs generated with `use_ws_distance = .true.`, a Hamiltonian matrix element depends on its own Wannier-pair displacement. The paired `seedname_wsvec.dat` file records the superlattice translations `T` for each `(R,m,n)`. QALC applies the Fourier phase average over `R+T`, with each contribution weighted by `1 / (ndegen(R) * number_of_shifts)`. This is element-specific, not one phase factor per whole R-block.
+
+```python
+from qalc_integrations import read_wannier90_hr
+
+hr = read_wannier90_hr(
+    "seedname_hr.dat",
+    wsvec_path="seedname_wsvec.dat",
+)
+print(hr.ws_distance_enabled, hr.wsvec_already_applied)
+imported = hr.to_qalc([0.25, 0.0, 0.0])
+print(imported.metadata["wsvec_file_used"])
+```
+
+When the WSVEC header contains `write_ndegen_applied=.true.`, Wannier90 has already folded the translations and degeneracy weights into the HR output. QALC records this fact and does not apply the shifts a second time. The pinned LaCoO3 tutorial reference uses `use_ws_distance=.true.` without pre-applied weights; QALC validates its one-band dispersion at 371 k-points. See the [official WSVEC format](https://wannier90.readthedocs.io/en/latest/user_guide/wannier90/files/) and [Wannier90 implementation](https://github.com/wannier-developers/wannier90/blob/develop/src/ws_distance.F90).
 ### Wannier90 overlap-file semantics
 
 The standard `seedname_hr.dat` Hamiltonian is expressed in the output Wannier-function basis. In the standard Wannier90 construction, the Wannier functions are formed from Bloch states using a unitary `U(k)` rotation; this basis is orthonormal, so the Hamiltonian imported from `seedname_hr.dat` is an ordinary eigenproblem, `H(k)c = E c`, not a generalized `H(k)c = E S(k)c` problem. The adapter therefore does not attach a separate overlap matrix.
