@@ -1,9 +1,6 @@
 name: QALC 2.0 interoperability
 
 on:
-  push:
-    branches:
-      - "qalc-2.0.0/**"
   pull_request:
     branches:
       - main
