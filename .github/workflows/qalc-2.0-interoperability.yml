@@ -99,6 +99,21 @@ jobs:
           import qalc_integrations
           print("Installed-wheel imports passed")
           PY
+      - name: Rebuild and install from the source distribution
+        run: |
+          /tmp/qalc-wheel-smoke/bin/python -m pip install --force-reinstall --no-deps dist/*.tar.gz
+          cd /tmp
+          /tmp/qalc-wheel-smoke/bin/qalc --version
+          /tmp/qalc-wheel-smoke/bin/qalc models --json
+          /tmp/qalc-wheel-smoke/bin/qalc import --help
+          /tmp/qalc-wheel-smoke/bin/qalc inspect --help
+          /tmp/qalc-wheel-smoke/bin/python - <<'PY'
+          import qalc_bundle
+          import qalc_cli
+          import qalc_hamiltonian
+          import qalc_integrations
+          print("Installed-sdist imports passed")
+          PY
 
   live-pythtb:
     runs-on: ubuntu-latest
