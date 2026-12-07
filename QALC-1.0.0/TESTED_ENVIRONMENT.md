@@ -83,3 +83,10 @@ The packaging job succeeded in [GitHub Actions run 47771840032](https://github.c
 
 This is an Ubuntu packaging check. Windows/macOS distribution behavior is not yet established, and QALC remains package version 1.0.0. The preliminary release assessment is in [docs/RELEASE_AUDIT_2.0.0.md](docs/RELEASE_AUDIT_2.0.0.md); it is not final release approval.
 
+
+## QALC 2.0 source-distribution installation check — 2026-12-07
+
+The packaging job now validates both distribution paths. It builds an sdist and wheel, checks the required entries, installs the wheel in a clean virtual environment, and smoke-tests the installed `qalc` command and runtime imports. It then installs the sdist into that environment with pip, causing pip to build/install from the source archive, and repeats the CLI/module smoke tests outside the source tree.
+
+All eight jobs passed in [GitHub Actions run 47772331447](https://github.com/AgentZarif/QALC/actions/runs/47772331447). The source archive contained 324 entries; the wheel contained 45. The package job passed wheel installation and source-archive installation; the Python 3.10–3.13 regression jobs and all live upstream checks also passed. Package version is still 1.0.0. The preliminary 2.0 assessment is [docs/RELEASE_AUDIT_2.0.0.md](docs/RELEASE_AUDIT_2.0.0.md).
+
