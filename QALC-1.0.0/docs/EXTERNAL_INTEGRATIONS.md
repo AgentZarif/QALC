@@ -55,6 +55,30 @@ The adapter requests a sparse Hamiltonian matrix and the row/column orbital coun
 
 Kwant model units are user-defined, so QALC does not assign an energy unit or perform unit conversion. Geometry is not serialized by this initial adapter; boundary conditions remain those of the source finalized system. The parameter values supplied to from_kwant are retained in the import metadata and must be JSON-compatible.
 
+
+## Generic external matrix import
+
+When an upstream application can export a finite matrix but does not yet have a dedicated adapter, use the generic matrix interface. It accepts a dense NumPy array or SciPy sparse matrix and an optional overlap matrix.
+
+\`\`\`python
+from qalc_integrations import from_external_matrix
+
+imported = from_external_matrix(
+    H_external,
+    provider="my electronic-structure code",
+    overlap=S_external,  # omit for an orthonormal basis
+    metadata={
+        "energy_unit": "eV",
+        "basis_order": "site-major, then orbital, then spin",
+        "parameters": {"fermi_energy_eV": 0.0},
+    },
+)
+print(imported.validation.to_dict())
+spectrum = imported.hamiltonian.eigenpairs(k=8)
+\`\`\`
+
+The provider is mandatory. QALC supplies explicit “not supplied” metadata for units, basis ordering, geometry and boundary conditions unless the caller provides them. No automatic unit conversion or basis permutation occurs. For overlap matrices of dimension at most 256, QALC checks positive definiteness using a dense Hermitian eigensolve; for larger matrices the current Hamiltonian core reports that positive definiteness was not established rather than silently claiming it was proven.
+
 ## Common import result
 
 Both adapters return an ImportedHamiltonian with:
