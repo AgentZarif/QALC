@@ -200,6 +200,8 @@ def save_model_bundle(
             },
         }
         manifest_bytes = _strict_json_bytes(manifest)
+        if len(manifest_bytes) > _MAX_MANIFEST_BYTES:
+            raise BundleError("bundle manifest exceeds the 1 MiB safety limit")
         archive_buffer = BytesIO()
         with zipfile.ZipFile(
             archive_buffer,
@@ -345,7 +347,7 @@ def load_model_bundle(
                     raise BundleError(f"invalid auxiliary array dtype for {name!r}")
                 try:
                     dtype_object = np.dtype(dtype)
-                except TypeError as exc:
+                except (TypeError, ValueError) as exc:
                     raise BundleError(
                         f"invalid auxiliary array dtype for {name!r}"
                     ) from exc
