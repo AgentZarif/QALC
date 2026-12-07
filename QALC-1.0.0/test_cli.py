@@ -360,6 +360,67 @@ class QALCCLITests(unittest.TestCase):
             atol=1e-14,
         )
 
+    def test_wannier90_tb_python_quickstart_executes_with_wsvec(self) -> None:
+        example = Path(__file__).resolve().parent / "examples" / "wannier90_tb_import_quickstart.py"
+        tb_text = """written on 07Dec2026 at 12:00:00
+2.0 0.0 0.0
+0.0 3.0 0.0
+0.0 0.0 4.0
+2
+1
+1
+0 0 0
+1 1 1.0 0.0
+1 2 0.25 -0.1
+2 1 0.25 0.1
+2 2 2.0 0.0
+0 0 0
+1 1 0.1 0.0 0.2 0.0 0.3 0.0
+1 2 0.01 0.02 0.03 0.04 0.05 0.06
+2 1 0.01 -0.02 0.03 -0.04 0.05 -0.06
+2 2 0.4 0.0 0.5 0.0 0.6 0.0
+"""
+        wsvec_text = """## written with use_ws_distance=.true.
+0 0 0 1 1
+1
+0 0 0
+0 0 0 1 2
+2
+0 0 0
+1 0 0
+0 0 0 2 1
+2
+0 0 0
+-1 0 0
+0 0 0 2 2
+1
+0 0 0
+"""
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            tb_path = root / "model_tb.dat"
+            wsvec_path = root / "model_wsvec.dat"
+            bundle_path = root / "model.qalc"
+            tb_path.write_text(tb_text, encoding="utf-8")
+            wsvec_path.write_text(wsvec_text, encoding="utf-8")
+            completed = subprocess.run(
+                [
+                    sys.executable, str(example), str(tb_path), "0.25", "0", "0",
+                    "--wsvec", str(wsvec_path), "--output", str(bundle_path),
+                ],
+                cwd=root,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(completed.returncode, 0, completed.stderr)
+            report = json.loads(completed.stdout)
+            loaded = load_model_bundle(bundle_path)
+        self.assertEqual(report["status"], "imported")
+        self.assertIn("position_operator_real_space_angstrom", report["auxiliary_arrays"])
+        self.assertTrue(loaded.metadata["wsvec_file_used"])
+        self.assertIn("position_operator_wsvec_shifts", loaded.auxiliary_arrays)
+
     def test_wannier90_tb_cli_accepts_wsvec_and_preserves_provenance(self) -> None:
         tb_text = """written on 07Dec2026 at 12:00:00
 2.0 0.0 0.0
