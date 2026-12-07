@@ -58,7 +58,7 @@ class LivePythTBIntegrationTests(unittest.TestCase):
         )
         model = TBModel(lattice=lattice, spinful=False)
         model.set_onsite([0.4, -0.2])
-        model.set_hop(-0.6, 0, 1, [0])
+        model.set_hop(-0.6, 0, 1)
 
         direct_matrix = model.hamiltonian(flatten_spin_axis=True)
         imported = from_pythtb(model)
