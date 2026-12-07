@@ -250,6 +250,26 @@ This informational WS-vector body does not match the expanded HR R list.
         with self.assertRaisesRegex(IntegrationError, "max_total_shifts"):
             parse_wannier90_wsvec(wsvec, hr, max_total_shifts=1)
 
+    def test_wsvec_supplied_is_distinct_from_translations_applied(self) -> None:
+        hr = parse_wannier90_hr("""Created for QALC disabled WS-distance provenance test
+1
+1
+1
+0 0 0 1 1 2.0 0.0
+""")
+        wsvec = """## written with use_ws_distance=.false.
+0 0 0 1 1
+1
+0 0 0
+"""
+        model = parse_wannier90_wsvec(wsvec, hr)
+        self.assertFalse(model.ws_distance_enabled)
+        self.assertFalse(model.wsvec_already_applied)
+        self.assertIsNone(model.wsvec_shifts)
+        imported = model.to_qalc([0.1, 0.2, 0.3])
+        self.assertTrue(imported.metadata["wsvec_file_supplied"])
+        self.assertFalse(imported.metadata["wsvec_file_used"])
+
     def test_wsvec_preapplied_weights_without_ws_distance_are_not_reapplied(self) -> None:
         hr = parse_wannier90_hr("""Created for QALC preapplied degeneracy test
 1
