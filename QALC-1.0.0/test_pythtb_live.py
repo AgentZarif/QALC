@@ -98,13 +98,15 @@ class LivePythTBIntegrationTests(unittest.TestCase):
             periodic_dirs=[0],
         )
         expected_model = TBModel(lattice=lattice, spinful=False)
-        expected_model.set_onsite([0.2, -0.1])
+        expected_model.set_onsite("mass", ind_i=0)
+        expected_model.set_onsite(-0.1, ind_i=1)
         expected_model.set_hop(-0.7, 0, 1, [0])
         expected_model.set_hop(0.25, 0, 1, [1])
         k_point = np.asarray([0.237], dtype=np.float64)
         expected = expected_model.hamiltonian(
             k_pts=k_point.reshape(1, -1),
             flatten_spin_axis=True,
+            mass=0.2,
         )[0]
 
         with tempfile.TemporaryDirectory() as temporary:
@@ -117,6 +119,7 @@ class LivePythTBIntegrationTests(unittest.TestCase):
                     "--provider", "pythtb",
                     "--factory", f"{factory}:build_model",
                     "--k-point", "0.237",
+                    "--params", '{"mass": 0.2}',
                     "--output", str(bundle),
                 ])
             self.assertEqual(exit_code, 0)
