@@ -118,3 +118,15 @@ Inspection reloads the archive, checks its schema and hashes, reconstructs the m
 
 These are matrix-level workflows. They do not infer missing units, reorder bases, reconstruct source hopping models, or compute band topology automatically. See [external integrations](EXTERNAL_INTEGRATIONS.md) and [portable bundles](MODEL_BUNDLE.md) for provider-specific boundaries.
 
+
+## Command reference
+
+Use the built-in help for the exact options available in the installed version:
+
+```bash
+qalc --help
+qalc import --help
+qalc inspect --help
+```
+
+Import commands always validate the assembled matrix before writing the bundle. A failed import exits with status code 2 and does not report a successful bundle write. Inspection applies the same archive, checksum, matrix-shape and Hermiticity checks used by the Python bundle loader.
