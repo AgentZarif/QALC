@@ -234,6 +234,22 @@ This informational WS-vector body does not match the expanded HR R list.
         self.assertIsNone(model.wsvec_shifts)
         self.assertAlmostEqual(model.bloch_hamiltonian([0.31, 0.2, 0.1])[0, 0].real, 2.0)
 
+    def test_wsvec_rejects_total_shift_allocation_above_limit(self) -> None:
+        hr = parse_wannier90_hr("""Created for QALC WS-vector size test
+1
+1
+1
+0 0 0 1 1 2.0 0.0
+""")
+        wsvec = """## written with use_ws_distance=.true.
+0 0 0 1 1
+2
+0 0 0
+1 0 0
+"""
+        with self.assertRaisesRegex(IntegrationError, "max_total_shifts"):
+            parse_wannier90_wsvec(wsvec, hr, max_total_shifts=1)
+
     def test_wsvec_rejects_incomplete_or_mismatched_mapping(self) -> None:
         hr = parse_wannier90_hr("""Created for QALC WS-vector test
 1
