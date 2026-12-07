@@ -95,6 +95,8 @@ class LiveWannierBerriFeReferenceTests(unittest.TestCase):
 
     def test_fe_band_energies_match_wannierberri_on_matching_path(self) -> None:
         from wannierberri.evaluate_k import evaluate_k
+        from wannierberri.grid import Grid
+        from wannierberri.data_K import get_data_k_class_from_system
         from wannierberri.system import System_R
 
         qalc_tb = read_wannier90_tb(self.tb_path)
@@ -135,6 +137,8 @@ class LiveWannierBerriFeReferenceTests(unittest.TestCase):
         maximum_hermiticity_residual = 0.0
         maximum_bloch_matrix_error = 0.0
         maximum_reference_internal_error = 0.0
+        maximum_data_k_matrix_error = 0.0
+        maximum_data_k_vs_evaluate_error = 0.0
         for index, k_point in enumerate(kpoints):
             qalc_matrix = qalc_tb.hamiltonian.bloch_hamiltonian(k_point)
             reference_direct_matrix = np.einsum(
@@ -157,6 +161,20 @@ class LiveWannierBerriFeReferenceTests(unittest.TestCase):
             # hermitian=True, i.e. it averages H(k) with H(k)^dagger.
             qalc_hermitian = 0.5 * (qalc_matrix + qalc_matrix.conj().T)
             qalc_bands = np.linalg.eigvalsh(qalc_hermitian)
+            # Reproduce evaluate_k's Data_K construction explicitly so a
+            # discrepancy can be attributed to the grid/data layer.
+            reference_grid = Grid(system=reference_system, NK=1, NKFFT=1)
+            data_k_class = get_data_k_class_from_system(reference_system)
+            reference_data_k = data_k_class(
+                system=reference_system,
+                grid=reference_grid,
+                dK=tuple(float(x) for x in k_point),
+            )
+            data_k_matrix = np.asarray(reference_data_k.HH_K).reshape(18, 18)
+            maximum_data_k_matrix_error = max(
+                maximum_data_k_matrix_error,
+                float(np.max(np.abs(data_k_matrix - reference_direct_matrix))),
+            )
             reference_bands = np.asarray(
                 evaluate_k(
                     system=reference_system,
@@ -165,6 +183,13 @@ class LiveWannierBerriFeReferenceTests(unittest.TestCase):
                 ),
                 dtype=np.float64,
             ).reshape(-1)
+            data_k_bands = np.linalg.eigvalsh(
+                0.5 * (data_k_matrix + data_k_matrix.conj().T)
+            )
+            maximum_data_k_vs_evaluate_error = max(
+                maximum_data_k_vs_evaluate_error,
+                float(np.max(np.abs(data_k_bands - reference_bands))),
+            )
             self.assertEqual(
                 reference_bands.shape,
                 (18,),
@@ -188,7 +213,9 @@ class LiveWannierBerriFeReferenceTests(unittest.TestCase):
             f"max_raw_hermiticity_residual_eV={maximum_hermiticity_residual:.12g}, "
             f"max_real_space_matrix_error_eV={real_space_error:.12g}, "
             f"max_bloch_matrix_error_eV={maximum_bloch_matrix_error:.12g}, "
-            f"max_WannierBerri_internal_error_eV={maximum_reference_internal_error:.12g}"
+            f"max_WannierBerri_internal_error_eV={maximum_reference_internal_error:.12g}, "
+            f"max_Data_K_matrix_error_eV={maximum_data_k_matrix_error:.12g}, "
+            f"max_Data_K_vs_evaluate_error_eV={maximum_data_k_vs_evaluate_error:.12g}"
         )
         self.assertLess(
             maximum_error,
