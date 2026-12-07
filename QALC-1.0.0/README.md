@@ -21,8 +21,8 @@ The Kitaev–Anderson transfer-matrix mapping and generic weak-disorder Born coe
 - `qalc_core.py`, `symbolic_verifier.py` — immutable state snapshots, solver interface, SymPy residual verification, orchestrator, and fail-fast sentinels.
 - `solvers.py` — sparse tight-binding Hamiltonians, position operators, periodic-chain reference, and Cayley propagation.
 - `qalc_hamiltonian.py` — composable model-agnostic sparse Hamiltonians, structural validation, generalized eigenproblems, and guarded sparse/dense eigenpair solvers.
-- `qalc_integrations.py` — QALC 2.0 development adapters for Wannier90 Bloch Hamiltonians and Kwant finite-system sparse matrices.
-- `qalc_integrations.py` — initial external-model adapters for Wannier90 real-space Hamiltonians and Kwant finite-system sparse matrices; imports preserve declared basis/provider metadata and are Hermiticity-audited.
+- `qalc_integrations.py` — QALC 2.0 external-model adapters for Wannier90, Kwant, and generic finite H/S matrices, preserving provider/basis metadata and validating Hermiticity.
+- `qalc_bundle.py` — portable `.qalc` model bundles with sparse Hamiltonian/overlap persistence, checksums and provenance.
 - `qalc_bundle.py` — portable, checksummed `.qalc` model bundles preserving assembled sparse matrices, optional overlap matrices, validation summaries and JSON-compatible import provenance.
 - `qalc_basis.py` — explicit site-major basis ordering, orbital/spin internal states, and spin-1/2 operators.
 - `qalc_bdg.py` — explicit particle-first Nambu basis, generic BdG assembly, spinless Kitaev-chain benchmarks, and basis-aware onsite/bond spin-singlet and bond spin-triplet pairing with particle-hole and time-reversal diagnostics.
@@ -97,7 +97,7 @@ python test_qalc.py
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python test_qalc.py
 ```
 
-The 1.0.0 release baseline contained 284 tests. The QALC 2.0 interoperability development branch adds 27 integration and bundle tests (311 total); its current Python 3.10–3.13 matrix passed in [GitHub Actions run 47756101309](https://github.com/AgentZarif/QALC/actions/runs/47756101309). Local source, archive, and wheel checks are recorded in `TESTED_ENVIRONMENT.md` and `docs/RELEASE_AUDIT_1.0.0.md`. The hosted GitHub Actions Python 3.10–3.13 matrix is configured but has not yet run; cross-version CI therefore remains an explicit post-publication check. The optional `acceleration` extra installs Numba for the Stage 20 weak-disorder benchmark; the NumPy fallback remains available without it. Dependency ranges are bounded by major version in `requirements.txt` and `pyproject.toml`. Test results are a reproducibility record for this release, not a guarantee for every Python, BLAS, operating-system, or dependency combination.
+The QALC 1.0.0 release baseline contained 284 tests. QALC 2.0 development adds 27 integration/bundle tests, two live-Kwant integration tests, and one real-Wannier90 reference test. The normal Python 3.10–3.13 matrix runs 313 tests with three optional integration checks skipped; dedicated CI jobs execute those three checks against real upstream inputs. The official silicon comparison covers 8 Wannier bands at 190 k-points, with maximum absolute energy error 1.4522e-5 eV. See `TESTED_ENVIRONMENT.md` and `docs/ROADMAP_2.0.md` for exact protocols and CI records. QALC remains at package version 1.0.0 until the 2.0.0 release gates are complete. The optional `acceleration` extra installs Numba for the Stage 20 weak-disorder benchmark; the NumPy fallback remains available without it.
 
 ### 3. Start the API
 
