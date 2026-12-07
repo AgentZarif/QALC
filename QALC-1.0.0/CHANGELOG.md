@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.0 development — clarify Wannier90 overlap semantics
+
+- Verify the official Wannier90 file/API documentation before extending provider overlap support. The standard `seedname_hr.dat` is a Hamiltonian in the Wannier-function basis; `seedname.mmn` contains neighboring-k Bloch-state overlaps used during Wannierization, and `seedname.r.dat` contains position-operator matrix elements. Neither is a generalized-eigenproblem overlap matrix, and the official file guide does not document `seedname_sr.dat`.
+- Document why the standard Wannier90 import is an ordinary Hermitian eigenproblem, retain generic H/S import for genuinely non-orthogonal external bases, and add unit/live assertions that a Wannier90 HR import has no separate overlap matrix.
+- This avoids treating Bloch-neighbor or position matrix elements as `S(k)` and avoids adding an unsupported file-format parser.
+
 ## 2.0.0 development — source archive install verification
 
 - Extend the packaging job to install the built sdist with pip in an isolated virtual environment after wheel installation, then repeat the installed CLI and module smoke tests outside the source tree.
