@@ -15,7 +15,9 @@ from qalc_integrations import (
     from_kwant,
     from_pythtb,
     parse_wannier90_hr,
+    parse_wannier90_wsvec,
     read_wannier90_hr,
+    read_wannier90_wsvec,
 )
 
 
@@ -171,6 +173,85 @@ class Wannier90ParserTests(unittest.TestCase):
         nonfinite = _minimal_hr().replace("2.0 0.0", "nan 0.0", 1)
         with self.assertRaises(IntegrationError):
             parse_wannier90_hr(nonfinite)
+
+    def test_wsvec_averages_element_specific_shifts_and_preserves_hermiticity(self) -> None:
+        hr_text = """Created for QALC WS-vector test
+2
+1
+1
+0 0 0 1 1 1.0 0.0
+0 0 0 1 2 0.5 0.0
+0 0 0 2 1 0.5 0.0
+0 0 0 2 2 2.0 0.0
+"""
+        wsvec_text = """## written with use_ws_distance=.true.
+0 0 0 1 1
+1
+0 0 0
+0 0 0 1 2
+2
+0 0 0
+1 0 0
+0 0 0 2 1
+2
+0 0 0
+-1 0 0
+0 0 0 2 2
+1
+0 0 0
+"""
+        hr = parse_wannier90_hr(hr_text)
+        model = parse_wannier90_wsvec(wsvec_text, hr)
+        self.assertTrue(model.ws_distance_enabled)
+        self.assertIsNotNone(model.wsvec_shifts)
+        matrix = model.bloch_hamiltonian([0.25, 0.0, 0.0])
+        expected = np.asarray(
+            [
+                [1.0, 0.25 + 0.25j],
+                [0.25 - 0.25j, 2.0],
+            ],
+            dtype=np.complex128,
+        )
+        np.testing.assert_allclose(matrix, expected, atol=1e-14)
+        imported = model.to_qalc([0.25, 0.0, 0.0])
+        self.assertTrue(imported.validation.valid)
+        self.assertTrue(imported.metadata["wsvec_file_used"])
+        self.assertIn("number_of_WS_shifts", imported.metadata["bloch_convention"])
+
+    def test_wsvec_write_ndegen_applied_is_not_applied_twice(self) -> None:
+        hr_text = """Created for QALC expanded WS-vector test
+1
+1
+1
+0 0 0 1 1 2.0 0.0
+"""
+        hr = parse_wannier90_hr(hr_text)
+        wsvec_text = """## written with use_ws_distance=.true. write_ndegen_applied=.true.
+This informational WS-vector body does not match the expanded HR R list.
+"""
+        model = parse_wannier90_wsvec(wsvec_text, hr)
+        self.assertTrue(model.wsvec_already_applied)
+        self.assertIsNone(model.wsvec_shifts)
+        self.assertAlmostEqual(model.bloch_hamiltonian([0.31, 0.2, 0.1])[0, 0].real, 2.0)
+
+    def test_wsvec_rejects_incomplete_or_mismatched_mapping(self) -> None:
+        hr = parse_wannier90_hr("""Created for QALC WS-vector test
+1
+1
+1
+0 0 0 1 1 2.0 0.0
+""")
+        missing = """## written with use_ws_distance=.true.
+"""
+        with self.assertRaises(IntegrationError):
+            parse_wannier90_wsvec(missing, hr)
+        mismatched = """## written with use_ws_distance=.true.
+1 0 0 1 1
+1
+0 0 0
+"""
+        with self.assertRaises(IntegrationError):
+            parse_wannier90_wsvec(mismatched, hr)
 
     def test_rejects_nonhermitian_bloch_matrix_at_import(self) -> None:
         text = """Created for QALC test
