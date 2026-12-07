@@ -412,6 +412,144 @@ def read_wannier90_hr(
     )
 
 
+def _extract_pythtb_geometry(model: Any) -> dict[str, Any]:
+    """Copy PythTB 2.x public lattice/basis descriptors into JSON metadata.
+
+    These are descriptors of the source unit-cell model, not a serialization
+    of hopping terms, finite cuts, or the original PythTB object.
+    """
+    def read_attribute(name: str) -> Any:
+        try:
+            return getattr(model, name)
+        except AttributeError:
+            return None
+        except Exception as exc:
+            raise IntegrationError(
+                f"could not read PythTB public attribute {name!r}: {exc}"
+            ) from exc
+
+    geometry: dict[str, Any] = {
+        "lattice_vectors_cartesian": None,
+        "orbital_positions_reduced": None,
+        "periodic_directions": None,
+        "real_space_dimension": None,
+        "reciprocal_space_dimension": None,
+        "orbitals_per_unit_cell": None,
+        "spinful": None,
+        "spin_components": None,
+    }
+
+    for attribute, key in (
+        ("dim_r", "real_space_dimension"),
+        ("dim_k", "reciprocal_space_dimension"),
+        ("norb", "orbitals_per_unit_cell"),
+        ("nspin", "spin_components"),
+    ):
+        value = read_attribute(attribute)
+        if value is None:
+            continue
+        if isinstance(value, (bool, np.bool_)) or not isinstance(
+            value, (int, np.integer)
+        ):
+            raise IntegrationError(
+                f"PythTB {attribute} must be an integer when exposed"
+            )
+        if int(value) < 0 or (key == "orbitals_per_unit_cell" and int(value) < 1):
+            raise IntegrationError(f"PythTB {attribute} has an invalid value")
+        geometry[key] = int(value)
+
+    spinful = read_attribute("spinful")
+    if spinful is not None:
+        if not isinstance(spinful, (bool, np.bool_)):
+            raise IntegrationError("PythTB spinful must be boolean when exposed")
+        geometry["spinful"] = bool(spinful)
+
+    raw_lattice = read_attribute("lat_vecs")
+    if raw_lattice is not None:
+        try:
+            lattice = np.asarray(raw_lattice, dtype=np.float64)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise IntegrationError("PythTB lat_vecs must be a finite numeric matrix") from exc
+        if (
+            lattice.ndim != 2
+            or lattice.shape[0] != lattice.shape[1]
+            or not np.all(np.isfinite(lattice))
+        ):
+            raise IntegrationError("PythTB lat_vecs must be a finite square matrix")
+        geometry["lattice_vectors_cartesian"] = lattice.tolist()
+        if (
+            geometry["real_space_dimension"] is not None
+            and lattice.shape[0] != geometry["real_space_dimension"]
+        ):
+            raise IntegrationError("PythTB lat_vecs conflicts with dim_r")
+
+    raw_orbitals = read_attribute("orb_vecs")
+    if raw_orbitals is not None:
+        try:
+            orbitals = np.asarray(raw_orbitals, dtype=np.float64)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise IntegrationError(
+                "PythTB orb_vecs must be a finite numeric matrix"
+            ) from exc
+        if orbitals.ndim != 2 or not np.all(np.isfinite(orbitals)):
+            raise IntegrationError(
+                "PythTB orb_vecs must be a finite two-dimensional matrix"
+            )
+        geometry["orbital_positions_reduced"] = orbitals.tolist()
+        if (
+            geometry["real_space_dimension"] is not None
+            and orbitals.shape[1] != geometry["real_space_dimension"]
+        ):
+            raise IntegrationError("PythTB orb_vecs conflicts with dim_r")
+        if (
+            geometry["orbitals_per_unit_cell"] is not None
+            and orbitals.shape[0] != geometry["orbitals_per_unit_cell"]
+        ):
+            raise IntegrationError("PythTB orb_vecs conflicts with norb")
+
+    raw_periodic = read_attribute("periodic_dirs")
+    if raw_periodic is not None:
+        try:
+            periodic_values = list(raw_periodic)
+        except TypeError as exc:
+            raise IntegrationError(
+                "PythTB periodic_dirs must be a sequence of integers"
+            ) from exc
+        periodic_dirs: list[int] = []
+        for value in periodic_values:
+            if isinstance(value, (bool, np.bool_)) or not isinstance(
+                value, (int, np.integer)
+            ):
+                raise IntegrationError(
+                    "PythTB periodic_dirs must contain only integer indices"
+                )
+            periodic_dirs.append(int(value))
+        if len(set(periodic_dirs)) != len(periodic_dirs):
+            raise IntegrationError("PythTB periodic_dirs must not contain duplicates")
+        if geometry["real_space_dimension"] is not None and any(
+            value < 0 or value >= geometry["real_space_dimension"]
+            for value in periodic_dirs
+        ):
+            raise IntegrationError(
+                "PythTB periodic_dirs contains an out-of-range index"
+            )
+        if (
+            geometry["reciprocal_space_dimension"] is not None
+            and len(periodic_dirs) != geometry["reciprocal_space_dimension"]
+        ):
+            raise IntegrationError("PythTB periodic_dirs conflicts with dim_k")
+        geometry["periodic_directions"] = periodic_dirs
+
+    if (
+        geometry["spinful"] is not None
+        and geometry["spin_components"] is not None
+        and geometry["spin_components"] != (2 if geometry["spinful"] else 1)
+    ):
+        raise IntegrationError("PythTB spinful and nspin metadata are inconsistent")
+
+    return geometry
+
+
 def from_pythtb(
     model: Any,
     *,
@@ -514,6 +652,7 @@ def from_pythtb(
     if not np.all(np.isfinite(matrix.real)) or not np.all(np.isfinite(matrix.imag)):
         raise IntegrationError("PythTB Hamiltonian contains non-finite values")
 
+    source_geometry = _extract_pythtb_geometry(model)
     metadata = {
         "provider": "PythTB",
         "source_type": type(model).__name__,
@@ -525,9 +664,14 @@ def from_pythtb(
         ),
         "k_point_reduced": reduced_k,
         "parameters": clean_params,
-        "geometry": "PythTB lattice and orbital positions not serialized by this adapter",
+        "source_geometry": source_geometry,
+        "geometry": (
+            "unit-cell lattice vectors, reduced orbital positions, periodic directions, "
+            "and spin layout recorded in source_geometry when exposed by the model"
+        ),
         "boundary_conditions": (
-            "PythTB model geometry retained only through the evaluated matrix"
+            "periodic directions are recorded; finite-cut construction and boundary "
+            "details are not serialized"
         ),
     }
     return _wrap_external_matrix(
