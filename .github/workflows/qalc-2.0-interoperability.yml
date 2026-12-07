@@ -242,10 +242,14 @@ jobs:
           }
           fetch_and_verify "Fe_tb.dat" "c8dd2b86d14e2910e03c2084582b7eb011bcff56"
           fetch_and_verify "Fe.win" "5c4472b4b758591cce9d6792a523dd42fd811102"
+          fetch_and_verify "Te_tb.dat" "31fda41b4e629cbf877aa9a72dadba8d5874321c"
+          fetch_and_verify "Te.win" "7fb58c66981640462e878974818c97be96a99247"
       - name: Compare Fe bands with WannierBerri
         env:
           QALC_WANNIER90_FE_TB_FILE: /tmp/Fe_tb.dat
           QALC_WANNIER90_FE_WIN_FILE: /tmp/Fe.win
+          QALC_WANNIER90_TE_TB_FILE: /tmp/Te_tb.dat
+          QALC_WANNIER90_TE_WIN_FILE: /tmp/Te.win
         run: python -m unittest test_wannierberri_live -v
 
   live-kwant:
