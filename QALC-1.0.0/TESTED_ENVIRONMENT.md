@@ -26,3 +26,7 @@ The 1.0.0 wheel was built without dependency resolution, installed into an isola
 
 
 The GitHub Actions workflow defines a Python 3.10–3.13 matrix. Those hosted jobs have not yet run; only the local Python 3.13.5 environment is claimed as tested.
+
+## QALC command-line tooling branch validation — 2026-12-07
+
+The `tool/cli-entrypoint` branch adds five CLI regression tests to the 284-test 1.0.0 suite, for 289 total tests. GitHub Actions run [47753704509](https://github.com/AgentZarif/QALC/actions/runs/47753704509) completed successfully on Python 3.10, 3.11, 3.12, and 3.13. Every matrix job passed the unified regression suite and smoke-tested the installed `qalc` command with `qalc --version` and `qalc models --json`.
