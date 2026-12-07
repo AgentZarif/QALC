@@ -23,7 +23,9 @@ The Kitaev–Anderson transfer-matrix mapping and generic weak-disorder Born coe
 - `qalc_hamiltonian.py` — composable model-agnostic sparse Hamiltonians, structural validation, generalized eigenproblems, and guarded sparse/dense eigenpair solvers.
 - `qalc_integrations.py` — QALC 2.0 external-model adapters for Wannier90, Kwant, PythTB 2.x, and generic finite H/S matrices, preserving provider/basis metadata and validating Hermiticity.
 - `qalc_bundle.py` — portable, checksummed `.qalc` model bundles preserving assembled sparse matrices, optional overlap matrices, validation summaries and JSON-compatible import provenance.
-- `examples/pythtb_import_quickstart.py` — create periodic or finite PythTB models and import them into QALC.
+- `examples/pythtb_import_quickstart.py` — create periodic or finite PythTB models and import them through the Python API.
+- `examples/pythtb_cli_factory.py`, `examples/kwant_cli_factory.py` — model factories for the external-import CLI.
+- `examples/numpy_matrix_cli_quickstart.py` — create a dense H/S NPZ file for CLI import and inspection.
 - `qalc_basis.py` — explicit site-major basis ordering, orbital/spin internal states, and spin-1/2 operators.
 - `qalc_bdg.py` — explicit particle-first Nambu basis, generic BdG assembly, spinless Kitaev-chain benchmarks, and basis-aware onsite/bond spin-singlet and bond spin-triplet pairing with particle-hole and time-reversal diagnostics.
 - `qalc_superconducting_topology.py` — square-lattice spinless chiral p-wave BdG model, Bloch Chern and finite-torus Bott diagnostics, open-flake BdG local Chern marker, edge-weight analysis, seeded scalar disorder, and periodic boundary twists.
