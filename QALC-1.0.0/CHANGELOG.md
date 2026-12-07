@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.0 development — live CLI provider verification
+
+- Add end-to-end `qalc import` tests using real PythTB 2.0.2 and Kwant 1.5.0 objects returned by temporary Python model factories; each test writes and reloads a `.qalc` bundle and compares the imported matrix with the upstream Hamiltonian.
+- Add installed-command smoke checks for `qalc --version`, `qalc --help`, `qalc models --json`, `qalc import --help` and `qalc inspect --help`.
+- Expand the unified suite to 334 tests. All seven CI jobs passed in [GitHub Actions run 47770152089](https://github.com/AgentZarif/QALC/actions/runs/47770152089); the Python 3.13 suite ran 334 tests with eight optional upstream methods/classes skipped in the dependency-light environment, while dedicated jobs executed those live checks.
+
 ## 2.0.0 development — CLI import and portable-bundle inspection
 
 - Extend the installed `qalc` command with `import` providers for Wannier90, PythTB 2.x, Kwant finite systems and dense NumPy `H`/optional `S` matrices.
