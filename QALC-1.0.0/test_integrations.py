@@ -250,18 +250,23 @@ This informational WS-vector body does not match the expanded HR R list.
         with self.assertRaisesRegex(IntegrationError, "max_total_shifts"):
             parse_wannier90_wsvec(wsvec, hr, max_total_shifts=1)
 
-    def test_wsvec_rejects_inconsistent_applied_flag(self) -> None:
-        hr = parse_wannier90_hr("""Created for QALC invalid WS flag test
+    def test_wsvec_preapplied_weights_without_ws_distance_are_not_reapplied(self) -> None:
+        hr = parse_wannier90_hr("""Created for QALC preapplied degeneracy test
 1
 1
 1
 0 0 0 1 1 2.0 0.0
 """)
         wsvec = """## written with use_ws_distance=.false. write_ndegen_applied=.true.
-informational
+0 0 0 1 1
+1
+0 0 0
 """
-        with self.assertRaisesRegex(IntegrationError, "cannot set write_ndegen_applied"):
-            parse_wannier90_wsvec(wsvec, hr)
+        model = parse_wannier90_wsvec(wsvec, hr)
+        self.assertFalse(model.ws_distance_enabled)
+        self.assertTrue(model.wsvec_already_applied)
+        self.assertIsNone(model.wsvec_shifts)
+        self.assertAlmostEqual(model.bloch_hamiltonian([0.31, 0.2, 0.1])[0, 0].real, 2.0)
 
     def test_wsvec_parser_rejects_text_over_byte_limit(self) -> None:
         hr = parse_wannier90_hr("""Created for QALC WS byte test
