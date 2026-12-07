@@ -563,10 +563,6 @@ def parse_wannier90_wsvec(
             flags=re.IGNORECASE,
         )
     )
-    if already_applied and not use_ws_distance:
-        raise IntegrationError(
-            "wsvec header cannot set write_ndegen_applied=true when use_ws_distance=false"
-        )
     if already_applied:
         if not np.all(hamiltonian.degeneracies == 1):
             raise IntegrationError(
