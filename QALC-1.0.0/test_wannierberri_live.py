@@ -95,6 +95,7 @@ class LiveWannierBerriFeReferenceTests(unittest.TestCase):
 
     def test_fe_band_energies_match_wannierberri_on_matching_path(self) -> None:
         from wannierberri.evaluate_k import evaluate_k
+        from wannierberri.calculators.tabulate import Energy
         from wannierberri.grid import Grid
         from wannierberri.data_K import get_data_k_class_from_system
         from wannierberri.system import System_R
@@ -137,6 +138,7 @@ class LiveWannierBerriFeReferenceTests(unittest.TestCase):
         maximum_hermiticity_residual = 0.0
         maximum_bloch_matrix_error = 0.0
         maximum_reference_internal_error = 0.0
+        maximum_default_grouped_energy_difference = 0.0
         maximum_data_k_matrix_error = 0.0
         maximum_data_k_vs_evaluate_error = 0.0
         for index, k_point in enumerate(kpoints):
@@ -175,7 +177,20 @@ class LiveWannierBerriFeReferenceTests(unittest.TestCase):
                 maximum_data_k_matrix_error,
                 float(np.max(np.abs(data_k_matrix - reference_direct_matrix))),
             )
+            # WannierBerri's default Energy tabulator groups bands closer
+            # than degen_thresh (default 1e-4 eV) and reports the group
+            # average. Set the threshold to zero for a raw eigenvalue check.
+            raw_energy_result = evaluate_k(
+                system=reference_system,
+                k=tuple(float(x) for x in k_point),
+                calculators={"raw_energy": Energy(degen_thresh=0.0)},
+                return_single_as_dict=True,
+            )
             reference_bands = np.asarray(
+                raw_energy_result["raw_energy"].data[0],
+                dtype=np.float64,
+            ).reshape(-1)
+            default_reference_bands = np.asarray(
                 evaluate_k(
                     system=reference_system,
                     k=tuple(float(x) for x in k_point),
@@ -183,6 +198,10 @@ class LiveWannierBerriFeReferenceTests(unittest.TestCase):
                 ),
                 dtype=np.float64,
             ).reshape(-1)
+            maximum_default_grouped_energy_difference = max(
+                maximum_default_grouped_energy_difference,
+                float(np.max(np.abs(default_reference_bands - reference_bands))),
+            )
             data_k_bands = np.linalg.eigvalsh(
                 0.5 * (data_k_matrix + data_k_matrix.conj().T)
             )
@@ -213,9 +232,8 @@ class LiveWannierBerriFeReferenceTests(unittest.TestCase):
             f"max_raw_hermiticity_residual_eV={maximum_hermiticity_residual:.12g}, "
             f"max_real_space_matrix_error_eV={real_space_error:.12g}, "
             f"max_bloch_matrix_error_eV={maximum_bloch_matrix_error:.12g}, "
-            f"max_WannierBerri_internal_error_eV={maximum_reference_internal_error:.12g}, "
-            f"max_Data_K_matrix_error_eV={maximum_data_k_matrix_error:.12g}, "
-            f"max_Data_K_vs_evaluate_error_eV={maximum_data_k_vs_evaluate_error:.12g}"
+            f"max_Data_K_eigenspectrum_error_eV={maximum_data_k_vs_evaluate_error:.12g}, "
+            f"max_default_degeneracy_group_average_shift_eV={maximum_default_grouped_energy_difference:.12g}"
         )
         self.assertLess(
             maximum_error,
