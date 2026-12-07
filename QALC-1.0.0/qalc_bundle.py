@@ -162,9 +162,15 @@ def save_model_bundle(
         overlap_bytes = None if overlap_matrix is None else _sparse_npz_bytes(overlap_matrix)
         auxiliary_payloads: dict[str, tuple[str, bytes]] = {}
         auxiliary_specs: dict[str, dict[str, Any]] = {}
+        total_auxiliary_bytes = 0
         for name, array in imported.auxiliary_arrays.items():
             if not re.fullmatch(r"[a-z][a-z0-9_]{0,63}", name):
                 raise BundleError(f"invalid auxiliary array name: {name!r}")
+            total_auxiliary_bytes += int(array.nbytes)
+            if total_auxiliary_bytes > DEFAULT_MAX_UNCOMPRESSED_BYTES:
+                raise BundleError(
+                    "auxiliary arrays exceed the default 256 MiB expanded-size budget"
+                )
             member = f"auxiliary/{name}.npz"
             payload = _auxiliary_npz_bytes(array)
             auxiliary_payloads[name] = (member, payload)
@@ -293,7 +299,11 @@ def load_model_bundle(
             if manifest.get("format") != BUNDLE_FORMAT:
                 raise BundleError("file is not a QALC model bundle")
             format_version = manifest.get("format_version")
-            if format_version not in (1, BUNDLE_FORMAT_VERSION):
+            if (
+                isinstance(format_version, bool)
+                or not isinstance(format_version, int)
+                or format_version not in (1, BUNDLE_FORMAT_VERSION)
+            ):
                 raise BundleError(
                     f"unsupported QALC bundle version: {format_version!r}"
                 )
@@ -312,6 +322,7 @@ def load_model_bundle(
             if format_version == 1 and "auxiliary_arrays" in manifest:
                 raise BundleError("version-1 bundles cannot declare auxiliary arrays")
             auxiliary_files: dict[str, dict[str, Any]] = {}
+            total_auxiliary_expanded_bytes = 0
             for name, descriptor in auxiliary_manifest.items():
                 if not isinstance(name, str) or not re.fullmatch(
                     r"[a-z][a-z0-9_]{0,63}", name
@@ -332,6 +343,28 @@ def load_model_bundle(
                 dtype = descriptor.get("dtype")
                 if not isinstance(dtype, str) or len(dtype) > 32:
                     raise BundleError(f"invalid auxiliary array dtype for {name!r}")
+                try:
+                    dtype_object = np.dtype(dtype)
+                except TypeError as exc:
+                    raise BundleError(
+                        f"invalid auxiliary array dtype for {name!r}"
+                    ) from exc
+                if dtype_object.kind not in "iufc":
+                    raise BundleError(
+                        f"auxiliary array {name!r} must have a real or complex numeric dtype"
+                    )
+                estimated_bytes = int(dtype_object.itemsize)
+                for dimension in shape:
+                    estimated_bytes *= dimension
+                    if estimated_bytes > int(max_uncompressed_bytes):
+                        raise BundleError(
+                            f"auxiliary array {name!r} exceeds max_uncompressed_bytes"
+                        )
+                total_auxiliary_expanded_bytes += estimated_bytes
+                if total_auxiliary_expanded_bytes > int(max_uncompressed_bytes):
+                    raise BundleError(
+                        "auxiliary arrays collectively exceed max_uncompressed_bytes"
+                    )
                 digest = descriptor.get("sha256")
                 if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
                     raise BundleError(f"invalid auxiliary array checksum for {name!r}")
