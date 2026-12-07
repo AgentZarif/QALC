@@ -6,7 +6,7 @@
 - Compare all 18 raw bands at 37 points sampled from the exact Wannier90 path; the maximum QALC–WannierBerri eigenvalue difference is 6.03961325396e-14 eV. The weighted real-space hoppings and directly interpolated Bloch matrices match at printed precision, with a maximum raw Hermiticity residual of 7.1607233461e-15 eV.
 - Account for WannierBerri's default near-degeneracy grouping (1e-4 eV) by setting `Energy(degen_thresh=0)` for the raw eigenvalue check; report the default group-average shift separately instead of mistaking it for a solver mismatch.
 - Keep WannierBerri and Numba isolated to the dedicated optional integration job; neither becomes a QALC runtime dependency.
-- All nine CI jobs passed in [GitHub Actions run 47801732009](https://github.com/AgentZarif/QALC/actions/runs/47801732009); Python 3.13 passed 361 tests (10 optional checks skipped in the dependency-light matrix), and the wheel/sdist packaging checks passed.
+- All nine CI jobs passed in [GitHub Actions run 47802071881](https://github.com/AgentZarif/QALC/actions/runs/47802071881); Python 3.13 passed 361 tests (10 optional checks skipped in the dependency-light matrix), and the wheel/sdist packaging checks passed.
 
 ## 2.0.0 development — Wannier90 combined TB and QALC bundle v2
 
