@@ -40,6 +40,7 @@ import test_anderson_perturbation
 import test_integrations
 import test_bundle
 import test_kwant_live
+import test_real_wannier90
 import test_stage14_audit
 import test_stage15_audit
 import test_stage16_disorder_finite_size
@@ -260,6 +261,7 @@ def _build_unified_suite() -> unittest.TestSuite:
         test_integrations,
         test_bundle,
         test_kwant_live,
+        test_real_wannier90,
         test_stage14_audit,
         test_stage15_audit,
         test_stage16_disorder_finite_size,
