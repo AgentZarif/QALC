@@ -213,6 +213,7 @@ Read [Scientific scope and limitations](docs/SCIENTIFIC_SCOPE.md) and the comple
 
 - [API reference](docs/API.md)
 - [QALC 2.0.0 interoperability roadmap](docs/ROADMAP_2.0.md)
+- [Preliminary QALC 2.0.0 release audit](docs/RELEASE_AUDIT_2.0.0.md)
 - [External model integration guide](docs/EXTERNAL_INTEGRATIONS.md)
 - [Portable model bundles](docs/MODEL_BUNDLE.md)
 - [Hamiltonian core](docs/HAMILTONIAN_CORE.md)
