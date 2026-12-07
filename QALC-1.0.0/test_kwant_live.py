@@ -1,0 +1,74 @@
+"""Live integration tests against the real Kwant package.
+
+These tests are skipped in the minimal QALC environment and run in the dedicated
+CI job that installs Kwant from conda-forge.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import unittest
+
+import numpy as np
+
+from qalc_integrations import from_kwant
+
+
+KWANT_AVAILABLE = importlib.util.find_spec("kwant") is not None
+
+
+@unittest.skipUnless(KWANT_AVAILABLE, "optional Kwant package is not installed")
+class LiveKwantIntegrationTests(unittest.TestCase):
+    def test_imports_real_finalized_chain_and_matches_analytic_spectrum(self) -> None:
+        import kwant
+
+        lattice = kwant.lattice.chain(norbs=1)
+        builder = kwant.Builder()
+        builder[lattice(0)] = 0.3
+        builder[lattice(1)] = -0.2
+        builder[lattice.neighbors()] = -1.0
+        finalized = builder.finalized()
+
+        imported = from_kwant(finalized, name="two-site Kwant chain")
+
+        expected_matrix = np.asarray(
+            [[0.3, -1.0], [-1.0, -0.2]],
+            dtype=np.complex128,
+        )
+        expected_spectrum = np.linalg.eigvalsh(expected_matrix)
+        actual_matrix = imported.hamiltonian.assemble(format="dense")
+        actual_spectrum = imported.hamiltonian.eigenpairs(k=2).eigenvalues
+
+        self.assertTrue(imported.validation.valid)
+        self.assertEqual(imported.metadata["provider"], "Kwant")
+        self.assertEqual(imported.metadata["orbitals_per_site"], [1, 1])
+        np.testing.assert_allclose(actual_matrix, expected_matrix, atol=1e-13)
+        np.testing.assert_allclose(actual_spectrum, expected_spectrum, atol=1e-12)
+        self.assertEqual(imported.hamiltonian.dimension, 2)
+
+    def test_real_kwant_multi_orbital_site_layout_is_retained(self) -> None:
+        import kwant
+        import tinyarray
+
+        lattice = kwant.lattice.chain(norbs=2)
+        builder = kwant.Builder()
+        onsite = tinyarray.array([[0.1, 0.2], [0.2, -0.1]])
+        hopping = tinyarray.array([[-1.0, 0.0], [0.0, -0.5]])
+        builder[lattice(0)] = onsite
+        builder[lattice(1)] = onsite
+        builder[lattice.neighbors()] = hopping
+        finalized = builder.finalized()
+
+        imported = from_kwant(finalized)
+
+        self.assertTrue(imported.validation.valid)
+        self.assertEqual(imported.metadata["orbitals_per_site"], [2, 2])
+        self.assertEqual(imported.hamiltonian.dimension, 4)
+        self.assertEqual(
+            imported.hamiltonian.assemble().shape,
+            (4, 4),
+        )
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
