@@ -182,6 +182,62 @@ class QALCCLITests(unittest.TestCase):
             self.assertEqual(imported.metadata["parameters"]["coupling"], 0.15)
 
 
+    def test_wannier90_cli_import_accepts_wsvec_and_saves_provenance(self) -> None:
+        hr_text = """Created by CLI WSVEC test
+2
+1
+1
+0 0 0 1 1 1.0 0.0
+0 0 0 1 2 0.5 0.0
+0 0 0 2 1 0.5 0.0
+0 0 0 2 2 2.0 0.0
+"""
+        wsvec_text = """## written with use_ws_distance=.true.
+0 0 0 1 1
+1
+0 0 0
+0 0 0 1 2
+2
+0 0 0
+1 0 0
+0 0 0 2 1
+2
+0 0 0
+-1 0 0
+0 0 0 2 2
+1
+0 0 0
+"""
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            hr_path = root / "seed_hr.dat"
+            wsvec_path = root / "seed_wsvec.dat"
+            bundle_path = root / "wsvec.qalc"
+            hr_path.write_text(hr_text, encoding="utf-8")
+            wsvec_path.write_text(wsvec_text, encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = qalc_cli.main([
+                    "import",
+                    "--provider", "wannier90",
+                    "--input", str(hr_path),
+                    "--wsvec", str(wsvec_path),
+                    "--k-point", "0.25,0,0",
+                    "--output", str(bundle_path),
+                ])
+            self.assertEqual(code, 0)
+            imported = load_model_bundle(bundle_path)
+        self.assertTrue(imported.metadata["wsvec_file_used"])
+        self.assertTrue(imported.metadata["ws_distance_enabled"])
+        self.assertIn("number_of_WS_shifts", imported.metadata["bloch_convention"])
+        np.testing.assert_allclose(
+            imported.hamiltonian.assemble(format="dense"),
+            np.asarray(
+                [[1.0, 0.25 + 0.25j], [0.25 - 0.25j, 2.0]],
+                dtype=np.complex128,
+            ),
+            atol=1e-14,
+        )
+
     def test_wannier90_import_saves_one_validated_bloch_matrix(self) -> None:
         hr_text = """Created by CLI test
 1
