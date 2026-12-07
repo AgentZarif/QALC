@@ -10,6 +10,7 @@ from __future__ import annotations
 import importlib.util
 import os
 from pathlib import Path
+import tempfile
 import unittest
 
 import numpy as np
@@ -468,6 +469,62 @@ class LiveWannierBerriTeReferenceTests(unittest.TestCase):
             expected_nrpts=195,
             material="Te",
         )
+
+    def test_te_bundle_roundtrip_preserves_real_position_arrays(self) -> None:
+        from qalc_bundle import load_model_bundle, save_model_bundle
+
+        qalc_tb = read_wannier90_tb(self.tb_path)
+        self.assertEqual(qalc_tb.hamiltonian.num_wann, 24)
+        self.assertEqual(qalc_tb.hamiltonian.nrpts, 195)
+        imported = qalc_tb.to_qalc([0.0, 0.0, 0.0])
+
+        with tempfile.TemporaryDirectory() as temporary:
+            bundle_path = Path(temporary) / "te-real-material.qalc"
+            save_model_bundle(imported, bundle_path)
+            self.assertTrue(bundle_path.is_file())
+            loaded = load_model_bundle(bundle_path)
+
+            self.assertEqual(loaded.metadata["source_format"], "seedname_tb.dat")
+            self.assertEqual(
+                loaded.metadata["position_operator"]["source_convention"],
+                "Wannier90 convention II",
+            )
+            self.assertEqual(
+                loaded.metadata["position_operator"]["length_unit"],
+                "Angstrom",
+            )
+            np.testing.assert_allclose(
+                loaded.metadata["lattice_vectors_cartesian_angstrom"],
+                qalc_tb.lattice_vectors_angstrom,
+                atol=0.0,
+            )
+            np.testing.assert_array_equal(
+                loaded.auxiliary_arrays["position_operator_real_space_angstrom"],
+                qalc_tb.position_matrices_angstrom,
+            )
+            np.testing.assert_array_equal(
+                loaded.auxiliary_arrays["position_operator_r_vectors"],
+                qalc_tb.hamiltonian.r_vectors,
+            )
+            np.testing.assert_allclose(
+                loaded.hamiltonian.assemble(format="dense"),
+                imported.hamiltonian.assemble(format="dense"),
+                rtol=0.0,
+                atol=1.0e-13,
+            )
+
+            roundtrip_bloch = (
+                loaded.auxiliary_arrays["position_operator_real_space_angstrom"]
+                / qalc_tb.hamiltonian.degeneracies[:, None, None, None]
+            )
+            self.assertEqual(roundtrip_bloch.shape, (195, 3, 24, 24))
+            print(
+                "Real Te QALC bundle round-trip: "
+                f"bundle_bytes={bundle_path.stat().st_size}, "
+                f"position_array_shape={roundtrip_bloch.shape}, "
+                f"position_array_bytes={roundtrip_bloch.nbytes}, "
+                f"hamiltonian_dimension={loaded.hamiltonian.dimension}"
+            )
 
     def test_te_band_energies_match_wannierberri_on_matching_path(self) -> None:
         from wannierberri.data_K import get_data_k_class_from_system
