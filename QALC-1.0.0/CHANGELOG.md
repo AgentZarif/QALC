@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.0 development — bounded WSVEC translation storage
+
+- Add a 1,000,000-total-shift default limit to the Wannier90 WSVEC parser, retaining the existing per-element cap of eight. Check the number of HR matrix elements before building the record-key map and reject an over-budget accumulated shift count before allocating the shift group.
+- Expose the total limit through the Python `max_total_shifts` argument and CLI `--max-wsvec-shifts`; add parser- and CLI-level failure tests.
+- All eight CI jobs passed in [GitHub Actions run 47777967302](https://github.com/AgentZarif/QALC/actions/runs/47777967302). The Python 3.10–3.13 matrix passed 344 tests (9 optional upstream checks skipped in the dependency-light matrix), and both Wannier90 reference datasets and the packaging job passed.
+
 ## 2.0.0 development — WSVEC CLI and Python quickstart coverage
 
 - Add a CLI regression test for `qalc import --provider wannier90 --wsvec`, saving and reloading a bundle with the corrected matrix and WSVEC provenance.
