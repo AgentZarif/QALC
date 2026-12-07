@@ -130,7 +130,7 @@ The resulting `.qalc` bundle uses file-format version 2 and saves position matri
 
 The CLI exposes `qalc import --provider wannier90_tb`; the documented Python quickstart is executed against a writer-compatible TB/WSVEC fixture and its bundle is reloaded. The dedicated live Wannier90 job now also fetches the real `Fe_tb.dat` file from the pinned upstream tutorial snapshot `1ea0739ca792092de14d492fe035a7f251c5f8d6`, verifies Git blob `c8dd2b86d14e2910e03c2084582b7eb011bcff56`, and checks the imported 18-orbital, 27-R model, lattice vectors, Gamma-point Hamiltonian diagonals (34.3117707596 and 15.345036564 eV), and x-position matrix element (-0.58700089436 Angstrom). This real-file test is complemented by an independent-reader spectral cross-check, documented below; it does not claim independent DFT or experimental accuracy.
 
-All eight jobs passed in [GitHub Actions run 47794883913](https://github.com/AgentZarif/QALC/actions/runs/47794883913). The Python 3.10–3.13 suite ran **361 tests** (10 optional live checks skipped in the dependency-light matrix). Dedicated live jobs passed Kwant 1.5.0, PythTB 2.0.2, silicon (8 bands/190 k-points), LaCoO3/WSVEC (1 band/371 k-points), and the real Fe combined-TB parser check. The package job verified 325 sdist entries and 45 wheel entries, then installed and smoke-tested both distributions.
+All eight jobs passed in [GitHub Actions run 47794883913](https://github.com/AgentZarif/QALC/actions/runs/47794883913). The Python 3.10–3.13 suite ran **362 tests** (10 optional live checks skipped in the dependency-light matrix). Dedicated live jobs passed Kwant 1.5.0, PythTB 2.0.2, silicon (8 bands/190 k-points), LaCoO3/WSVEC (1 band/371 k-points), and the real Fe combined-TB parser check. The package job verified 325 sdist entries and 45 wheel entries, then installed and smoke-tested both distributions.
 
 
 
@@ -140,4 +140,13 @@ The dedicated live job installs WannierBerri 26.11 and reads the same checksum-p
 
 Results: maximum QALC–WannierBerri raw eigenvalue error **6.03961325396e-14 eV**; maximum raw Hermiticity residual **7.1607233461e-15 eV**; weighted real-space hopping and directly assembled Bloch matrices match at printed precision (maximum difference **0 eV**); WannierBerri `Data_K` matrix/eigenspectrum checks are within 8.52651282912e-14 eV. This establishes a strong reader/interpolation consistency check on the same TB model, not an independent DFT or experimental benchmark.
 
-All **nine** jobs passed in [GitHub Actions run 47802071881](https://github.com/AgentZarif/QALC/actions/runs/47802071881). The Python 3.10–3.13 regression matrix reports 361 tests with 10 optional checks skipped in the dependency-light environment; dedicated live jobs ran the upstream checks, and the package job verified 325 source-distribution entries and 45 wheel entries, installed both distributions in isolated environments, and smoke-tested the CLI.
+All **nine** jobs passed in [GitHub Actions run 47804223785](https://github.com/AgentZarif/QALC/actions/runs/47804223785). The Python 3.10–3.13 regression matrix reports 361 tests with 10 optional checks skipped in the dependency-light environment; dedicated live jobs ran the upstream checks, and the package job verified 325 source-distribution entries and 45 wheel entries, installed both distributions in isolated environments, and smoke-tested the CLI.
+
+
+## QALC 2.0 Fe Bloch position-operator cross-check — 2026-12-07
+
+The pinned Fe `Fe_tb.dat` file was read independently by QALC and WannierBerri 26.11 in the source file's native convention II (`convention_II_to_I=False`). The comparison covers all three Cartesian position-operator components, all 27 real-space R blocks, and 37 k-points from the matching `Fe.win` path.
+
+Results: maximum real-space position-matrix difference **0 Angstrom** at printed precision; maximum difference between the direct Bloch Fourier sums **5.55111773712e-16 Angstrom**; maximum difference between Hermitian-projected Bloch matrices **5.55111512313e-16 Angstrom**. The raw convention-II Bloch sum has an anti-Hermitian residual as large as **0.138875428406 Angstrom**. WannierBerri projects the AA matrix onto its Hermitian part before use; QALC now follows that convention by default, while `position_operator_bloch(k, hermitian=False)` returns the raw sum for diagnostics. The stored real-space data are not altered by the projection.
+
+All nine jobs passed in [GitHub Actions run 47804223785](https://github.com/AgentZarif/QALC/actions/runs/47804223785). The Python 3.10–3.13 suite ran **362 tests** (10 optional checks skipped in the dependency-light matrix); live WannierBerri, Wannier90, Kwant and PythTB checks and wheel/sdist packaging all passed.
