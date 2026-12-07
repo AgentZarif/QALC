@@ -412,6 +412,126 @@ def read_wannier90_hr(
     )
 
 
+def from_pythtb(
+    model: Any,
+    *,
+    k_point: Any = None,
+    params: Mapping[str, Any] | None = None,
+    name: str = "PythTB Hamiltonian",
+    hermiticity_tolerance: float = 1.0e-10,
+) -> ImportedHamiltonian:
+    """Import a PythTB 2.x TBModel Bloch Hamiltonian or finite Hamiltonian.
+
+    For periodic models, supply one reduced-coordinate k-point. For a finite
+    zero-dimensional PythTB model, omit k_point. PythTB's convention-I orbital
+    position phases are retained exactly as produced by the upstream model.
+    Spin indices are flattened into the QALC matrix basis.
+
+    PythTB is optional; the adapter only calls the public TBModel.hamiltonian
+    method and does not import PythTB itself.
+    """
+    method = getattr(model, "hamiltonian", None)
+    if not callable(method):
+        raise IntegrationError(
+            "model must provide a callable PythTB 2.x hamiltonian method"
+        )
+    if params is not None and not isinstance(params, Mapping):
+        raise IntegrationError("params must be a mapping or None")
+    if not math.isfinite(float(hermiticity_tolerance)) or hermiticity_tolerance < 0.0:
+        raise IntegrationError("hermiticity_tolerance must be finite and non-negative")
+
+    call_kwargs: dict[str, Any] = {"flatten_spin_axis": True}
+    reduced_k: list[float] | None = None
+    if k_point is not None:
+        raw_k = np.asarray(k_point)
+        if np.iscomplexobj(raw_k):
+            raise IntegrationError("PythTB k_point must be real-valued")
+        try:
+            k = np.asarray(raw_k, dtype=np.float64)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise IntegrationError("PythTB k_point must be a finite one-dimensional vector") from exc
+        if k.ndim != 1 or k.size < 1 or not np.all(np.isfinite(k)):
+            raise IntegrationError("PythTB k_point must be a finite one-dimensional vector")
+        reduced_k = [float(value) for value in k]
+        call_kwargs["k_pts"] = k.reshape(1, -1)
+
+    clean_params: dict[str, Any] = {}
+    if params is not None:
+        for key, value in params.items():
+            if not isinstance(key, str) or not key:
+                raise IntegrationError("PythTB parameter names must be non-empty strings")
+            if not np.isscalar(value) or isinstance(value, (str, bytes, bool, np.bool_)):
+                raise IntegrationError(
+                    f"PythTB parameter {key!r} must be a finite numeric scalar; "
+                    "parameter sweeps are not supported by this single-matrix adapter"
+                )
+            try:
+                numeric = float(value)
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise IntegrationError(
+                    f"PythTB parameter {key!r} must be a finite numeric scalar"
+                ) from exc
+            if not math.isfinite(numeric):
+                raise IntegrationError(
+                    f"PythTB parameter {key!r} must be finite"
+                )
+            clean_params[key] = numeric
+    call_kwargs.update(clean_params)
+
+    try:
+        raw_matrix = method(**call_kwargs)
+    except TypeError as exc:
+        raise IntegrationError(
+            "PythTB model.hamiltonian must support k_pts, flatten_spin_axis, "
+            "and the supplied scalar model parameters"
+        ) from exc
+    except Exception as exc:
+        raise IntegrationError(f"PythTB failed to construct its Hamiltonian: {exc}") from exc
+
+    try:
+        array = np.asarray(raw_matrix, dtype=np.complex128)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise IntegrationError("PythTB returned a non-numeric Hamiltonian array") from exc
+    if k_point is not None:
+        if array.ndim != 3 or array.shape[0] != 1:
+            raise IntegrationError(
+                "PythTB returned an unexpected shape for one k-point; "
+                "parameter sweeps or unflattened spin axes are not supported"
+            )
+        matrix = array[0]
+    else:
+        matrix = array
+    if matrix.ndim != 2 or matrix.shape[0] < 1 or matrix.shape[0] != matrix.shape[1]:
+        raise IntegrationError(
+            "PythTB must return one square matrix; specify scalar parameters and one k-point"
+        )
+    if not np.all(np.isfinite(matrix.real)) or not np.all(np.isfinite(matrix.imag)):
+        raise IntegrationError("PythTB Hamiltonian contains non-finite values")
+
+    metadata = {
+        "provider": "PythTB",
+        "source_type": type(model).__name__,
+        "source_api": "TBModel.hamiltonian (PythTB 2.x)",
+        "energy_unit": "defined by the source model; not inferred or converted",
+        "basis_order": "PythTB orbital order; spin flattened into orbital indices",
+        "bloch_convention": (
+            "PythTB tight-binding convention I, including orbital-position phases"
+        ),
+        "k_point_reduced": reduced_k,
+        "parameters": clean_params,
+        "geometry": "PythTB lattice and orbital positions not serialized by this adapter",
+        "boundary_conditions": (
+            "PythTB model geometry retained only through the evaluated matrix"
+        ),
+    }
+    return _wrap_external_matrix(
+        matrix,
+        name=name,
+        metadata=metadata,
+        tolerance=float(hermiticity_tolerance),
+    )
+
+
 def from_kwant(
     system: Any,
     *,
@@ -507,4 +627,5 @@ __all__ = [
     "from_kwant",
     "parse_wannier90_hr",
     "read_wannier90_hr",
+    "from_pythtb",
 ]
