@@ -139,8 +139,27 @@ class LiveWannierBerriFeReferenceTests(unittest.TestCase):
 
         reference_grid = Grid(system=reference_system, NK=1, NKFFT=1)
         data_k_class = get_data_k_class_from_system(reference_system)
+        # The default WannierBerri reader converts convention II to I by
+        # subtracting the R=0 diagonal position vectors from AA_R.
+        reference_system_i = System_R.from_tb_dat(
+            str(self.tb_path),
+            silent=True,
+            chk=False,
+            berry=True,
+            convention_II_to_I=True,
+        )
+        reference_grid_i = Grid(system=reference_system_i, NK=1, NKFFT=1)
+        qalc_centers = qalc_tb.wannier_centers_cart_angstrom()
+        reference_centers = np.asarray(
+            reference_system_i.wannier_centers_cart,
+            dtype=np.float64,
+        )
+        maximum_center_error = float(
+            np.max(np.abs(qalc_centers - reference_centers))
+        )
         maximum_raw_bloch_error = 0.0
         maximum_hermitian_bloch_error = 0.0
+        maximum_convention_i_bloch_error = 0.0
         maximum_qalc_raw_hermiticity_residual = 0.0
         maximum_qalc_hermitian_residual = 0.0
         for k_point in kpoints:
@@ -176,6 +195,27 @@ class LiveWannierBerriFeReferenceTests(unittest.TestCase):
                 maximum_hermitian_bloch_error,
                 hermitian_error,
             )
+
+            qalc_position_k_i = qalc_tb.position_operator_bloch(
+                k_point,
+                convention_ii_to_i=True,
+            )
+            reference_data_k_i = get_data_k_class_from_system(reference_system_i)(
+                system=reference_system_i,
+                grid=reference_grid_i,
+                dK=tuple(float(x) for x in k_point),
+            )
+            reference_position_k_i = np.asarray(
+                reference_data_k_i.get_k_mat("AA", hermitian=True),
+                dtype=np.complex128,
+            )[0].transpose(2, 0, 1)
+            convention_i_error = float(
+                np.max(np.abs(qalc_position_k_i - reference_position_k_i))
+            )
+            maximum_convention_i_bloch_error = max(
+                maximum_convention_i_bloch_error,
+                convention_i_error,
+            )
             raw_residual = float(
                 np.max(
                     np.abs(
@@ -207,12 +247,16 @@ class LiveWannierBerriFeReferenceTests(unittest.TestCase):
             f"max_real_space_error_A={maximum_real_space_error:.12g}, "
             f"max_raw_bloch_error_A={maximum_raw_bloch_error:.12g}, "
             f"max_hermitian_bloch_error_A={maximum_hermitian_bloch_error:.12g}, "
+            f"max_center_error_A={maximum_center_error:.12g}, "
+            f"max_convention_i_bloch_error_A={maximum_convention_i_bloch_error:.12g}, "
             f"max_raw_hermiticity_residual_A={maximum_qalc_raw_hermiticity_residual:.12g}, "
             f"max_projected_hermiticity_residual_A={maximum_qalc_hermitian_residual:.12g}"
         )
         self.assertLess(maximum_real_space_error, 1.0e-12)
         self.assertLess(maximum_raw_bloch_error, 1.0e-10)
         self.assertLess(maximum_hermitian_bloch_error, 1.0e-10)
+        self.assertLess(maximum_center_error, 1.0e-10)
+        self.assertLess(maximum_convention_i_bloch_error, 1.0e-10)
         self.assertLess(maximum_qalc_hermitian_residual, 1.0e-12)
         self.assertGreater(maximum_qalc_raw_hermiticity_residual, 1.0e-3)
 
