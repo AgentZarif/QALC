@@ -34,6 +34,8 @@ Core matrix member names are fixed; auxiliary array members must match the manif
 
 Hamiltonian values, optional overlap data, model name, JSON-compatible import metadata and declared auxiliary arrays are preserved. This includes the source provider, units where known, basis-order notes, parameter values and omissions recorded by the adapter. Wannier90 TB imports retain lattice vectors in metadata and the position-operator components plus R vectors in auxiliary arrays.
 
+For a WSVEC-corrected Wannier90 TB import, the auxiliary members also retain the per-(R,m,n) integer shift vectors and their counts, so the position-operator interpolation convention can be reconstructed after the source files are no longer available.
+
 The bundle does not recreate an upstream Wannier90 or Kwant object, reconstruct geometry not supplied to QALC, or infer missing units, orbital centres, boundary conditions, lead definitions or physical observables. Lattice vectors and position matrices are retained only when an adapter explicitly supplies them. A single imported Wannier90 Bloch matrix remains a single-k-point matrix after bundling; it does not become a full Brillouin-zone model.
 
 The saved validation report is provenance. Loading recomputes validation from the stored matrices and does not trust the saved report as proof.
