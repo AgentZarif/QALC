@@ -43,6 +43,7 @@ py-modules = [
   "main_api",
   "qalc_core",
   "qalc_hamiltonian",
+  "qalc_integrations",
   "qalc_modeling",
   "qalc_basis",
   "qalc_physics",
