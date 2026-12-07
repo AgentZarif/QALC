@@ -259,6 +259,36 @@ class Wannier90ParserTests(unittest.TestCase):
             float(np.max(np.abs(raw - raw.swapaxes(-1, -2).conj()))),
             1.0e-3,
         )
+
+        centers = model.wannier_centers_cart_angstrom()
+        np.testing.assert_allclose(
+            centers,
+            np.asarray([[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]]),
+            atol=1e-14,
+        )
+        convention_i = model.position_operator_bloch(
+            [0.0, 0.0, 0.0],
+            convention_ii_to_i=True,
+        )
+        expected_convention_i = projected.copy()
+        diagonal = np.arange(2)
+        for axis in range(3):
+            expected_convention_i[axis, diagonal, diagonal] -= centers[:, axis]
+        np.testing.assert_allclose(
+            convention_i,
+            expected_convention_i,
+            atol=1e-14,
+        )
+        np.testing.assert_allclose(
+            convention_i,
+            convention_i.swapaxes(-1, -2).conj(),
+            atol=1e-14,
+        )
+        with self.assertRaisesRegex(IntegrationError, "convention_ii_to_i must be boolean"):
+            model.position_operator_bloch(
+                [0.0, 0.0, 0.0],
+                convention_ii_to_i="yes",
+            )
         with self.assertRaisesRegex(IntegrationError, "hermitian must be boolean"):
             model.position_operator_bloch(
                 [0.0, 0.0, 0.0],
