@@ -71,7 +71,13 @@ QALC can import one Wannier90 Bloch matrix, a PythTB model matrix, a finalized K
 qalc import --provider wannier90 --input silicon_hr.dat --k-point 0,0,0 --output silicon-Gamma.qalc
 ```
 
-The k-point is in reduced reciprocal coordinates. One `seedname_hr.dat` file supplies the Hamiltonian and the requested k-point selects the single Bloch matrix saved in the bundle.
+The k-point is in reduced reciprocal coordinates. One `seedname_hr.dat` file supplies the Hamiltonian and the requested k-point selects the single Bloch matrix saved in the bundle. For Wannier90 runs using Wigner-Seitz distance interpolation, pass the matching `seedname_wsvec.dat` with `--wsvec`:
+
+```bash
+qalc import --provider wannier90 --input lco_hr.dat --wsvec lco_wsvec.dat --k-point 0.25,-0.25,0.25 --output outputs/lco-k.qalc
+```
+
+When `write_ndegen_applied=.true.` appears in the WSVEC header, QALC records that the shifts are already folded into HR and does not apply them again.
 
 ### PythTB and Kwant
 
