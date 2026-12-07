@@ -55,6 +55,7 @@ class Wannier90HR:
     ws_distance_enabled: bool | None = None
     wsvec_already_applied: bool = False
     wsvec_source_path: str | None = None
+    wsvec_supplied: bool = False
 
     def __post_init__(self) -> None:
         if isinstance(self.num_wann, (bool, np.bool_)) or not isinstance(
@@ -91,6 +92,8 @@ class Wannier90HR:
             raise IntegrationError("R vectors must be unique")
         if not isinstance(self.wsvec_already_applied, (bool, np.bool_)):
             raise IntegrationError("wsvec_already_applied must be boolean")
+        if not isinstance(self.wsvec_supplied, (bool, np.bool_)):
+            raise IntegrationError("wsvec_supplied must be boolean")
         if self.ws_distance_enabled is not None and not isinstance(
             self.ws_distance_enabled, (bool, np.bool_)
         ):
@@ -144,6 +147,7 @@ class Wannier90HR:
         if self.ws_distance_enabled is not None:
             object.__setattr__(self, "ws_distance_enabled", bool(self.ws_distance_enabled))
         object.__setattr__(self, "wsvec_already_applied", bool(self.wsvec_already_applied))
+        object.__setattr__(self, "wsvec_supplied", bool(self.wsvec_supplied))
         if self.wsvec_source_path is not None:
             object.__setattr__(self, "wsvec_source_path", str(self.wsvec_source_path))
 
@@ -231,6 +235,7 @@ class Wannier90HR:
                 else "sum_R exp(+2 pi i k.R) H(R) / ndegen(R)"
             ),
             "ws_distance_enabled": self.ws_distance_enabled,
+            "wsvec_file_supplied": self.wsvec_supplied,
             "wsvec_file_used": (
                 self.wsvec_shifts is not None or self.wsvec_already_applied
             ),
@@ -579,6 +584,7 @@ def parse_wannier90_wsvec(
             ws_distance_enabled=use_ws_distance,
             wsvec_already_applied=True,
             wsvec_source_path=source_path,
+            wsvec_supplied=True,
         )
 
     expected_keys = {
@@ -695,6 +701,7 @@ def parse_wannier90_wsvec(
         wsvec_shifts=ordered_shifts if use_ws_distance else None,
         ws_distance_enabled=use_ws_distance,
         wsvec_source_path=source_path,
+        wsvec_supplied=True,
     )
 
 
