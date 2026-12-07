@@ -106,7 +106,7 @@ qalc import --provider matrix --input external-model.npz --metadata model-metada
 
 The CLI checks the ZIP member list and total expanded array size before NumPy loads the matrices. The default expanded-size limit is 256 MiB; use `--max-uncompressed-bytes` to set a different positive limit deliberately.
 
-The optional metadata file must contain a JSON object. The optional `--params` argument supplies scalar parameter metadata. When `S` is present, the bundle preserves the generalized eigenproblem `H c = E S c`. The importer preflights the ZIP member list and expanded size before NumPy loads arrays; the default expanded-size limit is 256 MiB and can be changed with `--max-uncompressed-bytes`.
+The optional metadata file must contain a JSON object. The optional `--params` argument supplies scalar parameter metadata. When `S` is present, the bundle preserves the generalized eigenproblem `H c = E S c`.
 
 ### Inspect a saved bundle
 
