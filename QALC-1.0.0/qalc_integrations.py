@@ -231,7 +231,9 @@ class Wannier90HR:
                 else "sum_R exp(+2 pi i k.R) H(R) / ndegen(R)"
             ),
             "ws_distance_enabled": self.ws_distance_enabled,
-            "wsvec_file_used": self.wsvec_source_path is not None,
+            "wsvec_file_used": (
+                self.wsvec_shifts is not None or self.wsvec_already_applied
+            ),
             "wsvec_source_path": self.wsvec_source_path,
             "wsvec_already_applied": self.wsvec_already_applied,
             "energy_unit": "eV",
