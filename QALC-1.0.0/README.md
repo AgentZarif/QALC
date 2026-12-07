@@ -36,6 +36,7 @@ The Kitaev–Anderson transfer-matrix mapping and generic weak-disorder Born coe
 - `clusters.py`, `stage6_sweep.py` — idealized Mackay icosahedra, Peierls-field model, and finite-cluster sweep.
 - `surface_topology.py`, `stage6_surface_sweep.py` — outer-surface triangulation and a discrete spinor-line-bundle Chern calculation.
 - `main_api.py` — local FastAPI endpoints (`/health`, `/simulate`).
+- `qalc_cli.py` — installed `qalc` command for model discovery, validated simulations, and local API startup.
 - `stage7_figures.py` — generation of the four consolidated figures.
 - `stage11_statistical_audit.py` — auditable Stage 11 post-processing of disorder ensembles, finite-size crossings, uncertainty CSVs/JSON, and figures.
 - `stage12_transfer_matrix.py` — reproducible Stage 12 transfer-matrix localization sweeps, CSV/JSON outputs, and figures.
@@ -72,7 +73,17 @@ python -m pip install -e .
 
 If you do not need editable installation, the source files can be run directly from the project directory after installing `requirements.txt`.
 
-### 2. Run the tests
+### 2. Use the command-line tool
+
+After installing QALC with `python -m pip install -e .`, run `qalc models` to list the supported models. A first simulation is:
+
+```bash
+qalc run --model periodic_chain --n-sites 16 --steps 100 --dt 0.05
+```
+
+Use `--output outputs/chain.json` to save the strict-JSON result, or `--request path/to/request.json` to load a complete request (explicit CLI options override file values). Start the local API with `qalc serve`. See [the CLI guide](docs/CLI.md) for details and safety scope.
+
+### 3. Run the tests
 
 ```bash
 python test_qalc.py
@@ -96,7 +107,7 @@ OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python test_qalc.py
 
 The unified regression suite contains 284 tests (including the Stage 20 audit additions). Local source, archive, and wheel checks are recorded in `TESTED_ENVIRONMENT.md` and `docs/RELEASE_AUDIT_1.0.0.md`. The hosted GitHub Actions Python 3.10–3.13 matrix is configured but has not yet run; cross-version CI therefore remains an explicit post-publication check. The optional `acceleration` extra installs Numba for the Stage 20 weak-disorder benchmark; the NumPy fallback remains available without it. Dependency ranges are bounded by major version in `requirements.txt` and `pyproject.toml`. Test results are a reproducibility record for this release, not a guarantee for every Python, BLAS, operating-system, or dependency combination.
 
-### 3. Start the API
+### 4. Start the API
 
 ```bash
 uvicorn main_api:app --host 127.0.0.1 --port 8000
@@ -117,7 +128,7 @@ curl -X POST http://127.0.0.1:8000/simulate \
 
 See [API reference](docs/API.md) for model choices, parameters, units, and example payloads. The service binds to localhost above; do not expose it publicly without adding authentication, rate limiting, deployment hardening, and resource controls.
 
-### 4. Reproduce figures and sweeps
+### 5. Reproduce figures and sweeps
 
 ```bash
 python stage7_figures.py
@@ -202,6 +213,7 @@ Read [Scientific scope and limitations](docs/SCIENTIFIC_SCOPE.md) and the comple
 ## Project documentation
 
 - [API reference](docs/API.md)
+- [Command-line interface](docs/CLI.md)
 - [Hamiltonian core](docs/HAMILTONIAN_CORE.md)
 - [Geometry and model building](docs/GEOMETRY_MODELING.md)
 - [Basis and block Hamiltonians](docs/BASIS_BLOCK_MODELING.md)
