@@ -77,7 +77,7 @@ The k-point is in reduced reciprocal coordinates. One `seedname_hr.dat` file sup
 qalc import --provider wannier90 --input lco_hr.dat --wsvec lco_wsvec.dat --k-point 0.25,-0.25,0.25 --output outputs/lco-k.qalc
 ```
 
-When `write_ndegen_applied=.true.` appears in the WSVEC header, QALC records that the shifts are already folded into HR and does not apply them again. The parser enforces a default total-translation limit of 1,000,000; use `--max-wsvec-shifts` to raise it deliberately.
+When `write_ndegen_applied=.true.` appears in the WSVEC header, QALC records that the shifts are already folded into HR and does not apply them again. The parser enforces a default total-translation limit of 1,000,000; use `--max-wsvec-shifts` to raise it deliberately. The file itself is limited to 256 MiB by default; `--max-wsvec-file-bytes` controls this input-size guard.
 
 ### PythTB and Kwant
 
