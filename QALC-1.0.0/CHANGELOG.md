@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.0 development — source and wheel packaging gate
+
+- Extend `MANIFEST.in` to include the QALC 2.0 CLI, interoperability modules, new regression tests and runnable CLI examples in the source distribution while preserving the existing release/data manifest.
+- Add a packaging CI job that builds sdist and wheel, checks required source/wheel entries, installs the wheel in a fresh virtual environment, and smoke-tests the installed `qalc` command and runtime imports outside the source tree.
+- Packaging and all seven scientific/regression jobs passed in [GitHub Actions run 47771840032](https://github.com/AgentZarif/QALC/actions/runs/47771840032). The build verified 323 source-distribution entries and 45 wheel entries.
+- Add the preliminary release assessment at `docs/RELEASE_AUDIT_2.0.0.md`. This is a development audit, not 2.0.0 release approval; the package version remains 1.0.0.
+
 ## 2.0.0 development — runnable external-import examples
 
 - Add a parameterized PythTB 2.x factory example, a finalized Kwant finite-system factory example, and a dense H/S NumPy NPZ quickstart that writes JSON provenance metadata.
