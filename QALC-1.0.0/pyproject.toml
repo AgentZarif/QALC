@@ -36,6 +36,7 @@ dependencies = [
 
 [project.optional-dependencies]
 acceleration = ["numba>=0.58,<1"]
+pythtb = ["pythtb>=2.0,<3"]
 
 [tool.setuptools]
 py-modules = [
