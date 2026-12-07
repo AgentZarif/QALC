@@ -331,8 +331,21 @@ class Wannier90TB:
         if self.source_path is not None:
             object.__setattr__(self, "source_path", str(self.source_path))
 
-    def position_operator_bloch(self, k_point: Any) -> NDArray[np.complex128]:
-        """Return the three Cartesian position-operator matrices at one reduced k."""
+    def position_operator_bloch(
+        self,
+        k_point: Any,
+        *,
+        hermitian: bool = True,
+    ) -> NDArray[np.complex128]:
+        """Return the Cartesian Bloch position matrices at one reduced k.
+
+        By default, each Cartesian matrix is projected onto its Hermitian
+        part, matching WannierBerri's AA interpolation convention.
+        Set hermitian=False to obtain the direct Fourier sum of the
+        real-space values stored in the Wannier90 TB file.
+        """
+        if not isinstance(hermitian, (bool, np.bool_)):
+            raise IntegrationError("hermitian must be boolean")
         raw_k = np.asarray(k_point)
         if np.iscomplexobj(raw_k):
             raise IntegrationError("k_point must be real-valued")
@@ -386,6 +399,8 @@ class Wannier90TB:
             )
         if not np.all(np.isfinite(result.real)) or not np.all(np.isfinite(result.imag)):
             raise IntegrationError("Bloch position operator contains non-finite values")
+        if hermitian:
+            result = 0.5 * (result + result.swapaxes(-1, -2).conj())
         return np.asarray(result, dtype=np.complex128)
 
     def to_qalc(
