@@ -137,7 +137,6 @@ class LiveWannierBerriFeReferenceTests(unittest.TestCase):
         maximum_error = 0.0
         maximum_hermiticity_residual = 0.0
         maximum_bloch_matrix_error = 0.0
-        maximum_reference_internal_error = 0.0
         maximum_default_grouped_energy_difference = 0.0
         maximum_data_k_matrix_error = 0.0
         maximum_data_k_vs_evaluate_error = 0.0
@@ -217,14 +216,6 @@ class LiveWannierBerriFeReferenceTests(unittest.TestCase):
             self.assertTrue(np.all(np.isfinite(reference_bands)))
             point_error = float(np.max(np.abs(qalc_bands - reference_bands)))
             maximum_error = max(maximum_error, point_error)
-            direct_bands = np.linalg.eigvalsh(
-                0.5 * (reference_direct_matrix + reference_direct_matrix.conj().T)
-            )
-            maximum_reference_internal_error = max(
-                maximum_reference_internal_error,
-                float(np.max(np.abs(direct_bands - reference_bands))),
-            )
-
         print(
             "Independent Fe TB spectrum: "
             f"bands=18, k_points={len(kpoints)}, "
@@ -235,6 +226,11 @@ class LiveWannierBerriFeReferenceTests(unittest.TestCase):
             f"max_Data_K_eigenspectrum_error_eV={maximum_data_k_vs_evaluate_error:.12g}, "
             f"max_default_degeneracy_group_average_shift_eV={maximum_default_grouped_energy_difference:.12g}"
         )
+        self.assertLess(real_space_error, 1.0e-12)
+        self.assertLess(maximum_bloch_matrix_error, 1.0e-10)
+        self.assertLess(maximum_data_k_matrix_error, 1.0e-10)
+        self.assertLess(maximum_hermiticity_residual, 1.0e-10)
+        self.assertLess(maximum_data_k_vs_evaluate_error, 5.0e-7)
         self.assertLess(
             maximum_error,
             5.0e-7,
