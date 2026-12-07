@@ -166,10 +166,16 @@ def _wrap_external_matrix(
     name: str,
     metadata: Mapping[str, Any],
     tolerance: float,
+    overlap: Any = None,
 ) -> ImportedHamiltonian:
     """Convert a dense/sparse matrix to QALC and require a valid Hermitian model."""
     try:
-        model = Hamiltonian.from_matrix(matrix, name=name, term_name="imported Hamiltonian")
+        model = Hamiltonian.from_matrix(
+            matrix,
+            name=name,
+            term_name="imported Hamiltonian",
+            overlap=overlap,
+        )
         report = model.validate(require_hermitian=True, tolerance=tolerance)
     except (HamiltonianError, TypeError, ValueError, OverflowError) as exc:
         raise IntegrationError(f"external Hamiltonian could not be imported: {exc}") from exc
@@ -186,6 +192,62 @@ def _wrap_external_matrix(
         hamiltonian=model,
         metadata=clean_metadata,
         validation=report,
+    )
+
+
+def from_external_matrix(
+    matrix: Any,
+    *,
+    provider: str,
+    name: str = "Imported external Hamiltonian",
+    metadata: Mapping[str, Any] | None = None,
+    overlap: Any = None,
+    hermiticity_tolerance: float = 1.0e-10,
+) -> ImportedHamiltonian:
+    """Import an arbitrary finite H (and optional overlap S) from another tool.
+
+    The caller must identify the source provider. Units, basis ordering,
+    geometry, boundary conditions and model parameters are never inferred:
+    explicit values belong in metadata. If omitted, the returned metadata
+    states that the corresponding information was not supplied.
+    """
+    if not isinstance(provider, str) or not provider.strip():
+        raise IntegrationError("provider must be a non-empty string")
+    if metadata is not None and not isinstance(metadata, Mapping):
+        raise IntegrationError("metadata must be a mapping or None")
+    try:
+        tolerance = float(hermiticity_tolerance)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise IntegrationError(
+            "hermiticity_tolerance must be finite and non-negative"
+        ) from exc
+    if not math.isfinite(tolerance) or tolerance < 0.0:
+        raise IntegrationError(
+            "hermiticity_tolerance must be finite and non-negative"
+        )
+
+    import_metadata: dict[str, Any] = {
+        "provider": provider.strip(),
+        "energy_unit": "not supplied; QALC performs no unit conversion",
+        "basis_order": "not supplied by the generic matrix adapter",
+        "geometry": "not supplied",
+        "boundary_conditions": "not supplied",
+        "parameters": {},
+    }
+    if metadata is not None:
+        if "provider" in metadata and metadata["provider"] != provider.strip():
+            raise IntegrationError(
+                "metadata provider conflicts with the provider argument"
+            )
+        import_metadata.update(dict(metadata))
+    import_metadata["provider"] = provider.strip()
+
+    return _wrap_external_matrix(
+        matrix,
+        name=name,
+        metadata=import_metadata,
+        tolerance=tolerance,
+        overlap=overlap,
     )
 
 
@@ -441,6 +503,7 @@ __all__ = [
     "ImportedHamiltonian",
     "IntegrationError",
     "Wannier90HR",
+    "from_external_matrix",
     "from_kwant",
     "parse_wannier90_hr",
     "read_wannier90_hr",
