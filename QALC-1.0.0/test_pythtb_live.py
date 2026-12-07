@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
+import tempfile
 import unittest
+from pathlib import Path
 
 import numpy as np
 
+import qalc_cli
+from qalc_bundle import load_model_bundle
 from qalc_integrations import from_pythtb
 
 
@@ -82,6 +88,63 @@ class LivePythTBIntegrationTests(unittest.TestCase):
         self.assertIsNone(imported.metadata["k_point_reduced"])
         self.assertEqual(imported.metadata["source_geometry"]["periodic_directions"], [])
         np.testing.assert_allclose(imported_matrix, direct_matrix, atol=1e-13)
+
+    def test_cli_imports_real_periodic_model_from_factory(self) -> None:
+        from pythtb import Lattice, TBModel
+
+        factory_source = """from pythtb import Lattice, TBModel
+
+def build_model():
+    lattice = Lattice(
+        lat_vecs=[[1.0]],
+        orb_vecs=[[0.0], [0.5]],
+        periodic_dirs=[0],
+    )
+    model = TBModel(lattice=lattice, spinful=False)
+    model.set_onsite([0.2, -0.1])
+    model.set_hop(-0.7, 0, 1, [0])
+    model.set_hop(0.25, 0, 1, [1])
+    return model
+"""
+        lattice = Lattice(
+            lat_vecs=[[1.0]],
+            orb_vecs=[[0.0], [0.5]],
+            periodic_dirs=[0],
+        )
+        expected_model = TBModel(lattice=lattice, spinful=False)
+        expected_model.set_onsite([0.2, -0.1])
+        expected_model.set_hop(-0.7, 0, 1, [0])
+        expected_model.set_hop(0.25, 0, 1, [1])
+        k_point = np.asarray([0.237], dtype=np.float64)
+        expected = expected_model.hamiltonian(
+            k_pts=k_point.reshape(1, -1),
+            flatten_spin_axis=True,
+        )[0]
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            factory = root / "pythtb_factory.py"
+            bundle = root / "pythtb.qalc"
+            factory.write_text(factory_source, encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):
+                exit_code = qalc_cli.main([
+                    "import",
+                    "--provider", "pythtb",
+                    "--factory", f"{factory}:build_model",
+                    "--k-point", "0.237",
+                    "--output", str(bundle),
+                ])
+            self.assertEqual(exit_code, 0)
+            imported = load_model_bundle(bundle)
+
+        self.assertEqual(imported.metadata["provider"], "PythTB")
+        self.assertEqual(imported.metadata["source_geometry"]["periodic_directions"], [0])
+        np.testing.assert_allclose(
+            imported.hamiltonian.assemble(format="dense"),
+            expected,
+            atol=1e-13,
+        )
+
 
     def test_imports_parameterized_pythtb_model_at_scalar_parameter(self) -> None:
         from pythtb import Lattice, TBModel
