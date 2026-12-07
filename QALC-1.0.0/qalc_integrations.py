@@ -342,11 +342,48 @@ class Wannier90TB:
             raise IntegrationError("k_point must be a finite three-component vector") from exc
         if k.shape != (3,) or not np.all(np.isfinite(k)):
             raise IntegrationError("k_point must be a finite three-component vector")
-        phases = np.exp(2.0j * np.pi * (self.hamiltonian.r_vectors @ k))
-        weights = phases / self.hamiltonian.degeneracies
-        result = np.einsum(
-            "r,raij->aij", weights, self.position_matrices_angstrom, optimize=True
-        )
+        if self.hamiltonian.wsvec_shifts is None:
+            phases = np.exp(2.0j * np.pi * (self.hamiltonian.r_vectors @ k))
+            weights = phases / self.hamiltonian.degeneracies
+            result = np.einsum(
+                "r,raij->aij",
+                weights,
+                self.position_matrices_angstrom,
+                optimize=True,
+            )
+        else:
+            phase_weights = np.empty(
+                (
+                    self.hamiltonian.nrpts,
+                    3,
+                    self.hamiltonian.num_wann,
+                    self.hamiltonian.num_wann,
+                ),
+                dtype=np.complex128,
+            )
+            for ir, r_vector in enumerate(self.hamiltonian.r_vectors):
+                for row in range(self.hamiltonian.num_wann):
+                    for column in range(self.hamiltonian.num_wann):
+                        shift_index = (
+                            ir * self.hamiltonian.num_wann * self.hamiltonian.num_wann
+                            + row * self.hamiltonian.num_wann
+                            + column
+                        )
+                        shifts = np.asarray(
+                            self.hamiltonian.wsvec_shifts[shift_index],
+                            dtype=np.float64,
+                        )
+                        angles = 2.0 * np.pi * ((shifts + r_vector) @ k)
+                        average_phase = np.mean(np.exp(1.0j * angles))
+                        phase_weights[ir, :, row, column] = (
+                            average_phase / self.hamiltonian.degeneracies[ir]
+                        )
+            result = np.einsum(
+                "raij,raij->aij",
+                phase_weights,
+                self.position_matrices_angstrom,
+                optimize=True,
+            )
         if not np.all(np.isfinite(result.real)) or not np.all(np.isfinite(result.imag)):
             raise IntegrationError("Bloch position operator contains non-finite values")
         return np.asarray(result, dtype=np.complex128)
@@ -375,7 +412,12 @@ class Wannier90TB:
                 "meaning": "<m,0|r_alpha|n,R>",
                 "cartesian_components": ["x", "y", "z"],
                 "length_unit": "Angstrom",
-                "fourier_convention": "sum_R exp(+2 pi i k.R) r_alpha(R) / ndegen(R)",
+                "fourier_convention": (
+                    "per-(R,m,n) average over exp(+2 pi i k.(R+T)) / "
+                    "(ndegen(R) * number_of_WS_shifts)"
+                    if self.hamiltonian.wsvec_shifts is not None
+                    else "sum_R exp(+2 pi i k.R) r_alpha(R) / ndegen(R)"
+                ),
                 "array_shape": list(self.position_matrices_angstrom.shape),
             },
         })
@@ -1138,8 +1180,11 @@ def parse_wannier90_tb(
 def read_wannier90_tb(
     path: str | Path,
     *,
+    wsvec_path: str | Path | None = None,
     max_records: int = 5_000_000,
     max_file_bytes: int = 256 * 1024 * 1024,
+    max_total_ws_shifts: int = 1_000_000,
+    max_wsvec_file_bytes: int = 256 * 1024 * 1024,
 ) -> Wannier90TB:
     """Read a Wannier90 seedname_tb.dat file with a bounded byte read."""
     if (
@@ -1164,11 +1209,25 @@ def read_wannier90_tb(
         raise IntegrationError(
             f"Wannier90 TB file {source} is not valid UTF-8: {exc}"
         ) from exc
-    return parse_wannier90_tb(
+    model = parse_wannier90_tb(
         text,
         source_path=str(source),
         max_records=max_records,
         max_file_bytes=max_file_bytes,
+    )
+    if wsvec_path is None:
+        return model
+    corrected_hr = read_wannier90_wsvec(
+        wsvec_path,
+        model.hamiltonian,
+        max_total_shifts=max_total_ws_shifts,
+        max_file_bytes=max_wsvec_file_bytes,
+    )
+    return Wannier90TB(
+        hamiltonian=corrected_hr,
+        lattice_vectors_angstrom=model.lattice_vectors_angstrom,
+        position_matrices_angstrom=model.position_matrices_angstrom,
+        source_path=model.source_path,
     )
 
 
