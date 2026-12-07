@@ -63,6 +63,34 @@ The adapter requests a sparse Hamiltonian matrix and the row/column orbital coun
 Kwant model units are user-defined, so QALC does not assign an energy unit or perform unit conversion. Geometry is not serialized by this initial adapter; boundary conditions remain those of the source finalized system. The parameter values supplied to from_kwant are retained in the import metadata and must be JSON-compatible. The optional live test in `test_kwant_live.py` constructs real one- and two-orbital finite chains and compares the imported matrix and spectrum against an analytic reference.
 
 
+## PythTB 2.x tight-binding models
+
+PythTB is optional. Install the extra with `python -m pip install 'qalc-research-prototype[pythtb]'` or install PythTB 2.x separately. The adapter calls the public `TBModel.hamiltonian` method and does not make PythTB a mandatory QALC dependency.
+
+For a periodic model, provide one reduced-coordinate k-point. The adapter sets `flatten_spin_axis=True`, so spinful models are imported into a single matrix basis with the spin axis flattened. Scalar model parameters can be supplied through `params`; array-valued sweeps are rejected because this interface imports exactly one matrix.
+
+```python
+from pythtb import Lattice, TBModel
+from qalc_integrations import from_pythtb
+
+lattice = Lattice(
+    lat_vecs=[[1.0]],
+    orb_vecs=[[0.0], [0.5]],
+    periodic_dirs=[0],
+)
+model = TBModel(lattice=lattice, spinful=False)
+model.set_onsite([0.2, -0.1])
+model.set_hop(-0.7, 0, 1, [0])
+model.set_hop(0.25, 0, 1, [1])
+
+imported = from_pythtb(model, k_point=[0.25])
+print(imported.validation.to_dict())
+print(imported.metadata['bloch_convention'])
+print(imported.hamiltonian.eigenpairs(k=2).eigenvalues)
+```
+
+The adapter preserves PythTB's convention-I orbital-position phases. It records the source-defined energy-unit status and does not serialize the full lattice or orbital geometry. For finite zero-dimensional PythTB models, omit `k_point`; the adapter calls `hamiltonian()` without a k-point axis. See the [PythTB 2.x Hamiltonian documentation](https://pythtb.readthedocs.io/en/latest/generated/pythtb/TBModel/pythtb.TBModel.hamiltonian.html) for the exact Fourier convention and output shapes.
+
 ## Generic external matrix import
 
 When an upstream application can export a finite matrix but does not yet have a dedicated adapter, use the generic matrix interface. It accepts a dense NumPy array or SciPy sparse matrix and an optional overlap matrix.
