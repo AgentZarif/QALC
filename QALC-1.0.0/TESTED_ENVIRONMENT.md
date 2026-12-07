@@ -58,5 +58,12 @@ The expanded unified suite passed **323 tests** on Python 3.10, 3.11, 3.12 and 3
 
 The CLI now has end-to-end live tests that execute `qalc import` with real PythTB 2.0.2 and Kwant 1.5.0 objects returned by temporary Python model factories, save the resulting `.qalc` bundles, reload them, and compare the imported matrices with the upstream model matrices. The Python 3.10–3.13 matrix also smoke-tests the installed `qalc` console script with `qalc --version`, `qalc --help`, `qalc models --json`, `qalc import --help` and `qalc inspect --help`.
 
-The unified regression suite passed **334 tests** on Python 3.10, 3.11, 3.12 and 3.13. Eight optional upstream methods/classes are skipped in the dependency-light matrix and run in dedicated jobs. All seven jobs passed in [GitHub Actions run 47770152089](https://github.com/AgentZarif/QALC/actions/runs/47770152089). Live CLI test evidence: Kwant job ran 3 tests successfully; PythTB job ran 4 tests successfully; the pinned Wannier90 test also passed. Python 3.13 reports 334 tests, OK (skipped=8).
+The unified regression suite passed **336 tests** on Python 3.10, 3.11, 3.12 and 3.13. Eight optional upstream methods/classes are skipped in the dependency-light matrix and run in dedicated jobs. Live CLI test evidence: Kwant job ran 3 tests successfully; PythTB job ran 4 tests successfully; the pinned Wannier90 test also passed. Python 3.13 reports 336 tests, OK (skipped=8).
+
+
+## QALC 2.0 matrix NPZ input hardening — 2026-12-07
+
+Before NumPy reads a generic matrix input, the CLI inspects the ZIP central directory. It accepts only `H.npy` and optional `S.npy`, rejects duplicate or unexpected members, and checks total expanded size against a configurable limit (256 MiB by default). Tests verify that oversized and unexpected-member archives exit with an error and do not create a bundle.
+
+All seven jobs passed in [GitHub Actions run 47770589698](https://github.com/AgentZarif/QALC/actions/runs/47770589698). The 336-test Python 3.10–3.13 regression matrix passed, as did the live Kwant 1.5.0, PythTB 2.0.2 and pinned Wannier90 reference jobs.
 
