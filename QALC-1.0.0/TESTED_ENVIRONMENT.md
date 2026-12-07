@@ -29,6 +29,6 @@ The GitHub Actions workflow defines a Python 3.10–3.13 matrix. Those hosted jo
 
 ## QALC 2.0 interoperability development validation — 2026-12-07
 
-The QALC 2.0.0 interoperability development branch adds 27 integration and portable-bundle regression tests to the 284-test 1.0.0 baseline (311 tests total). GitHub Actions run [47755851275](https://github.com/AgentZarif/QALC/actions/runs/47755851275) completed successfully on Python 3.10, 3.11, 3.12 and 3.13.
+The QALC 2.0.0 interoperability development branch adds 27 integration and portable-bundle regression tests to the 284-test 1.0.0 baseline (311 tests total). GitHub Actions run [47756101309](https://github.com/AgentZarif/QALC/actions/runs/47756101309) completed successfully on Python 3.10, 3.11, 3.12 and 3.13.
 
 The new tests cover Wannier90 parsing and Bloch-matrix construction from synthetic one- and two-orbital fixtures, Wigner-Seitz degeneracy handling, malformed and incomplete files, non-finite values, allocation limits, generic external H/S matrix import, non-orthogonal generalized eigenproblems, a mocked Kwant sparse-matrix interface, portable bundle round-trips with and without overlap matrices, checksums, unsupported schemas, unexpected archive members, and decompression-size limits. The adapters have not yet been validated against a production Wannier90 export or an installed live Kwant package; those remain explicit 2.0.0 release gates.
