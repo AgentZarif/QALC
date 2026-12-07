@@ -24,6 +24,7 @@ The Kitaev–Anderson transfer-matrix mapping and generic weak-disorder Born coe
 - `qalc_integrations.py` — QALC 2.0 external-model adapters for Wannier90, Kwant, PythTB 2.x, and generic finite H/S matrices, preserving provider/basis metadata and validating Hermiticity.
 - `qalc_bundle.py` — portable, checksummed `.qalc` model bundles preserving assembled sparse matrices, optional overlap matrices, validation summaries and JSON-compatible import provenance.
 - `examples/pythtb_import_quickstart.py` — create periodic or finite PythTB models and import them through the Python API.
+- `examples/wannier90_import_quickstart.py` — import one Wannier90 Bloch Hamiltonian, optionally applying paired WSVEC translations.
 - `examples/pythtb_cli_factory.py`, `examples/kwant_cli_factory.py` — model factories for the external-import CLI.
 - `examples/numpy_matrix_cli_quickstart.py` — create a dense H/S NPZ file for CLI import and inspection.
 - `qalc_basis.py` — explicit site-major basis ordering, orbital/spin internal states, and spin-1/2 operators.
