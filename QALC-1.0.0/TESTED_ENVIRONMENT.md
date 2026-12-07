@@ -121,3 +121,14 @@ The WSVEC parser now enforces a total-shift allocation limit of 1,000,000 by def
 
 The regression suite covers both the parser-level limit and CLI rejection without bundle creation. All eight jobs passed in [GitHub Actions run 47777967302](https://github.com/AgentZarif/QALC/actions/runs/47777967302). The unified suite passed **344 tests** on Python 3.10–3.13; Python 3.13 reports 344 tests, OK (skipped=9). Live silicon and LaCoO3 WSVEC references, PythTB and Kwant integrations, and both wheel/sdist installation checks passed.
 
+
+## QALC 2.0 Wannier90 combined TB and bundle-v2 validation — 2026-12-07
+
+The Wannier90 combined `seedname_tb.dat` parser now reads the three Cartesian lattice vectors (Angstrom), the real-space Hamiltonian blocks, and all three complex position-operator components. It validates the dimensions, finite values, lattice independence, matrix index coverage and exact R-vector order between H and position data. The Python API evaluates both the Bloch Hamiltonian and the three position-operator matrices. Optional WSVEC translations are applied per `(R,m,n)` to both interpolation paths; when weights are already applied the WSVEC file is treated as informational.
+
+The resulting `.qalc` bundle uses file-format version 2 and saves position matrices, their R vectors, and WSVEC shift vectors/counts as typed, checksummed auxiliary arrays. The loader remains backward-compatible with format version 1. Auxiliary dtypes/shapes and total expanded size are checked before loading; manifests above 1 MiB are rejected before save.
+
+The CLI exposes `qalc import --provider wannier90_tb`; a regression test executes the documented Python quickstart against a writer-compatible TB/WSVEC fixture and reloads the resulting bundle. This is format/API/CLI coverage, not yet an independent real-material TB reference test.
+
+All eight jobs passed in [GitHub Actions run 47789869146](https://github.com/AgentZarif/QALC). The Python 3.10–3.13 suite passed **361 tests** (9 optional live checks skipped in the dependency-light matrix). The dedicated live jobs passed Kwant 1.5.0, PythTB 2.0.2, silicon (8 bands/190 k-points) and LaCoO3/WSVEC (1 band/371 k-points). The package job verified 325 sdist entries and 45 wheel entries, then installed and smoke-tested both distributions.
+
