@@ -130,6 +130,7 @@ A successful Hermiticity audit is a matrix-consistency check. It does not prove 
 - The generic matrix adapter accepts an explicit overlap matrix; the Wannier90 and Kwant provider adapters do not currently import provider-specific overlap data.
 - The Wannier90 adapter currently imports one Bloch matrix at one k-point; it does not build a finite supercell or calculate Chern numbers.
 - The Kwant adapter currently imports finite-system matrices; lead scattering data and translationally infinite systems are not converted into QALC models.
+- The PythTB adapter imports one periodic Bloch matrix or one finite zero-dimensional matrix per call; array-valued parameter sweeps and full geometry serialization are not implemented.
 - Non-Hermitian, energy-dependent and time-dependent external models need separate interfaces.
 
 See the [QALC 2.0.0 roadmap](ROADMAP_2.0.md) for the release plan.
