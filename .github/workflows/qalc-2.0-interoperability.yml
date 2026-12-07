@@ -11,7 +11,94 @@ on:
 
 jobs:
 
+  package-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: QALC-1.0.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build source and wheel distributions
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build --sdist --wheel
+      - name: Verify source and wheel contents
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import tarfile
+          import zipfile
 
+          source_archives = list(Path("dist").glob("*.tar.gz"))
+          wheels = list(Path("dist").glob("*.whl"))
+          if len(source_archives) != 1 or len(wheels) != 1:
+              raise SystemExit("expected exactly one sdist and one wheel")
+
+          expected_source = {
+              "README.md",
+              "LICENSE",
+              "MANIFEST.in",
+              "qalc_cli.py",
+              "qalc_integrations.py",
+              "qalc_bundle.py",
+              "test_cli.py",
+              "docs/CLI.md",
+              "docs/ROADMAP_2.0.md",
+              "examples/pythtb_cli_factory.py",
+              "examples/kwant_cli_factory.py",
+              "examples/numpy_matrix_cli_quickstart.py",
+          }
+          with tarfile.open(source_archives[0], "r:gz") as archive:
+              members = {
+                  name.split("/", 1)[1]
+                  for name in archive.getnames()
+                  if "/" in name
+              }
+          missing = sorted(expected_source - members)
+          if missing:
+              raise SystemExit(f"sdist is missing expected files: {missing}")
+
+          expected_wheel = {
+              "qalc_cli.py",
+              "qalc_integrations.py",
+              "qalc_bundle.py",
+              "qalc_hamiltonian.py",
+              "main_api.py",
+          }
+          with zipfile.ZipFile(wheels[0]) as archive:
+              wheel_files = set(archive.namelist())
+          missing = sorted(expected_wheel - wheel_files)
+          if missing:
+              raise SystemExit(f"wheel is missing expected modules: {missing}")
+          print(
+              f"Verified {len(members)} source-distribution entries "
+              f"and {len(wheel_files)} wheel entries"
+          )
+          PY
+      - name: Install wheel in an isolated environment
+        run: |
+          python -m venv /tmp/qalc-wheel-smoke
+          /tmp/qalc-wheel-smoke/bin/python -m pip install --upgrade pip
+          /tmp/qalc-wheel-smoke/bin/python -m pip install dist/*.whl
+      - name: Smoke-test the installed wheel outside the source tree
+        run: |
+          cd /tmp
+          /tmp/qalc-wheel-smoke/bin/qalc --version
+          /tmp/qalc-wheel-smoke/bin/qalc --help
+          /tmp/qalc-wheel-smoke/bin/qalc models --json
+          /tmp/qalc-wheel-smoke/bin/qalc import --help
+          /tmp/qalc-wheel-smoke/bin/qalc inspect --help
+          /tmp/qalc-wheel-smoke/bin/python - <<'PY'
+          import qalc_bundle
+          import qalc_cli
+          import qalc_hamiltonian
+          import qalc_integrations
+          print("Installed-wheel imports passed")
+          PY
 
   live-pythtb:
     runs-on: ubuntu-latest
