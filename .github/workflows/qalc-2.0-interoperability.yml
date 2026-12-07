@@ -208,6 +208,45 @@ jobs:
           QALC_WANNIER90_FE_TB_FILE: /tmp/Fe_tb.dat
         run: python -m unittest test_real_wannier90 -v
 
+  live-wannierberri:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: QALC-1.0.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install QALC and pinned WannierBerri
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e .
+          python -m pip install "wannierberri==26.11"
+      - name: Fetch the matching official Fe TB and input files
+        run: |
+          set -euo pipefail
+          base="https://raw.githubusercontent.com/wannier-developers/wannier-tutorials/1ea0739ca792092de14d492fe035a7f251c5f8d6/2022_05_Trieste/DAY2_WBERRI/advanced/symmetrization/Fe_data"
+          fetch_and_verify() {
+            local name="$1"
+            local expected_blob="$2"
+            local destination="/tmp/$name"
+            curl --fail --location --retry 3 --silent --show-error "$base/$name" -o "$destination"
+            actual_blob="$(git hash-object "$destination")"
+            if [ "$actual_blob" != "$expected_blob" ]; then
+              echo "Git blob hash mismatch for $name: $actual_blob" >&2
+              exit 1
+            fi
+          }
+          fetch_and_verify "Fe_tb.dat" "c8dd2b86d14e2910e03c2084582b7eb011bcff56"
+          fetch_and_verify "Fe.win" "5c4472b4b758591cce9d6792a523dd42fd811102"
+      - name: Compare Fe bands with WannierBerri
+        env:
+          QALC_WANNIER90_FE_TB_FILE: /tmp/Fe_tb.dat
+          QALC_WANNIER90_FE_WIN_FILE: /tmp/Fe.win
+        run: python -m unittest test_wannierberri_live -v
+
   live-kwant:
     runs-on: ubuntu-latest
     timeout-minutes: 30
