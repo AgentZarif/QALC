@@ -12,7 +12,7 @@ import unittest
 
 import numpy as np
 
-from qalc_integrations import read_wannier90_hr
+from qalc_integrations import read_wannier90_hr, read_wannier90_tb
 
 
 def _read_kpoints(path: Path) -> np.ndarray:
@@ -242,6 +242,83 @@ class OfficialWannier90LaCoO3ReferenceTests(unittest.TestCase):
                 "QALC WS-distance interpolation differs from the pinned LaCoO3 "
                 f"reference; maximum absolute error was {maximum_error:.6g} eV"
             ),
+        )
+
+
+
+
+class OfficialWannier90CombinedTBReferenceTests(unittest.TestCase):
+    """Parser regression against the real Fe combined-TB file in the pinned upstream tutorial."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        value = os.environ.get("QALC_WANNIER90_FE_TB_FILE")
+        if not value:
+            raise unittest.SkipTest(
+                "official Fe combined-TB reference is supplied only in the dedicated CI job"
+            )
+        cls.tb_path = Path(value)
+        if not cls.tb_path.is_file():
+            raise AssertionError(f"reference file does not exist: {cls.tb_path}")
+
+    def test_official_fe_combined_tb_preserves_real_material_data(self) -> None:
+        tb = read_wannier90_tb(self.tb_path)
+        self.assertEqual(tb.hamiltonian.num_wann, 18)
+        self.assertEqual(tb.hamiltonian.nrpts, 27)
+        np.testing.assert_array_equal(
+            tb.hamiltonian.degeneracies,
+            np.ones(27, dtype=np.int64),
+        )
+        np.testing.assert_allclose(
+            tb.lattice_vectors_angstrom,
+            np.asarray([
+                [1.43499629539393, 1.43499629539393, 1.43499629539393],
+                [-1.43499629539393, 1.43499629539393, 1.43499629539393],
+                [-1.43499629539393, -1.43499629539393, 1.43499629539393],
+            ]),
+            atol=1.0e-12,
+            rtol=0.0,
+        )
+        self.assertEqual(
+            tb.position_matrices_angstrom.shape,
+            (27, 3, 18, 18),
+        )
+
+        # Independent fixed anchors obtained by summing the pinned source file's
+        # real-space blocks at Gamma (all 27 degeneracy weights are one).
+        gamma_h = tb.hamiltonian.bloch_hamiltonian([0.0, 0.0, 0.0])
+        self.assertAlmostEqual(float(gamma_h[0, 0].real), 34.3117707596, places=8)
+        self.assertAlmostEqual(float(gamma_h[17, 17].real), 15.3450365640, places=8)
+        self.assertLess(float(np.max(np.abs(gamma_h - gamma_h.conj().T))), 1.0e-9)
+
+        gamma_position = tb.position_operator_bloch([0.0, 0.0, 0.0])
+        self.assertEqual(gamma_position.shape, (3, 18, 18))
+        self.assertTrue(np.all(np.isfinite(gamma_position.real)))
+        self.assertTrue(np.all(np.isfinite(gamma_position.imag)))
+        self.assertAlmostEqual(
+            float(gamma_position[0, 0, 0].real),
+            -0.58700089436,
+            places=8,
+        )
+
+        imported = tb.to_qalc([0.0, 0.0, 0.0])
+        self.assertTrue(imported.validation.valid)
+        self.assertEqual(imported.metadata["source_format"], "seedname_tb.dat")
+        self.assertEqual(
+            imported.metadata["position_operator"]["array_shape"],
+            [27, 3, 18, 18],
+        )
+        self.assertIn(
+            "position_operator_real_space_angstrom",
+            imported.auxiliary_arrays,
+        )
+        self.assertIn("position_operator_r_vectors", imported.auxiliary_arrays)
+        print(
+            "Official Wannier90 Fe combined-TB reference: "
+            "Wannier functions=18, R vectors=27, "
+            f"Gamma_H11={gamma_h[0, 0].real:.12g} eV, "
+            f"Gamma_H18,18={gamma_h[17, 17].real:.12g} eV, "
+            f"Gamma_r_x,1,1={gamma_position[0, 0, 0].real:.12g} Angstrom"
         )
 
 
