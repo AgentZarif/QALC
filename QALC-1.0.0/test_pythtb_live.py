@@ -41,6 +41,20 @@ class LivePythTBIntegrationTests(unittest.TestCase):
         self.assertEqual(imported.metadata["provider"], "PythTB")
         self.assertEqual(imported.metadata["k_point_reduced"], [0.237])
         self.assertIn("convention I", imported.metadata["bloch_convention"])
+        geometry = imported.metadata["source_geometry"]
+        np.testing.assert_allclose(
+            geometry["lattice_vectors_cartesian"],
+            np.asarray([[1.0]]),
+            atol=0.0,
+        )
+        np.testing.assert_allclose(
+            geometry["orbital_positions_reduced"],
+            np.asarray([[0.0], [0.5]]),
+            atol=0.0,
+        )
+        self.assertEqual(geometry["periodic_directions"], [0])
+        self.assertEqual(geometry["orbitals_per_unit_cell"], 2)
+        self.assertFalse(geometry["spinful"])
         np.testing.assert_allclose(imported_matrix, direct_matrix, atol=1e-13)
         np.testing.assert_allclose(
             imported_spectrum,
@@ -66,6 +80,7 @@ class LivePythTBIntegrationTests(unittest.TestCase):
 
         self.assertTrue(imported.validation.valid)
         self.assertIsNone(imported.metadata["k_point_reduced"])
+        self.assertEqual(imported.metadata["source_geometry"]["periodic_directions"], [])
         np.testing.assert_allclose(imported_matrix, direct_matrix, atol=1e-13)
 
     def test_imports_parameterized_pythtb_model_at_scalar_parameter(self) -> None:
