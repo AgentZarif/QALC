@@ -11,6 +11,7 @@ from scipy import sparse
 
 from qalc_integrations import (
     IntegrationError,
+    from_external_matrix,
     from_kwant,
     parse_wannier90_hr,
     read_wannier90_hr,
@@ -26,6 +27,52 @@ def _minimal_hr() -> str:
 1 0 0 1 1 -1.0 0.0
 -1 0 0 1 1 -1.0 0.0
 """
+
+
+class GenericExternalMatrixTests(unittest.TestCase):
+    def test_imports_hamiltonian_with_nonorthogonal_overlap(self) -> None:
+        h = np.asarray([[1.0, 0.2], [0.2, 2.0]])
+        overlap = np.asarray([[1.0, 0.05], [0.05, 1.0]])
+        imported = from_external_matrix(
+            h,
+            provider="external fixture",
+            overlap=overlap,
+            metadata={
+                "energy_unit": "eV",
+                "basis_order": ["orbital-a", "orbital-b"],
+                "parameters": {"coupling": 0.2},
+            },
+        )
+        self.assertTrue(imported.validation.valid)
+        self.assertTrue(imported.hamiltonian.generalized)
+        self.assertEqual(imported.metadata["provider"], "external fixture")
+        self.assertEqual(imported.metadata["basis_order"], ["orbital-a", "orbital-b"])
+        np.testing.assert_allclose(
+            imported.hamiltonian.overlap.toarray(),
+            overlap,
+            atol=1e-14,
+        )
+        self.assertEqual(imported.hamiltonian.eigenpairs(k=2).eigenvalues.shape, (2,))
+
+    def test_rejects_non_positive_definite_overlap(self) -> None:
+        h = np.eye(2)
+        overlap = np.asarray([[1.0, 2.0], [2.0, 1.0]])
+        with self.assertRaises(IntegrationError):
+            from_external_matrix(
+                h,
+                provider="external fixture",
+                overlap=overlap,
+            )
+
+    def test_rejects_missing_or_conflicting_provider(self) -> None:
+        with self.assertRaises(IntegrationError):
+            from_external_matrix(np.eye(2), provider=" ")
+        with self.assertRaises(IntegrationError):
+            from_external_matrix(
+                np.eye(2),
+                provider="source A",
+                metadata={"provider": "source B"},
+            )
 
 
 class Wannier90ParserTests(unittest.TestCase):
