@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.0 development — source archive install verification
+
+- Extend the packaging job to install the built sdist with pip in an isolated virtual environment after wheel installation, then repeat the installed CLI and module smoke tests outside the source tree.
+- All eight jobs passed in [GitHub Actions run 47772331447](https://github.com/AgentZarif/QALC/actions/runs/47772331447). The source distribution contained 324 entries and the wheel 45; both distribution paths installed and passed CLI/runtime smoke tests.
+- Update the preliminary release audit with the sdist installation evidence. This remains a development checkpoint, not a 2.0.0 release approval.
+
 ## 2.0.0 development — source and wheel packaging gate
 
 - Extend `MANIFEST.in` to include the QALC 2.0 CLI, interoperability modules, new regression tests and runnable CLI examples in the source distribution while preserving the existing release/data manifest.
