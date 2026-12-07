@@ -122,6 +122,19 @@ class BundleRoundTripTests(unittest.TestCase):
             original.hamiltonian.assemble(format="dense"),
         )
 
+    def test_save_rejects_manifest_over_one_megabyte(self) -> None:
+        original = _imported_with_overlap()
+        oversized = ImportedHamiltonian(
+            hamiltonian=original.hamiltonian,
+            metadata={**original.metadata, "large_note": "x" * (1024 * 1024)},
+            validation=original.validation,
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "oversized.qalc"
+            with self.assertRaisesRegex(BundleError, "manifest exceeds"):
+                save_model_bundle(oversized, path)
+            self.assertFalse(path.exists())
+
     def test_loader_rejects_tampered_auxiliary_array(self) -> None:
         original = _imported_with_overlap()
         model = ImportedHamiltonian(
