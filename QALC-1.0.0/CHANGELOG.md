@@ -6,6 +6,7 @@
 - Added a dependency-light Kwant finite-system matrix adapter that retains per-site orbital multiplicities and checks Hermiticity.
 - Added import provenance, strict input checks, malformed-file tests and an allocation guard for large Wannier90 records.
 - Added a versioned `.qalc` bundle format with SHA-256 checksums, strict archive-member checks, sparse Hamiltonian/overlap persistence and load-time Hermiticity revalidation.
+- Added a generic external-matrix import API for H and optional S, with explicit provider, unit, basis and geometry metadata.
 - Defined the QALC 2.0.0 release direction and acceptance gates in docs/ROADMAP_2.0.md. This is development work, not a 2.0.0 release.
 
 ## 1.0.0 — stable release
