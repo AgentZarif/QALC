@@ -31,10 +31,10 @@ This is an interoperability release, not a self-consistent ab-initio release. QA
 ### Current implementation status — 2026-12-07
 
 - Implemented in this development branch: a strict Wannier90 hr.dat parser, reduced-coordinate Bloch Hamiltonian evaluation, QALC wrapping with Hermiticity checks, a Kwant sparse-matrix adapter with orbital-layout metadata, and a generic finite-matrix importer supporting optional non-orthogonal overlap matrices.
-- Added 27 integration and model-bundle tests; the full 311-test suite passed on Python 3.10–3.13 in GitHub Actions run 47756101309.
-- The initial adapter tests use hand-computed Wannier90 fixtures and a mocked Kwant finalized-system interface. A production Wannier90 export and a live installed Kwant system remain release gates.
+- Added 29 integration and model-bundle tests, including two optional real-Kwant tests. The 311-test core suite passed on Python 3.10–3.13 in GitHub Actions run 47756101309; live-Kwant validation is now a separate CI job.
+- Wannier90 validation currently uses hand-computed fixtures. A live Kwant CI job now constructs real finite one- and two-orbital systems and compares imported matrices and spectra against analytic references. A production Wannier90 export remains outstanding.
 - Implemented a versioned portable .qalc bundle with sparse matrix/optional overlap persistence, SHA-256 integrity checks, strict archive/schema/size checks, and load-time Hermiticity revalidation.
-- Still outstanding: provider-level overlap-matrix import for specific adapters, a second Bloch-model adapter, live upstream integration runs, and stable CLI import/inspection commands.
+- Still outstanding: production Wannier90 export validation, provider-level overlap-matrix import for specific adapters, a second Bloch-model adapter, and stable CLI import/inspection commands.
 
 ### Work packages
 
