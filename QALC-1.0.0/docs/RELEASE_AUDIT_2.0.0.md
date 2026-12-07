@@ -11,13 +11,13 @@ This document records the present evidence for the QALC 2.0.0 engineering gates.
 
 The core QALC 2.0 interoperability workflow, CLI, portable model bundle, source-distribution manifest, wheel build and isolated wheel/sdist installation have been implemented and exercised in GitHub Actions. Eight jobs passed in [run 47776934883](https://github.com/AgentZarif/QALC/actions/runs/47776934883): the Python 3.10–3.13 regression matrix, live Kwant 1.5.0, live PythTB 2.0.2, two pinned Wannier90 reference tests (silicon and LaCoO3/WSVEC), and package build/install checks.
 
-The Python 3.13 regression log reports **342 tests passed, 9 skipped**. Those nine optional upstream-specific methods are executed by dedicated jobs. The package-build job verified 324 source-distribution entries and 45 wheel entries, installed the wheel in an isolated virtual environment, then rebuilt/installed the sdist and smoke-tested the installed `qalc` executable and runtime imports outside the source tree.
+The Python 3.13 regression log reports **344 tests passed, 9 skipped**. Those nine optional upstream-specific methods are executed by dedicated jobs. The package-build job verified 324 source-distribution entries and 45 wheel entries, installed the wheel in an isolated virtual environment, then rebuilt/installed the sdist and smoke-tested the installed `qalc` executable and runtime imports outside the source tree.
 
 ## Additional Wannier90 validation: Wigner-Seitz vector mapping
 
 The pinned LaCoO3 tutorial has `use_ws_distance=.true.` and supplies `lco_wsvec.dat` alongside its HR and 371-point band path. QALC reads per-`(R,m,n)` superlattice translations and evaluates each element using the Fourier phase average over `R+T), divided by both the HR degeneracy and the shift multiplicity. It recognizes `write_ndegen_applied=.true.` and avoids applying translations twice. The real reference passes with maximum absolute band error 2.42905052357e-05 eV, Hermiticity residual 8.9e-17, eigenpair residual 2.23e-17 and maximum imaginary component 5.53e-16. The silicon reference also passes with maximum absolute band error 1.45211321421e-05 eV.
 
-Both live references, the CLI WSVEC bundle-import path, the Python quickstart, the four-version 342-test matrix and the packaging checks passed in [run 47776934883](https://github.com/AgentZarif/QALC).
+Both live references, the CLI WSVEC bundle-import path, the Python quickstart, the WSVEC allocation-limit rejection tests, the four-version 344-test matrix and the packaging checks passed in [run 47777967302](https://github.com/AgentZarif/QALC).
 
 ## Release-gate assessment
 
