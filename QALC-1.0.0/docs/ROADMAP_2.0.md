@@ -28,6 +28,13 @@ Make QALC useful with Hamiltonians created outside QALC. A researcher should be 
 
 This is an interoperability release, not a self-consistent ab-initio release. QALC 2.0.0 will not claim to implement DFT, Hartree–Fock, pseudopotentials, Wannierization, structural relaxation or material discovery internally.
 
+### Current implementation status — 2026-12-07
+
+- Implemented in this development branch: a strict Wannier90 hr.dat parser, reduced-coordinate Bloch Hamiltonian evaluation, QALC wrapping with Hermiticity checks, and a Kwant sparse-matrix adapter with orbital-layout metadata.
+- Added 15 integration tests; the unified 299-test suite passed on Python 3.10–3.13 in GitHub Actions.
+- Validation currently uses hand-computed fixtures for Wannier90 and a mocked Kwant system object. Real source-file and live-Kwant integration runs are still outstanding.
+- Not yet implemented: portable model-bundle persistence, overlap-matrix import, a second Bloch-model adapter, and stable CLI import/inspection commands.
+
 ### Work packages
 
 **2.0-A — Interchange and metadata contract**
