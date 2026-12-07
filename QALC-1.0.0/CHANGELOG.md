@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.0 development — Wannier90 Wigner-Seitz vector support
+
+- Add optional `seedname_wsvec.dat` parsing and per-`(R,m,n)` Wigner-Seitz phase averaging to Wannier90 HR interpolation.
+- Respect `write_ndegen_applied=.true.`: retain provenance and do not apply already-folded shifts twice.
+- Add CLI `--wsvec` support, synthetic interpolation/malformed mapping tests, and a pinned live LaCoO3 band-reference test.
+- Official LaCoO3 reference (1 band, 371 k-points) passes with maximum absolute energy error 2.42905052357e-05 eV; silicon (8 bands, 190 k-points) remains at 1.45211321421e-05 eV maximum error. The live Wannier90 job passed in [run 47775694492](https://github.com/AgentZarif/QALC/actions/runs/47775694492).
 ## 2.0.0 development — validate Wannier90 overlap contract
 
 - Add regression assertions that a Wannier90 seedname_hr.dat import is not a generalized eigenproblem and has no separate overlap matrix.
