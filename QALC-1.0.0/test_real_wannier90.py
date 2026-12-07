@@ -115,6 +115,8 @@ class OfficialWannier90ReferenceTests(unittest.TestCase):
         maximum_eigenpair_residual = 0.0
         for point_index, k_point in enumerate(kpoints):
             imported = hr.to_qalc(k_point)
+            self.assertFalse(imported.hamiltonian.generalized)
+            self.assertIsNone(imported.hamiltonian.overlap)
             matrix = imported.hamiltonian.assemble(format="dense")
             scale = max(1.0, float(np.linalg.norm(matrix, ord="fro")))
             hermiticity_residual = float(
