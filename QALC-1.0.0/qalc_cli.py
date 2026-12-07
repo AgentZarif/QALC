@@ -14,6 +14,7 @@ import argparse
 import json
 import math
 import sys
+import zipfile
 
 import numpy as np
 from pathlib import Path
@@ -110,6 +111,12 @@ def build_parser() -> argparse.ArgumentParser:
     imported.add_argument("--name", help="name for the imported Hamiltonian")
     imported.add_argument("--output", type=Path, required=True, help="destination .qalc bundle")
     imported.add_argument("--overwrite", action="store_true", help="replace an existing destination")
+    imported.add_argument(
+        "--max-uncompressed-bytes",
+        type=int,
+        default=256 * 1024 * 1024,
+        help="maximum expanded size for a matrix .npz input (default: 256 MiB)",
+    )
 
     inspect = commands.add_parser(
         "inspect",
@@ -308,6 +315,53 @@ def _load_model_factory(specification: str) -> Any:
         raise ValueError(f"model factory {specification!r} failed: {exc}") from exc
 
 
+def _load_dense_matrix_npz(
+    path: Path,
+    *,
+    max_uncompressed_bytes: int,
+) -> tuple[np.ndarray, np.ndarray | None]:
+    """Load dense H and optional S only after checking the NPZ archive envelope."""
+    if (
+        isinstance(max_uncompressed_bytes, bool)
+        or not isinstance(max_uncompressed_bytes, int)
+        or max_uncompressed_bytes < 1
+    ):
+        raise ValueError("--max-uncompressed-bytes must be a positive integer")
+
+    try:
+        with zipfile.ZipFile(path, mode="r") as archive:
+            infos = archive.infolist()
+            names = [info.filename for info in infos]
+            if len(names) != len(set(names)):
+                raise ValueError("matrix .npz contains duplicate archive entries")
+            if "H.npy" not in names or set(names) - {"H.npy", "S.npy"}:
+                raise ValueError(
+                    "matrix .npz must contain H.npy and optional S.npy only"
+                )
+            total_size = sum(info.file_size for info in infos)
+            if total_size > max_uncompressed_bytes:
+                raise ValueError(
+                    f"matrix .npz expands to {total_size} bytes, exceeding "
+                    f"--max-uncompressed-bytes={max_uncompressed_bytes}"
+                )
+    except (OSError, zipfile.BadZipFile) as exc:
+        raise ValueError(f"matrix input is not a valid .npz archive: {exc}") from exc
+
+    try:
+        with np.load(path, allow_pickle=False) as archive:
+            if not isinstance(archive, np.lib.npyio.NpzFile):
+                raise ValueError("matrix input must be an .npz file")
+            keys = set(archive.files)
+            if "H" not in keys or keys - {"H", "S"}:
+                raise ValueError("matrix .npz must contain H and optional S arrays only")
+            hamiltonian = np.asarray(archive["H"])
+            overlap = np.asarray(archive["S"]) if "S" in keys else None
+    except (OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:
+        raise ValueError(f"could not read matrix .npz input {path}: {exc}") from exc
+
+    return hamiltonian, overlap
+
+
 def _import_command(args: argparse.Namespace) -> int:
     """Import one external finite/Bloch matrix and write a validated .qalc bundle."""
     from qalc_bundle import save_model_bundle
@@ -374,17 +428,10 @@ def _import_command(args: argparse.Namespace) -> int:
     else:
         if point is not None or args.factory is not None:
             raise ValueError("matrix import uses --input and does not use --factory or --k-point")
-        try:
-            with np.load(args.input, allow_pickle=False) as archive:
-                if not isinstance(archive, np.lib.npyio.NpzFile):
-                    raise ValueError("matrix input must be an .npz file containing H and optional S arrays")
-                keys = set(archive.files)
-                if "H" not in keys or keys - {"H", "S"}:
-                    raise ValueError("matrix .npz must contain H and optional S arrays only")
-                hamiltonian = np.asarray(archive["H"])
-                overlap = np.asarray(archive["S"]) if "S" in keys else None
-        except (OSError, ValueError, KeyError) as exc:
-            raise ValueError(f"could not read matrix .npz input {args.input}: {exc}") from exc
+        hamiltonian, overlap = _load_dense_matrix_npz(
+            args.input,
+            max_uncompressed_bytes=args.max_uncompressed_bytes,
+        )
         if params:
             if "parameters" in extra_metadata and not isinstance(extra_metadata["parameters"], dict):
                 raise ValueError("--metadata parameters must be a JSON object")
