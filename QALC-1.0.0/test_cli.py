@@ -182,6 +182,41 @@ class QALCCLITests(unittest.TestCase):
             self.assertEqual(imported.metadata["parameters"]["coupling"], 0.15)
 
 
+    def test_wannier90_cli_rejects_excessive_wsvec_shifts_without_bundle(self) -> None:
+        hr_text = """Created by CLI WSVEC limit test
+1
+1
+1
+0 0 0 1 1 2.0 0.0
+"""
+        wsvec_text = """## written with use_ws_distance=.true.
+0 0 0 1 1
+2
+0 0 0
+1 0 0
+"""
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            hr_path = root / "hr.dat"
+            wsvec_path = root / "wsvec.dat"
+            bundle_path = root / "rejected.qalc"
+            hr_path.write_text(hr_text, encoding="utf-8")
+            wsvec_path.write_text(wsvec_text, encoding="utf-8")
+            errors = io.StringIO()
+            with contextlib.redirect_stderr(errors):
+                code = qalc_cli.main([
+                    "import",
+                    "--provider", "wannier90",
+                    "--input", str(hr_path),
+                    "--wsvec", str(wsvec_path),
+                    "--max-wsvec-shifts", "1",
+                    "--k-point", "0,0,0",
+                    "--output", str(bundle_path),
+                ])
+            self.assertEqual(code, 2)
+            self.assertIn("max_total_shifts", errors.getvalue())
+            self.assertFalse(bundle_path.exists())
+
     def test_wannier90_cli_import_accepts_wsvec_and_saves_provenance(self) -> None:
         hr_text = """Created by CLI WSVEC test
 2
