@@ -469,6 +469,89 @@ class LiveWannierBerriTeReferenceTests(unittest.TestCase):
             material="Te",
         )
 
+    def test_te_band_energies_match_wannierberri_on_matching_path(self) -> None:
+        from wannierberri.data_K import get_data_k_class_from_system
+        from wannierberri.grid import Grid
+        from wannierberri.system import System_R
+
+        qalc_tb = read_wannier90_tb(self.tb_path)
+        self.assertEqual(qalc_tb.hamiltonian.num_wann, 24)
+        self.assertEqual(qalc_tb.hamiltonian.nrpts, 195)
+        kpoints = _read_kpoint_path(self.win_path)
+        self.assertEqual(kpoints.shape, (37, 3))
+
+        # Both readers consume the same pinned spinor-enabled Te combined-TB file.
+        reference_system = System_R.from_tb_dat(
+            str(self.tb_path),
+            silent=True,
+            chk=False,
+        )
+        self.assertEqual(reference_system.num_wann, 24)
+        reference_r_vectors = np.asarray(reference_system.rvec.iRvec, dtype=np.int64)
+        self.assertTrue(np.array_equal(qalc_tb.hamiltonian.r_vectors, reference_r_vectors))
+
+        qalc_weighted_hoppings = (
+            qalc_tb.hamiltonian.hopping_matrices
+            / qalc_tb.hamiltonian.degeneracies[:, None, None]
+        )
+        reference_weighted_hoppings = np.asarray(
+            reference_system.get_R_mat("Ham"),
+            dtype=np.complex128,
+        )
+        real_space_error = float(
+            np.max(np.abs(qalc_weighted_hoppings - reference_weighted_hoppings))
+        )
+
+        reference_grid = Grid(system=reference_system, NK=1, NKFFT=1)
+        data_k_class = get_data_k_class_from_system(reference_system)
+        maximum_bloch_matrix_error = 0.0
+        maximum_energy_error = 0.0
+        maximum_reference_hermiticity_residual = 0.0
+        for index, k_point in enumerate(kpoints):
+            qalc_matrix = qalc_tb.hamiltonian.bloch_hamiltonian(k_point)
+            reference_data_k = data_k_class(
+                system=reference_system,
+                grid=reference_grid,
+                dK=tuple(float(x) for x in k_point),
+            )
+            reference_matrix = np.asarray(
+                reference_data_k.HH_K,
+                dtype=np.complex128,
+            ).reshape(24, 24)
+            maximum_bloch_matrix_error = max(
+                maximum_bloch_matrix_error,
+                float(np.max(np.abs(qalc_matrix - reference_matrix))),
+            )
+            maximum_reference_hermiticity_residual = max(
+                maximum_reference_hermiticity_residual,
+                float(np.max(np.abs(reference_matrix - reference_matrix.conj().T))),
+            )
+            qalc_hermitian = 0.5 * (qalc_matrix + qalc_matrix.conj().T)
+            reference_hermitian = 0.5 * (
+                reference_matrix + reference_matrix.conj().T
+            )
+            qalc_bands = np.linalg.eigvalsh(qalc_hermitian)
+            reference_bands = np.linalg.eigvalsh(reference_hermitian)
+            point_error = float(np.max(np.abs(qalc_bands - reference_bands)))
+            maximum_energy_error = max(maximum_energy_error, point_error)
+            self.assertTrue(
+                np.all(np.isfinite(reference_bands)),
+                msg=f"WannierBerri returned non-finite Te bands at k index {index}",
+            )
+
+        print(
+            "Independent Te TB spectrum: "
+            f"bands=24, R_vectors=195, k_points={len(kpoints)}, "
+            f"max_real_space_matrix_error_eV={real_space_error:.12g}, "
+            f"max_bloch_matrix_error_eV={maximum_bloch_matrix_error:.12g}, "
+            f"max_band_energy_error_eV={maximum_energy_error:.12g}, "
+            f"max_reference_hermiticity_residual_eV={maximum_reference_hermiticity_residual:.12g}"
+        )
+        self.assertLess(real_space_error, 1.0e-12)
+        self.assertLess(maximum_bloch_matrix_error, 1.0e-10)
+        self.assertLess(maximum_energy_error, 5.0e-7)
+        self.assertLess(maximum_reference_hermiticity_residual, 1.0e-10)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
