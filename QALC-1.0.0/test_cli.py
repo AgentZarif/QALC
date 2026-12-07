@@ -414,6 +414,11 @@ class QALCCLITests(unittest.TestCase):
         self.assertTrue(loaded.metadata["wsvec_file_used"])
         self.assertEqual(loaded.metadata["source_format"], "seedname_tb.dat")
         self.assertIn("position_operator_real_space_angstrom", loaded.auxiliary_arrays)
+        self.assertIn("position_operator_wsvec_shifts", loaded.auxiliary_arrays)
+        self.assertIn("position_operator_wsvec_shift_counts", loaded.auxiliary_arrays)
+        self.assertTrue(
+            np.all(loaded.auxiliary_arrays["position_operator_wsvec_shift_counts"] >= 1)
+        )
 
     def test_wannier90_tb_cli_import_round_trips_geometry_and_position_arrays(self) -> None:
         tb_text = """written on 07Dec2026 at 12:00:00
