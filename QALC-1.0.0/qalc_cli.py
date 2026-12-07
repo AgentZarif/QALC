@@ -107,6 +107,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="paired Wannier90 seedname_wsvec.dat for use_ws_distance interpolation",
     )
     imported.add_argument(
+        "--max-wsvec-shifts",
+        type=int,
+        default=1_000_000,
+        help="maximum total WS translations accepted (default: 1000000)",
+    )
+    imported.add_argument(
         "--factory",
         help="Python model factory as path.py:callable or module:callable (PythTB/Kwant)",
     )
@@ -405,7 +411,11 @@ def _import_command(args: argparse.Namespace) -> int:
             raise ValueError("--metadata is not used by the Wannier90 importer")
         if args.wsvec is not None and provider != "wannier90":
             raise ValueError("--wsvec is supported only with --provider wannier90")
-        hr = read_wannier90_hr(args.input, wsvec_path=args.wsvec)
+        hr = read_wannier90_hr(
+            args.input,
+            wsvec_path=args.wsvec,
+            max_total_ws_shifts=args.max_wsvec_shifts,
+        )
         imported = hr.to_qalc(
             point,
             name=args.name or "Wannier90 Bloch Hamiltonian",
