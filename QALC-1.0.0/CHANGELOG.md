@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Added the installed `qalc` command with model listing, validated simulation from CLI flags or JSON request files, strict-JSON output, and local API startup.
+- Added CLI documentation and five command-line regression tests.
+- Added a repository-root installation guide and an active Python 3.10–3.13 GitHub Actions workflow with CLI smoke tests.
+
 ## 1.0.0 — stable release
 
 - Promoted the release candidate to the stable 1.0.0 version and retained a complete release-gate audit and manuscript-style Stage 20 reproducibility note.
