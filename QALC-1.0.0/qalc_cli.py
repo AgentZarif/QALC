@@ -102,6 +102,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     imported.add_argument("--input", type=Path, help="source file (.hr.dat or dense H/S .npz)")
     imported.add_argument(
+        "--wsvec",
+        type=Path,
+        help="paired Wannier90 seedname_wsvec.dat for use_ws_distance interpolation",
+    )
+    imported.add_argument(
         "--factory",
         help="Python model factory as path.py:callable or module:callable (PythTB/Kwant)",
     )
@@ -381,6 +386,8 @@ def _import_command(args: argparse.Namespace) -> int:
     )
     if args.metadata is not None and provider != "matrix":
         raise ValueError("--metadata is currently supported only with --provider matrix")
+    if args.wsvec is not None and provider != "wannier90":
+        raise ValueError("--wsvec is supported only with --provider wannier90")
 
     if provider in {"wannier90", "matrix"}:
         if args.input is None or args.factory is not None:
@@ -396,7 +403,9 @@ def _import_command(args: argparse.Namespace) -> int:
             raise ValueError("--params is not used by the Wannier90 hr.dat importer")
         if args.metadata is not None:
             raise ValueError("--metadata is not used by the Wannier90 importer")
-        hr = read_wannier90_hr(args.input)
+        if args.wsvec is not None and provider != "wannier90":
+            raise ValueError("--wsvec is supported only with --provider wannier90")
+        hr = read_wannier90_hr(args.input, wsvec_path=args.wsvec)
         imported = hr.to_qalc(
             point,
             name=args.name or "Wannier90 Bloch Hamiltonian",
