@@ -21,6 +21,16 @@ The pinned LaCoO3 tutorial has `use_ws_distance=.true.` and supplies `lco_wsvec.
 
 Both live references, the CLI WSVEC bundle-import path, the Python quickstarts, the 361-test Python 3.10–3.13 matrix and the packaging checks passed in [run 47789869146](https://github.com/AgentZarif/QALC).
 
+## Wannier90 combined TB parser and auxiliary data
+
+The official `seedname_tb.dat` format combines three Cartesian lattice vectors (Angstrom), the Hamiltonian real-space blocks, and the x/y/z position-operator real-space blocks; the official writer documents the combined data in Angstrom and eV. QALC validates the dimensions and R-vector ordering between the two operator sections, evaluates the selected Bloch Hamiltonian and position operators, and can apply a matching WSVEC file to both interpolations.
+
+The `.qalc` v2 bundle stores the lattice vectors in JSON provenance and the position matrices, position R vectors, and (when used) WSVEC shift vectors/counts as typed checksummed auxiliary arrays. Version-1 `.qalc` bundles remain readable.
+
+Validation currently uses synthetic fixtures following the official Wannier90 writer layout, plus API, CLI, bundle round-trip and quickstart execution tests. There is not yet an independently sourced real-material `seedname_tb.dat` reference comparison; this remains a release-validation gap.
+
+See [Wannier90 `write_tb` parameter documentation](https://wannier90.readthedocs.io/en/latest/user_guide/wannier90/parameters/) and [file-format documentation](https://wannier90.readthedocs.io/en/latest/user_guide/wannier90/files/).
+
 ## Release-gate assessment
 
 | Gate | Current assessment | Evidence and remaining boundary |
@@ -32,7 +42,7 @@ Both live references, the CLI WSVEC bundle-import path, the Python quickstarts, 
 | Preserve QALC 1.0 regression behavior | **Passed in current CI matrix** | Unified runner reports 361 tests. Python 3.10, 3.11, 3.12 and 3.13 jobs all passed. Nine optional upstream methods are run separately. |
 | Python API and user documentation state physics boundaries | **Passed for current documented features** | CLI, external integration, bundle and roadmap docs distinguish matrix import from reconstruction of source models or automatic topology computation. QALC is not represented as a DFT/Hartree–Fock package. |
 | Build source and wheel distributions | **Passed** | CI built one `qalc_research_prototype-1.0.0.tar.gz` and one `qalc_research_prototype-1.0.0-py3-none-any.whl`. |
-| Verify packaged file contents | **Passed for checked files** | The sdist contained 324 entries, including the CLI, integration modules, tests, documentation and runnable examples. The wheel contained 45 entries, including the CLI and runtime integration/bundle modules. |
+| Verify packaged file contents | **Passed for checked files** | The sdist contained 325 entries, including the CLI, integration modules, tests, documentation and runnable examples. The wheel contained 45 entries, including the CLI and runtime integration/bundle modules. |
 | Install and execute the built wheel | **Passed on CI Python 3.12 / Ubuntu** | Wheel was installed into a fresh virtual environment. The installed `qalc --version`, `--help`, `models --json`, `import --help` and `inspect --help` commands ran outside the source tree; installed module imports passed. |
 | Install and execute from the built sdist | **Passed on CI Python 3.12 / Ubuntu** | The sdist was installed with pip into the same isolated environment, which built and installed the package from source. The installed `qalc` version, model list, import/inspect help and runtime module imports passed outside the source tree. |
 
@@ -71,7 +81,7 @@ The official Wannier90 methodology forms Wannier functions from Bloch states usi
 
 - The wheel currently contains the importable runtime modules and console entry point. The sdist additionally carries the documentation, tests and runnable examples specified by `MANIFEST.in`; the example factory files are not promised as installed wheel data files.
 - The distribution built in CI is still version **1.0.0**. No 2.0.0 version bump, tag or release has been made.
-- The `.qalc` bundle format is currently version 1. Its schema is independent of the Python package version.
+- The `.qalc` bundle format is currently version 2, and the loader remains backward-compatible with version-1 bundles. Its schema version is independent of the Python package version.
 
 ## Reproduction
 
