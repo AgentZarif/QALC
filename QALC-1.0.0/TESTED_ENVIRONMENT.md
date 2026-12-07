@@ -95,3 +95,10 @@ All eight jobs passed in [GitHub Actions run 47772331447](https://github.com/Age
 
 The Wannier90 adapter's matrix contract is now explicitly tested as an ordinary eigenproblem: importing `seedname_hr.dat` produces no generalized overlap matrix. This matches the official Wannier90 description: the Hamiltonian is written in the Wannier-function basis; `seedname.mmn` contains neighboring-k overlaps between cell-periodic Bloch states for the Wannierization procedure, and `seedname.r.dat` contains position-operator matrix elements. Neither file is the `S(k)` matrix for `Hc=ESc). The official file guide does not document a `seedname_sr.dat` output. See [Wannier90 methodology](https://wannier90.readthedocs.io/en/latest/user_guide/wannier90/methodology/), [file formats](https://wannier90.readthedocs.io/en/latest/user_guide/wannier90/files/) and [post-processing](https://wannier90.readthedocs.io/en/latest/user_guide/wannier90/postproc/).
 
+
+## QALC 2.0 Wannier90 overlap clarification verification — 2026-12-07
+
+The regression suite now asserts that importing `seedname_hr.dat` produces an ordinary Wannier-basis Hamiltonian with no separate generalized overlap matrix. The live pinned Wannier90 silicon reference loop makes the same assertion at all 190 k-points while retaining the band, Hermiticity and eigenpair comparisons.
+
+All eight jobs passed in [GitHub Actions run 47773260966](https://github.com/AgentZarif/QALC/actions/runs/47773260966). Python 3.13 ran 337 tests, OK (skipped=8); the dedicated live Wannier90, Kwant and PythTB jobs passed; and the packaging job passed both wheel and sdist install checks. The Wannier90 reference residuals remain: maximum band error 1.45211321421e-05 eV, maximum Hermiticity residual 2.65e-16 and maximum eigenpair residual 4.23e-14.
+
