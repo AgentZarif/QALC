@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.0 development — WSVEC CLI and Python quickstart coverage
+
+- Add a CLI regression test for `qalc import --provider wannier90 --wsvec`, saving and reloading a bundle with the corrected matrix and WSVEC provenance.
+- Extend `examples/wannier90_import_quickstart.py` with an optional `--wsvec` input and add a test that executes the quickstart against a synthetic HR/WSVEC pair.
+- All eight CI jobs passed in [GitHub Actions run 47776934883](https://github.com/AgentZarif/QALC/actions/runs/47776934883); Python 3.10–3.13 passed 342 tests (9 optional upstream checks skipped in the dependency-light matrix), and the live two-material Wannier90 plus PythTB/Kwant and packaging jobs passed.
 ## 2.0.0 development — Wannier90 Wigner-Seitz vector support
 
 - Add optional `seedname_wsvec.dat` parsing and per-`(R,m,n)` Wigner-Seitz phase averaging to Wannier90 HR interpolation.
