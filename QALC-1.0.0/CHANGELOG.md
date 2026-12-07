@@ -7,6 +7,9 @@
 - Added import provenance, strict input checks, malformed-file tests and an allocation guard for large Wannier90 records.
 - Added a versioned `.qalc` bundle format with SHA-256 checksums, strict archive-member checks, sparse Hamiltonian/overlap persistence and load-time Hermiticity revalidation.
 - Added a generic external-matrix import API for H and optional S, with explicit provider, unit, basis and geometry metadata.
+- Added dedicated live integration CI for Kwant 1.5.0, checking real one- and two-orbital finite systems against analytic matrix/spectrum references.
+- Added a pinned official Wannier90 silicon reference test, comparing all eight interpolated bands at 190 k-points against the upstream band output (maximum absolute energy error 1.4521e-05 eV).
+- Added explicit quantitative Hermiticity and eigenpair residual reporting for the real Wannier90 reference run.
 - Defined the QALC 2.0.0 release direction and acceptance gates in docs/ROADMAP_2.0.md. This is development work, not a 2.0.0 release.
 
 ## 1.0.0 — stable release
