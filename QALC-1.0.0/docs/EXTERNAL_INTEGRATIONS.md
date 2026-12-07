@@ -35,7 +35,7 @@ For unusually large files, the parser defaults to a five-million-record allocati
 
 ## Kwant finite systems
 
-The adapter follows the [Kwant 1.5.0 FiniteSystem matrix API](https://kwant-project.org/doc/1/reference/generated/kwant.builder.FiniteSystem). Kwant is optional and is not imported by QALC itself. Build and finalize a finite Kwant system with the upstream package, then pass that object to the adapter:
+The adapter follows the [Kwant 1.5.0 FiniteSystem matrix API](https://kwant-project.org/doc/1/reference/generated/kwant.builder.FiniteSystem). Kwant is optional and is not imported by QALC itself. On Linux, the reproducible conda-forge environment for the live integration test is `conda env create -f QALC-1.0.0/environment-kwant.yml` (from the repository root), followed by `conda activate qalc-kwant`. Build and finalize a finite Kwant system with the upstream package, then pass that object to the adapter:
 
 ```python
 import kwant
@@ -53,7 +53,7 @@ print(spectrum.eigenvalues)
 
 The adapter requests a sparse Hamiltonian matrix and the row/column orbital counts from the finalized system. It verifies that both orbital layouts agree and that their total dimension matches the matrix. The imported basis order is Kwant's finalized-system site order.
 
-Kwant model units are user-defined, so QALC does not assign an energy unit or perform unit conversion. Geometry is not serialized by this initial adapter; boundary conditions remain those of the source finalized system. The parameter values supplied to from_kwant are retained in the import metadata and must be JSON-compatible.
+Kwant model units are user-defined, so QALC does not assign an energy unit or perform unit conversion. Geometry is not serialized by this initial adapter; boundary conditions remain those of the source finalized system. The parameter values supplied to from_kwant are retained in the import metadata and must be JSON-compatible. The optional live test in `test_kwant_live.py` constructs real one- and two-orbital finite chains and compares the imported matrix and spectrum against an analytic reference.
 
 
 ## Generic external matrix import
@@ -81,7 +81,7 @@ The provider is mandatory. QALC supplies explicit “not supplied” metadata fo
 
 ## Common import result
 
-Both adapters return an ImportedHamiltonian with:
+All three import paths return an ImportedHamiltonian with:
 
 - hamiltonian: a QALC sparse Hamiltonian, suitable for the existing validation and eigenpair APIs;
 - metadata: provider, source description, basis/unit context and explicit omissions;
@@ -92,7 +92,7 @@ A successful Hermiticity audit is a matrix-consistency check. It does not prove 
 ## Current boundaries
 
 - Only Hermitian matrices are accepted by these initial wrappers.
-- Generalized eigenproblems with non-identity overlap matrices are not yet imported from external sources.
+- The generic matrix adapter accepts an explicit overlap matrix; the Wannier90 and Kwant provider adapters do not currently import provider-specific overlap data.
 - The Wannier90 adapter currently imports one Bloch matrix at one k-point; it does not build a finite supercell or calculate Chern numbers.
 - The Kwant adapter currently imports finite-system matrices; lead scattering data and translationally infinite systems are not converted into QALC models.
 - Non-Hermitian, energy-dependent and time-dependent external models need separate interfaces.
