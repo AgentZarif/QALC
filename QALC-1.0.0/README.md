@@ -105,7 +105,7 @@ python test_qalc.py
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python test_qalc.py
 ```
 
-The unified regression suite contains 284 tests (including the Stage 20 audit additions). Local source, archive, and wheel checks are recorded in `TESTED_ENVIRONMENT.md` and `docs/RELEASE_AUDIT_1.0.0.md`. The hosted GitHub Actions Python 3.10–3.13 matrix is configured but has not yet run; cross-version CI therefore remains an explicit post-publication check. The optional `acceleration` extra installs Numba for the Stage 20 weak-disorder benchmark; the NumPy fallback remains available without it. Dependency ranges are bounded by major version in `requirements.txt` and `pyproject.toml`. Test results are a reproducibility record for this release, not a guarantee for every Python, BLAS, operating-system, or dependency combination.
+The original 1.0.0 release suite recorded 284 tests. The CLI tooling branch adds five CLI regressions (289 total); its GitHub Actions matrix passed on Python 3.10–3.13, including editable installation and installed-command smoke tests. Local source, archive, and wheel checks are recorded in `TESTED_ENVIRONMENT.md` and `docs/RELEASE_AUDIT_1.0.0.md`. The hosted GitHub Actions Python 3.10–3.13 matrix is configured but has not yet run; cross-version CI therefore remains an explicit post-publication check. The optional `acceleration` extra installs Numba for the Stage 20 weak-disorder benchmark; the NumPy fallback remains available without it. Dependency ranges are bounded by major version in `requirements.txt` and `pyproject.toml`. Test results are a reproducibility record for this release, not a guarantee for every Python, BLAS, operating-system, or dependency combination.
 
 ### 4. Start the API
 
