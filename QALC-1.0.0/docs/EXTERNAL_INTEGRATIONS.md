@@ -33,6 +33,13 @@ The importer intentionally does not invent information absent from hr.dat. It do
 
 For unusually large files, the parser defaults to a five-million-record allocation guard. A caller can raise max_records deliberately when adequate memory is available.
 
+
+## End-to-end Wannier90 reference validation
+
+The dedicated CI job downloads the official Wannier-tutorials silicon example at a pinned repository commit and verifies the Git blob IDs before reading the files. The dataset contains 8 Wannier functions, 93 Wigner-Seitz vectors, and a 190-point reciprocal-space path. QALC reconstructs all eight eigenvalues at every point and compares them with the bundled Wannier90 \`silicon_band.dat\` reference, in addition to checking Hermiticity and eigenpair residuals.
+
+The tutorial data is not copied into the QALC repository. The pinned source is [the official Wannier-tutorials example directory](https://github.com/wannier-developers/wannier-tutorials/tree/1ea0739ca792092de14d492fe035a7f251c5f8d6/2022_05_Trieste/DAY4_PM_1_PythTB/A/example_a). The reference-format documentation is maintained by the [Wannier90 project](https://wannier90.readthedocs.io/en/latest/user_guide/wannier90/files/).
+
 ## Kwant finite systems
 
 The adapter follows the [Kwant 1.5.0 FiniteSystem matrix API](https://kwant-project.org/doc/1/reference/generated/kwant.builder.FiniteSystem). Kwant is optional and is not imported by QALC itself. On Linux, the reproducible conda-forge environment for the live integration test is `conda env create -f QALC-1.0.0/environment-kwant.yml` (from the repository root), followed by `conda activate qalc-kwant`. Build and finalize a finite Kwant system with the upstream package, then pass that object to the adapter:
