@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.0 development — WSVEC reader byte and header validation
+
+- Add a 256 MiB default byte limit to WSVEC parsing and file reads; the file reader reads at most limit + 1 bytes before rejecting, and the parser independently checks direct text inputs.
+- Expose `--max-wsvec-file-bytes` in the CLI and test file-size rejection without bundle creation.
+- Validate the upstream `write_ndegen_applied=.true.` semantics: Wannier90 may set this flag with either value of `use_ws_distance`. In both modes QALC must avoid applying weights twice; the false mode is not an invalid header.
+- All eight jobs in the previous WSVEC/CI run are being rechecked on the corrected source; see the follow-up commit and CI record.
+
 ## 2.0.0 development — bounded WSVEC translation storage
 
 - Add a 1,000,000-total-shift default limit to the Wannier90 WSVEC parser, retaining the existing per-element cap of eight. Check the number of HR matrix elements before building the record-key map and reject an over-budget accumulated shift count before allocating the shift group.
