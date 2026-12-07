@@ -165,3 +165,7 @@ A successful Hermiticity audit is a matrix-consistency check. It does not prove 
 - Non-Hermitian, energy-dependent and time-dependent external models need separate interfaces.
 
 See the [QALC 2.0.0 roadmap](ROADMAP_2.0.md) for the release plan.
+
+### End-to-end LaCoO3 WSVEC reference
+
+The official Wannier tutorials repository is pinned at commit `1ea0739ca792092de14d492fe035a7f251c5f8d6`. Its LaCoO3 directory supplies `lco_hr.dat`, `lco_wsvec.dat`, `lco_band.kpt` and `lco_band.dat`. QALC compares the imported single band at all 371 k-points to the tutorial reference; the maximum absolute energy error is 2.42905052357e-05 eV, with Hermiticity residual 8.9e-17 and eigenpair residual 2.23e-17. Git blob hashes are pinned and checked in the dedicated CI job. See [the source directory](https://github.com/wannier-developers/wannier-tutorials/tree/1ea0739ca792092de14d492fe035a7f251c5f8d6/2022_05_Trieste/DAY3_AM_TRIQS/QE/mlwf).
