@@ -90,3 +90,8 @@ The packaging job now validates both distribution paths. It builds an sdist and 
 
 All eight jobs passed in [GitHub Actions run 47772331447](https://github.com/AgentZarif/QALC/actions/runs/47772331447). The source archive contained 324 entries; the wheel contained 45. The package job passed wheel installation and source-archive installation; the Python 3.10–3.13 regression jobs and all live upstream checks also passed. Package version is still 1.0.0. The preliminary 2.0 assessment is [docs/RELEASE_AUDIT_2.0.0.md](docs/RELEASE_AUDIT_2.0.0.md).
 
+
+## QALC 2.0 Wannier90 overlap semantics — 2026-12-07
+
+The Wannier90 adapter's matrix contract is now explicitly tested as an ordinary eigenproblem: importing `seedname_hr.dat` produces no generalized overlap matrix. This matches the official Wannier90 description: the Hamiltonian is written in the Wannier-function basis; `seedname.mmn` contains neighboring-k overlaps between cell-periodic Bloch states for the Wannierization procedure, and `seedname.r.dat` contains position-operator matrix elements. Neither file is the `S(k)` matrix for `Hc=ESc). The official file guide does not document a `seedname_sr.dat` output. See [Wannier90 methodology](https://wannier90.readthedocs.io/en/latest/user_guide/wannier90/methodology/), [file formats](https://wannier90.readthedocs.io/en/latest/user_guide/wannier90/files/) and [post-processing](https://wannier90.readthedocs.io/en/latest/user_guide/wannier90/postproc/).
+
