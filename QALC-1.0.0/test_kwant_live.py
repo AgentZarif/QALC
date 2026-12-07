@@ -55,16 +55,6 @@ class LiveKwantIntegrationTests(unittest.TestCase):
     def test_cli_imports_real_finalized_system_from_factory(self) -> None:
         import kwant
 
-        factory_source = """import kwant
-
-def build_model():
-    lattice = kwant.lattice.chain(norbs=1)
-    builder = kwant.Builder()
-    builder[lattice(0)] = 0.3
-    builder[lattice(1)] = -0.2
-    builder[lattice.neighbors()] = -1.0
-    return builder.finalized()
-"""
         lattice = kwant.lattice.chain(norbs=1)
         builder = kwant.Builder()
         builder[lattice(0)] = 0.3
@@ -74,9 +64,8 @@ def build_model():
 
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            factory = root / "kwant_factory.py"
+            factory = Path(__file__).resolve().parent / "examples" / "kwant_cli_factory.py"
             bundle = root / "kwant.qalc"
-            factory.write_text(factory_source, encoding="utf-8")
             with contextlib.redirect_stdout(io.StringIO()):
                 exit_code = qalc_cli.main([
                     "import",
