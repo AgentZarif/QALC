@@ -1,0 +1,485 @@
+"""Command-line interface for QALC's local finite-system simulation service.
+
+Examples
+--------
+qalc models
+qalc run --model periodic_chain --n-sites 16 --steps 100 --dt 0.05
+qalc run --request examples/periodic_chain_request.json --output outputs/run.json
+qalc serve
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import sys
+from pathlib import Path
+from typing import Any, Sequence
+
+
+MODEL_CATALOG: tuple[dict[str, str], ...] = (
+    {
+        "name": "periodic_chain",
+        "description": "1D periodic nearest-neighbour tight-binding chain; 2D topology diagnostics are undefined.",
+    },
+    {
+        "name": "mackay_peierls",
+        "description": "Finite 3D Mackay icosahedral graph with orbital Peierls phases; a full 3D bulk invariant is not computed.",
+    },
+    {
+        "name": "surface_texture",
+        "description": "Projected outer-surface spin-texture model; reports a surface line-bundle Chern number, not a bulk 3D invariant.",
+    },
+)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    """Build the public QALC command-line parser."""
+    parser = argparse.ArgumentParser(
+        prog="qalc",
+        description=(
+            "Run QALC finite-system quantum-model simulations. "
+            "This is a model-Hamiltonian toolkit, not an ab-initio DFT package."
+        ),
+    )
+    parser.add_argument(
+        "--version",
+        action="version",
+        version="QALC 1.0.0",
+    )
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    models = commands.add_parser("models", help="list the built-in simulation models")
+    models.add_argument(
+        "--json",
+        action="store_true",
+        help="print the model catalogue as JSON",
+    )
+
+    run = commands.add_parser("run", help="run a finite-system simulation")
+    run.add_argument(
+        "--request",
+        type=Path,
+        help="JSON request file; explicit command-line options override values in the file",
+    )
+    run.add_argument("--model", choices=tuple(item["name"] for item in MODEL_CATALOG))
+    run.add_argument("--steps", type=int, help="number of propagation steps (1–10000)")
+    run.add_argument("--dt", type=float, help="time step in eV^-1 (0, 1]")
+    run.add_argument("--n-sites", type=int, dest="n_sites", help="site count for periodic_chain (4–256)")
+    run.add_argument("--hopping", type=float, dest="hopping_eV", help="nearest-neighbour hopping in eV")
+    run.add_argument("--onsite", type=float, dest="onsite_eV", help="onsite energy in eV")
+    run.add_argument("--lattice-spacing", type=float, dest="lattice_spacing")
+    run.add_argument("--order", type=int, help="Mackay shell order (1–3)")
+    run.add_argument("--flux-density", type=float, dest="flux_density")
+    run.add_argument("--mass-offset", type=float, dest="mass_offset")
+    run.add_argument("--exchange", type=float, dest="exchange_eV", help="surface exchange energy in eV")
+    run.add_argument("--norm-tolerance", type=float, dest="norm_tolerance")
+    run.add_argument(
+        "--energy-tolerance",
+        type=float,
+        dest="relative_energy_tolerance",
+        help="relative energy-drift sentinel tolerance",
+    )
+    run.add_argument(
+        "--output",
+        type=Path,
+        default=Path("-"),
+        help="write strict JSON to this path; '-' writes to stdout (default)",
+    )
+
+    imported = commands.add_parser(
+        "import",
+        help="import an external Hamiltonian and save a .qalc bundle",
+    )
+    imported.add_argument(
+        "--provider",
+        choices=("wannier90", "pythtb", "kwant", "matrix"),
+        required=True,
+    )
+    imported.add_argument("--input", type=Path, help="source file (.hr.dat or dense H/S .npz)")
+    imported.add_argument(
+        "--factory",
+        help="Python model factory as path.py:callable or module:callable (PythTB/Kwant)",
+    )
+    imported.add_argument("--k-point", help="one reduced k-point, comma-separated (Wannier90/PythTB)")
+    imported.add_argument("--params", help="finite scalar parameter dictionary as JSON")
+    imported.add_argument("--metadata", type=Path, help="additional JSON metadata object (matrix provider)")
+    imported.add_argument("--name", help="name for the imported Hamiltonian")
+    imported.add_argument("--output", type=Path, required=True, help="destination .qalc bundle")
+    imported.add_argument("--overwrite", action="store_true", help="replace an existing destination")
+
+    inspect = commands.add_parser(
+        "inspect",
+        help="load, validate and summarize a .qalc bundle",
+    )
+    inspect.add_argument("bundle", type=Path, help="path to a .qalc bundle")
+    inspect.add_argument(
+        "--output",
+        type=Path,
+        default=Path("-"),
+        help="write the JSON report to this path; '-' writes to stdout",
+    )
+    inspect.add_argument(
+        "--max-uncompressed-bytes",
+        type=int,
+        default=256 * 1024 * 1024,
+        help="maximum expanded archive size accepted when loading",
+    )
+
+    serve = commands.add_parser("serve", help="start the local FastAPI service")
+    serve.add_argument("--host", default="127.0.0.1", help="bind address (default: 127.0.0.1)")
+    serve.add_argument("--port", type=int, default=8000, help="TCP port (default: 8000)")
+    serve.add_argument("--reload", action="store_true", help="enable development auto-reload")
+    serve.add_argument(
+        "--log-level",
+        choices=("critical", "error", "warning", "info", "debug", "trace"),
+        default="info",
+    )
+    return parser
+
+
+def _load_request(path: Path) -> dict[str, Any]:
+    """Read a JSON object from disk and reject non-object request roots."""
+    try:
+        with path.open("r", encoding="utf-8") as handle:
+            payload = json.load(handle)
+    except json.JSONDecodeError as exc:
+        raise ValueError(
+            f"request file is not valid JSON at line {exc.lineno}, column {exc.colno}: {exc.msg}"
+        ) from exc
+    if not isinstance(payload, dict):
+        raise ValueError("request JSON root must be an object")
+    return payload
+
+
+def _write_json(payload: Any, destination: Path) -> None:
+    """Write finite, standards-compliant JSON to stdout or a file."""
+    rendered = json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n"
+    if str(destination) == "-":
+        sys.stdout.write(rendered)
+        return
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(rendered, encoding="utf-8")
+
+
+def _run_command(args: argparse.Namespace) -> int:
+    """Validate a request, invoke the same simulation path as the HTTP API, and emit JSON."""
+    from fastapi import HTTPException
+    from pydantic import ValidationError
+
+    from main_api import SimulationRequest, simulate
+
+    try:
+        payload = _load_request(args.request) if args.request is not None else {}
+        overrides = {
+            "model": args.model,
+            "steps": args.steps,
+            "dt": args.dt,
+            "n_sites": args.n_sites,
+            "hopping_eV": args.hopping_eV,
+            "onsite_eV": args.onsite_eV,
+            "lattice_spacing": args.lattice_spacing,
+            "order": args.order,
+            "flux_density": args.flux_density,
+            "mass_offset": args.mass_offset,
+            "exchange_eV": args.exchange_eV,
+            "norm_tolerance": args.norm_tolerance,
+            "relative_energy_tolerance": args.relative_energy_tolerance,
+        }
+        payload.update({key: value for key, value in overrides.items() if value is not None})
+        request = SimulationRequest.model_validate(payload)
+        result = simulate(request)
+        _write_json(result, args.output)
+        return 0
+    except HTTPException as exc:
+        error = {
+            "status": "error",
+            "http_status": int(exc.status_code),
+            "detail": exc.detail,
+        }
+        sys.stderr.write(json.dumps(error, indent=2, allow_nan=False) + "\n")
+        return 2
+    except (ValidationError, OSError, ValueError, TypeError) as exc:
+        sys.stderr.write(f"QALC input error: {exc}\n")
+        return 2
+
+
+def _serve_command(args: argparse.Namespace) -> int:
+    """Start the existing FastAPI app through Uvicorn."""
+    import uvicorn
+
+    if args.host not in {"127.0.0.1", "localhost", "::1"}:
+        sys.stderr.write(
+            "Warning: QALC's development API has no authentication or rate limiting; "
+            "binding beyond loopback can expose it to other machines.\n"
+        )
+    uvicorn.run(
+        "main_api:app",
+        host=args.host,
+        port=args.port,
+        reload=args.reload,
+        log_level=args.log_level,
+    )
+    return 0
+
+
+def _parse_json_object(value: str, *, label: str) -> dict[str, Any]:
+    """Parse a finite JSON object supplied on the command line."""
+    def reject_constant(constant: str) -> None:
+        raise ValueError(f"{label} contains non-standard JSON constant {constant}")
+
+    try:
+        result = json.loads(value, parse_constant=reject_constant)
+    except json.JSONDecodeError as exc:
+        raise ValueError(
+            f"{label} is invalid JSON at line {exc.lineno}, column {exc.colno}: {exc.msg}"
+        ) from exc
+    if not isinstance(result, dict):
+        raise ValueError(f"{label} must be a JSON object")
+    return result
+
+
+def _load_json_object(path: Path, *, label: str) -> dict[str, Any]:
+    """Load a JSON object from a UTF-8 file."""
+    try:
+        raw = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise ValueError(f"could not read {label} file {path}: {exc}") from exc
+    return _parse_json_object(raw, label=label)
+
+
+def _parse_k_point(value: str | None) -> list[float] | None:
+    """Parse one comma-separated reduced-coordinate k-point."""
+    if value is None:
+        return None
+    try:
+        point = [float(token.strip()) for token in value.split(",")]
+    except ValueError as exc:
+        raise ValueError("--k-point must be comma-separated numeric coordinates") from exc
+    if not point or any(not math.isfinite(component) for component in point):
+        raise ValueError("--k-point must contain only finite numeric coordinates")
+    return point
+
+
+def _load_model_factory(specification: str) -> Any:
+    """Load and call a user-supplied Python factory.
+
+    A factory is executable Python supplied by the user. The CLI deliberately
+    does not sandbox it; only load source files and modules that the user trusts.
+    """
+    import importlib
+    import importlib.util
+
+    if not isinstance(specification, str) or ":" not in specification:
+        raise ValueError("--factory must use path.py:callable or module:callable syntax")
+    module_spec, attribute = specification.rsplit(":", 1)
+    if not module_spec or not attribute.isidentifier():
+        raise ValueError("--factory must identify a module and a callable name")
+
+    source_path = Path(module_spec)
+    if source_path.is_file():
+        resolved = source_path.resolve()
+        module_name = "_qalc_user_model_" + str(abs(hash(str(resolved))))
+        spec = importlib.util.spec_from_file_location(module_name, resolved)
+        if spec is None or spec.loader is None:
+            raise ValueError(f"could not load model factory source file: {resolved}")
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[module_name] = module
+        try:
+            spec.loader.exec_module(module)
+        except Exception:
+            sys.modules.pop(module_name, None)
+            raise
+    else:
+        try:
+            module = importlib.import_module(module_spec)
+        except ImportError as exc:
+            raise ValueError(f"could not import model factory module {module_spec!r}: {exc}") from exc
+
+    factory = getattr(module, attribute, None)
+    if not callable(factory):
+        raise ValueError(f"model factory {specification!r} does not name a callable")
+    try:
+        return factory()
+    except Exception as exc:
+        raise ValueError(f"model factory {specification!r} failed: {exc}") from exc
+
+
+def _import_command(args: argparse.Namespace) -> int:
+    """Import one external finite/Bloch matrix and write a validated .qalc bundle."""
+    from qalc_bundle import save_model_bundle
+    from qalc_integrations import (
+        from_external_matrix,
+        from_kwant,
+        from_pythtb,
+        read_wannier90_hr,
+    )
+
+    provider = args.provider
+    point = _parse_k_point(args.k_point)
+    params = {} if args.params is None else _parse_json_object(args.params, label="--params")
+    extra_metadata = {} if args.metadata is None else _load_json_object(
+        args.metadata,
+        label="--metadata",
+    )
+    if args.metadata is not None and provider != "matrix":
+        raise ValueError("--metadata is currently supported only with --provider matrix")
+
+    if provider in {"wannier90", "matrix"}:
+        if args.input is None or args.factory is not None:
+            raise ValueError(f"--provider {provider} requires --input and does not use --factory")
+    else:
+        if args.factory is None or args.input is not None:
+            raise ValueError(f"--provider {provider} requires --factory and does not use --input")
+
+    if provider == "wannier90":
+        if point is None:
+            raise ValueError("Wannier90 import requires --k-point in reduced reciprocal coordinates")
+        if params:
+            raise ValueError("--params is not used by the Wannier90 hr.dat importer")
+        if args.metadata is not None:
+            raise ValueError("--metadata is not used by the Wannier90 importer")
+        hr = read_wannier90_hr(args.input)
+        imported = hr.to_qalc(
+            point,
+            name=args.name or "Wannier90 Bloch Hamiltonian",
+        )
+
+    elif provider == "pythtb":
+        if args.metadata is not None:
+            raise ValueError("--metadata is not used by the PythTB adapter")
+        model = _load_model_factory(args.factory)
+        imported = from_pythtb(
+            model,
+            k_point=point,
+            params=params,
+            name=args.name or "PythTB Hamiltonian",
+        )
+
+    elif provider == "kwant":
+        if point is not None:
+            raise ValueError("--k-point is not used by the finite-system Kwant adapter")
+        if args.metadata is not None:
+            raise ValueError("--metadata is not used by the Kwant adapter")
+        model = _load_model_factory(args.factory)
+        imported = from_kwant(
+            model,
+            params=params,
+            name=args.name or "Kwant Hamiltonian",
+        )
+
+    else:
+        if point is not None or args.factory is not None:
+            raise ValueError("matrix import uses --input and does not use --factory or --k-point")
+        try:
+            with np.load(args.input, allow_pickle=False) as archive:
+                if not isinstance(archive, np.lib.npyio.NpzFile):
+                    raise ValueError("matrix input must be an .npz file containing H and optional S arrays")
+                keys = set(archive.files)
+                if "H" not in keys or keys - {"H", "S"}:
+                    raise ValueError("matrix .npz must contain H and optional S arrays only")
+                hamiltonian = np.asarray(archive["H"])
+                overlap = np.asarray(archive["S"]) if "S" in keys else None
+        except (OSError, ValueError, KeyError) as exc:
+            raise ValueError(f"could not read matrix .npz input {args.input}: {exc}") from exc
+        if params:
+            if "parameters" in extra_metadata and not isinstance(extra_metadata["parameters"], dict):
+                raise ValueError("--metadata parameters must be a JSON object")
+            merged_params = dict(extra_metadata.get("parameters", {}))
+            merged_params.update(params)
+            extra_metadata["parameters"] = merged_params
+        imported = from_external_matrix(
+            hamiltonian,
+            provider="NumPy NPZ",
+            name=args.name or "Imported matrix Hamiltonian",
+            metadata=extra_metadata,
+            overlap=overlap,
+        )
+
+    saved_path = save_model_bundle(
+        imported,
+        args.output,
+        overwrite=args.overwrite,
+    )
+    report = {
+        "status": "imported",
+        "bundle": str(saved_path),
+        "provider": imported.metadata.get("provider"),
+        "dimension": imported.hamiltonian.dimension,
+        "overlap_present": imported.hamiltonian.overlap is not None,
+        "validation": imported.validation.to_dict(),
+    }
+    _write_json(report, Path("-"))
+    return 0
+
+
+def _inspect_command(args: argparse.Namespace) -> int:
+    """Load a .qalc bundle, revalidate it and emit a machine-readable summary."""
+    from qalc_bundle import load_model_bundle
+
+    imported = load_model_bundle(
+        args.bundle,
+        max_uncompressed_bytes=args.max_uncompressed_bytes,
+    )
+    matrix = imported.hamiltonian.assemble(format="csr")
+    overlap = imported.hamiltonian.overlap
+    report = {
+        "status": "valid",
+        "bundle": str(args.bundle),
+        "name": imported.hamiltonian.name,
+        "dimension": imported.hamiltonian.dimension,
+        "hamiltonian": {
+            "storage": "CSR",
+            "nonzero_entries": int(matrix.nnz),
+            "hermiticity_residual": imported.validation.hermiticity_residual,
+        },
+        "overlap": None if overlap is None else {
+            "storage": "CSR",
+            "nonzero_entries": int(overlap.nnz),
+        },
+        "generalized_eigenproblem": overlap is not None,
+        "metadata": imported.metadata,
+        "validation": imported.validation.to_dict(),
+    }
+    _write_json(report, args.output)
+    return 0
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Run the CLI and return a process exit code."""
+    parser = build_parser()
+    args = parser.parse_args(argv)
+
+    if args.command == "models":
+        if args.json:
+            _write_json(list(MODEL_CATALOG), Path("-"))
+        else:
+            for item in MODEL_CATALOG:
+                sys.stdout.write(f'{item["name"]}\n  {item["description"]}\n')
+        return 0
+    if args.command == "run":
+        return _run_command(args)
+    if args.command == "serve":
+        if not 1 <= args.port <= 65535:
+            parser.error("--port must be between 1 and 65535")
+        return _serve_command(args)
+    if args.command == "import":
+        try:
+            return _import_command(args)
+        except Exception as exc:
+            sys.stderr.write(f"QALC import error: {exc}\\n")
+            return 2
+    if args.command == "inspect":
+        try:
+            return _inspect_command(args)
+        except Exception as exc:
+            sys.stderr.write(f"QALC inspection error: {exc}\\n")
+            return 2
+
+    parser.error("a command is required")
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
