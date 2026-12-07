@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.0 development — validate Wannier90 overlap contract
+
+- Add regression assertions that a Wannier90 seedname_hr.dat import is not a generalized eigenproblem and has no separate overlap matrix.
+- Add the same assertion to the live pinned silicon test at each of the 190 k-points; retain all eight band-reference, Hermiticity and eigenpair checks.
+- All eight CI jobs passed in [GitHub Actions run 47773260966](https://github.com/AgentZarif/QALC/actions/runs/47773260966). Python 3.13 passed 337 tests (8 optional skips); the live provider and packaging jobs passed.
+- Correct the release audit: the generic H/S path remains for genuine non-orthogonal bases; the standard Wannier90 .mmn and .r.dat files are not generalized-eigenproblem overlap matrices.
+
 ## 2.0.0 development — clarify Wannier90 overlap semantics
 
 - Verify the official Wannier90 file/API documentation before extending provider overlap support. The standard `seedname_hr.dat` is a Hamiltonian in the Wannier-function basis; `seedname.mmn` contains neighboring-k Bloch-state overlaps used during Wannierization, and `seedname.r.dat` contains position-operator matrix elements. Neither is a generalized-eigenproblem overlap matrix, and the official file guide does not document `seedname_sr.dat`.
