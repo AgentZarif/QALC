@@ -437,7 +437,13 @@ def from_pythtb(
         )
     if params is not None and not isinstance(params, Mapping):
         raise IntegrationError("params must be a mapping or None")
-    if not math.isfinite(float(hermiticity_tolerance)) or hermiticity_tolerance < 0.0:
+    try:
+        tolerance = float(hermiticity_tolerance)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise IntegrationError(
+            "hermiticity_tolerance must be finite and non-negative"
+        ) from exc
+    if not math.isfinite(tolerance) or tolerance < 0.0:
         raise IntegrationError("hermiticity_tolerance must be finite and non-negative")
 
     call_kwargs: dict[str, Any] = {"flatten_spin_axis": True}
@@ -528,7 +534,7 @@ def from_pythtb(
         matrix,
         name=name,
         metadata=metadata,
-        tolerance=float(hermiticity_tolerance),
+        tolerance=tolerance,
     )
 
 
