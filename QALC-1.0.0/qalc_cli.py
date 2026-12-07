@@ -470,13 +470,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         try:
             return _import_command(args)
         except Exception as exc:
-            sys.stderr.write(f"QALC import error: {exc}\\n")
+            sys.stderr.write(f"QALC import error: {exc}\n")
             return 2
     if args.command == "inspect":
         try:
             return _inspect_command(args)
         except Exception as exc:
-            sys.stderr.write(f"QALC inspection error: {exc}\\n")
+            sys.stderr.write(f"QALC inspection error: {exc}\n")
             return 2
 
     parser.error("a command is required")
