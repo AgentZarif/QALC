@@ -224,6 +224,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e .
           python -m pip install "wannierberri==26.11"
+          python -m pip install numba
       - name: Fetch the matching official Fe TB and input files
         run: |
           set -euo pipefail
