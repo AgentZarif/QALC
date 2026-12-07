@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.0.0 development — CLI import and portable-bundle inspection
+
+- Extend the installed `qalc` command with `import` providers for Wannier90, PythTB 2.x, Kwant finite systems and dense NumPy `H`/optional `S` matrices.
+- Add trusted Python model-factory loading for PythTB and Kwant; document explicitly that factories execute user-supplied Python code without sandboxing.
+- Add `qalc inspect` to verify bundle structure, hashes, matrix dimensions and Hermiticity, then report matrix sparsity and retained provenance.
+- Add CLI regression tests for dense H/S import and reload, Wannier90 import, factory-based finite-system import, invalid-bundle rejection, and existing simulation commands.
+- Verify the full CLI-integrated suite: 332 tests passed on Python 3.10–3.13; live Kwant 1.5.0, PythTB 2.0.2 and pinned Wannier90 silicon checks also passed in [GitHub Actions run 47769766460](https://github.com/AgentZarif/QALC/actions/runs/47769766460).
+- The installed console script remains `qalc`; project package version remains 1.0.0 during QALC 2.0 development.
+
 ## 2.0.0 development — PythTB provenance enrichment
 
 - Preserve PythTB 2.x public unit-cell geometry in imported-model metadata: Cartesian lattice vectors, reduced orbital positions, periodic directions, real/reciprocal dimensions, orbital count and spin layout.
