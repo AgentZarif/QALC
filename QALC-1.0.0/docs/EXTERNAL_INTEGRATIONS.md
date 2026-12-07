@@ -47,7 +47,11 @@ print(tb.lattice_vectors_angstrom)
 print(tb.position_operator_bloch([0.0, 0.0, 0.0]).shape)  # (3, num_wann, num_wann)
 ```
 
-The `.qalc` bundle stores the selected Bloch Hamiltonian, lattice vectors in metadata, the real-space position arrays, and their matching R vectors as checksummed auxiliary arrays. The position operator is not mixed into the Hamiltonian; its three Cartesian components remain separate. The WSVEC file is not embedded in `seedname_tb.dat`: when the source run used `use_ws_distance=.true.` without `write_ndegen_applied`, supply the matching `seedname_wsvec.dat` to `read_wannier90_tb(..., wsvec_path=...)` or the CLI `--wsvec` option. QALC applies the per-pair shifts to both H and the position-operator interpolation. When `write_ndegen_applied=.true.`, the HR/TB blocks already carry the expanded R list and weights, so the WSVEC file is informational only.
+The `.qalc` bundle stores the selected Bloch Hamiltonian, lattice vectors in metadata, the real-space position arrays, and their matching R vectors as checksummed auxiliary arrays. The position operator is not mixed into the Hamiltonian; its three Cartesian components remain separate.
+
+`position_operator_bloch(k)` returns the Hermitian part of each Cartesian Bloch position matrix by default, matching the interpolation convention used by WannierBerri. Pass `hermitian=False` to retrieve the unprojected Fourier sum of the source TB position blocks for diagnostics. The real-space arrays stored in the model and bundle are never changed by this projection. This distinction matters: the direct convention-II Fourier sum can have a non-zero anti-Hermitian component even when the underlying real-space position blocks are parsed correctly.
+
+The WSVEC file is not embedded in `seedname_tb.dat`: when the source run used `use_ws_distance=.true.` without `write_ndegen_applied`, supply the matching `seedname_wsvec.dat` to `read_wannier90_tb(..., wsvec_path=...)` or the CLI `--wsvec` option. QALC applies the per-pair shifts to both H and the position-operator interpolation. When `write_ndegen_applied=.true.`, the HR/TB blocks already carry the expanded R list and weights, so the WSVEC file is informational only.
 
 See the [official Wannier90 `write_tb` parameter](https://wannier90.readthedocs.io/en/latest/user_guide/wannier90/parameters/) and [combined TB file specification](https://wannier90.readthedocs.io/en/latest/user_guide/wannier90/files/).
 
