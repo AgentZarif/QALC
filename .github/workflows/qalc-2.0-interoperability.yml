@@ -112,6 +112,13 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -e .
+      - name: Smoke-test installed QALC command
+        run: |
+          qalc --version
+          qalc --help
+          qalc models --json
+          qalc import --help
+          qalc inspect --help
       - name: Run regression suite
         env:
           OPENBLAS_NUM_THREADS: "1"
