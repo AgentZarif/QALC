@@ -5,7 +5,7 @@
 - Change `Wannier90TB.position_operator_bloch(k)` to return the Hermitian projection of each Cartesian Bloch position matrix by default, matching WannierBerri's AA interpolation. Pass `hermitian=False` to inspect the direct raw Fourier sum; stored real-space matrices and bundle auxiliary arrays remain unchanged. Add `wannier_centers_cart_angstrom()` and the opt-in `convention_ii_to_i=True` conversion to match WannierBerri's default convention-I gauge.
 - Add strict boolean validation for the projection option and a synthetic regression test proving the default projection and raw opt-out behave as specified.
 - Extend the pinned real Fe comparison to all three position-operator components: real-space matrices match at printed precision, raw Bloch matrices agree within 5.55111773712e-16 Angstrom, and Hermitian-projected matrices agree within 5.55111512313e-16 Angstrom across 37 k-points. The raw convention-II sum can have a 0.138875428406 Angstrom anti-Hermitian residual; the default projected result has zero residual.
-- All nine CI jobs passed in [GitHub Actions run 47804928667](https://github.com/AgentZarif/QALC/actions/runs/47804928667). Python 3.13 passed 362 tests (10 optional checks skipped); the dedicated live provider jobs and wheel/sdist packaging checks passed.
+- All nine CI jobs passed in [GitHub Actions run 47805291138](https://github.com/AgentZarif/QALC/actions/runs/47805291138). Python 3.13 passed 362 tests (10 optional checks skipped); the dedicated live provider jobs and wheel/sdist packaging checks passed. The sdist contains 326 entries and the wheel 45.
 
 ## 2.0.0 development — independent Fe spectral cross-check
 
