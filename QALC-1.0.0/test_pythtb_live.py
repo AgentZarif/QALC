@@ -1,0 +1,97 @@
+"""Live integration tests against real PythTB 2.x tight-binding models."""
+
+from __future__ import annotations
+
+import importlib.util
+import unittest
+
+import numpy as np
+
+from qalc_integrations import from_pythtb
+
+
+PYTH_TB_AVAILABLE = importlib.util.find_spec("pythtb") is not None
+
+
+@unittest.skipUnless(PYTH_TB_AVAILABLE, "optional PythTB package is not installed")
+class LivePythTBIntegrationTests(unittest.TestCase):
+    def test_imports_periodic_model_with_orbital_position_bloch_phases(self) -> None:
+        from pythtb import Lattice, TBModel
+
+        lattice = Lattice(
+            lat_vecs=[[1.0]],
+            orb_vecs=[[0.0], [0.5]],
+            periodic_dirs=[0],
+        )
+        model = TBModel(lattice=lattice, spinful=False)
+        model.set_onsite([0.2, -0.1])
+        model.set_hop(-0.7, 0, 1, [0])
+        model.set_hop(0.25, 0, 1, [1])
+
+        k_point = np.asarray([0.237], dtype=np.float64)
+        direct_matrix = model.hamiltonian(
+            k_pts=k_point.reshape(1, -1),
+            flatten_spin_axis=True,
+        )[0]
+        imported = from_pythtb(model, k_point=k_point)
+        imported_matrix = imported.hamiltonian.assemble(format="dense")
+        imported_spectrum = imported.hamiltonian.eigenpairs(k=2).eigenvalues
+
+        self.assertTrue(imported.validation.valid)
+        self.assertEqual(imported.metadata["provider"], "PythTB")
+        self.assertEqual(imported.metadata["k_point_reduced"], [0.237])
+        self.assertIn("convention I", imported.metadata["bloch_convention"])
+        np.testing.assert_allclose(imported_matrix, direct_matrix, atol=1e-13)
+        np.testing.assert_allclose(
+            imported_spectrum,
+            np.linalg.eigvalsh(direct_matrix),
+            atol=1e-12,
+        )
+
+    def test_imports_finite_model_and_preserves_provider_matrix(self) -> None:
+        from pythtb import Lattice, TBModel
+
+        lattice = Lattice(
+            lat_vecs=[[1.0]],
+            orb_vecs=[[0.0], [0.5]],
+            periodic_dirs=[],
+        )
+        model = TBModel(lattice=lattice, spinful=False)
+        model.set_onsite([0.4, -0.2])
+        model.set_hop(-0.6, 0, 1, [0])
+
+        direct_matrix = model.hamiltonian(flatten_spin_axis=True)
+        imported = from_pythtb(model)
+        imported_matrix = imported.hamiltonian.assemble(format="dense")
+
+        self.assertTrue(imported.validation.valid)
+        self.assertIsNone(imported.metadata["k_point_reduced"])
+        np.testing.assert_allclose(imported_matrix, direct_matrix, atol=1e-13)
+
+    def test_imports_parameterized_pythtb_model_at_scalar_parameter(self) -> None:
+        from pythtb import Lattice, TBModel
+
+        lattice = Lattice(
+            lat_vecs=[[1.0]],
+            orb_vecs=[[0.0]],
+            periodic_dirs=[0],
+        )
+        model = TBModel(lattice=lattice, spinful=False)
+        model.set_onsite("mass", ind_i=0)
+        model.set_hop(-0.5, 0, 0, [1])
+
+        k_point = np.asarray([0.125], dtype=np.float64)
+        direct_matrix = model.hamiltonian(
+            k_pts=k_point.reshape(1, -1),
+            flatten_spin_axis=True,
+            mass=0.35,
+        )[0]
+        imported = from_pythtb(model, k_point=k_point, params={"mass": 0.35})
+        imported_matrix = imported.hamiltonian.assemble(format="dense")
+
+        self.assertEqual(imported.metadata["parameters"], {"mass": 0.35})
+        np.testing.assert_allclose(imported_matrix, direct_matrix, atol=1e-13)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
