@@ -114,3 +114,10 @@ The dedicated live job validates two official upstream examples from pinned comm
 The Wannier90 `qalc import` command now accepts `--wsvec` to import the HR matrix with its paired Wigner-Seitz translation file. The CLI test saves and reloads a `.qalc` bundle and verifies the WSVEC metadata and corrected Bloch matrix. The Python `examples/wannier90_import_quickstart.py` also accepts `--wsvec`; a regression test executes it against a synthetic HR/WSVEC pair.
 
 All eight jobs passed in [GitHub Actions run 47776934883](https://github.com/AgentZarif/QALC/actions/runs/47776934883). The unified matrix passed **342 tests** on Python 3.10–3.13; Python 3.13 reports 342 tests, OK (skipped=9). Live Wannier90 passed both pinned references: silicon (8 bands, 190 k-points; max energy error 1.45211321421e-05 eV) and LaCoO3 with WSVEC (1 band, 371 k-points; max energy error 2.42905052357e-05 eV). The package job installed both wheel and sdist and passed the installed CLI/module smoke tests.
+
+## QALC 2.0 WSVEC total-shift allocation guard — 2026-12-07
+
+The WSVEC parser now enforces a total-shift allocation limit of 1,000,000 by default, in addition to the per-element maximum of eight shifts. The parser rejects an HR model whose number of matrix elements already exceeds the configured budget before constructing the key map. It also counts incoming shifts and rejects an over-budget file before allocating the corresponding shift group. Python APIs accept `max_total_shifts`; the CLI accepts `--max-wsvec-shifts`.
+
+The regression suite covers both the parser-level limit and CLI rejection without bundle creation. All eight jobs passed in [GitHub Actions run 47777967302](https://github.com/AgentZarif/QALC/actions/runs/47777967302). The unified suite passed **344 tests** on Python 3.10–3.13; Python 3.13 reports 344 tests, OK (skipped=9). Live silicon and LaCoO3 WSVEC references, PythTB and Kwant integrations, and both wheel/sdist installation checks passed.
+
