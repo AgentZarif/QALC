@@ -9,23 +9,25 @@ This document records the present evidence for the QALC 2.0.0 engineering gates.
 
 ## Executive result
 
-The core 2.0 interoperability workflow, CLI, portable model bundle, source-distribution manifest, wheel build and isolated wheel installation have all been implemented and exercised in GitHub Actions. Eight jobs passed in [run 47772331447](https://github.com/AgentZarif/QALC/actions/runs/47772331447): the Python 3.10–3.13 regression matrix, live Kwant 1.5.0, live PythTB 2.0.2, pinned Wannier90 silicon validation, and a source/wheel packaging job.
+The core QALC 2.0 interoperability workflow, CLI, portable model bundle, source-distribution manifest, wheel build and isolated wheel/sdist installation have been implemented and exercised in GitHub Actions. Eight jobs passed in [run 47776934883](https://github.com/AgentZarif/QALC/actions/runs/47776934883): the Python 3.10–3.13 regression matrix, live Kwant 1.5.0, live PythTB 2.0.2, two pinned Wannier90 reference tests (silicon and LaCoO3/WSVEC), and package build/install checks.
 
-The Python 3.13 regression log reports **337 tests passed, 8 skipped**. Those eight optional upstream-specific tests are executed by dedicated CI jobs. The package-build job built one sdist and one wheel, checked their contents, installed the wheel in an isolated virtual environment, and smoke-tested the installed `qalc` executable outside the source tree.
+The Python 3.13 regression log reports **342 tests passed, 9 skipped**. Those nine optional upstream-specific methods are executed by dedicated jobs. The package-build job verified 324 source-distribution entries and 45 wheel entries, installed the wheel in an isolated virtual environment, then rebuilt/installed the sdist and smoke-tested the installed `qalc` executable and runtime imports outside the source tree.
 
 ## Additional Wannier90 validation: Wigner-Seitz vector mapping
 
-The pinned LaCoO3 tutorial has `use_ws_distance=.true.` and supplies `lco_wsvec.dat` alongside its HR and 371-point band path. QALC now reads the per-`(R,m,n)` translations and evaluates each matrix element using the phase average over `R+T`, divided by both the HR degeneracy and the shift multiplicity. It recognizes `write_ndegen_applied=.true.` and skips reapplication. The real upstream reference passed with max absolute band error 2.42905052357e-05 eV, Hermiticity residual 8.9e-17, eigenpair residual 2.23e-17 and max imaginary part 5.53e-16. The same job continued to pass the silicon reference (max band error 1.45211321421e-05 eV). The live Wannier90 job is green in [run 47775694492](https://github.com/AgentZarif/QALC/actions/runs/47775694492).
+The pinned LaCoO3 tutorial has `use_ws_distance=.true.` and supplies `lco_wsvec.dat` alongside its HR and 371-point band path. QALC reads per-`(R,m,n)` superlattice translations and evaluates each element using the Fourier phase average over `R+T), divided by both the HR degeneracy and the shift multiplicity. It recognizes `write_ndegen_applied=.true.` and avoids applying translations twice. The real reference passes with maximum absolute band error 2.42905052357e-05 eV, Hermiticity residual 8.9e-17, eigenpair residual 2.23e-17 and maximum imaginary component 5.53e-16. The silicon reference also passes with maximum absolute band error 1.45211321421e-05 eV.
+
+Both live references, the CLI WSVEC bundle-import path, the Python quickstart, the four-version 342-test matrix and the packaging checks passed in [run 47776934883](https://github.com/AgentZarif/QALC).
 
 ## Release-gate assessment
 
 | Gate | Current assessment | Evidence and remaining boundary |
 |---|---|---|
-| At least two documented real external workflows | **Passed for current scope** | Real finite-system imports with Kwant; periodic/finite model imports with PythTB; pinned Wannier90 silicon band-reference workflow. |
+| At least two documented real external workflows | **Passed for current scope** | Real finite-system imports with Kwant; periodic/finite model imports with PythTB; two pinned Wannier90 material references (silicon and LaCoO3 with WSVEC). |
 | Explicit basis, units, parameters and missing metadata | **Passed with stated limitations** | Adapters record source basis ordering, units where defined, parameters and explicit omissions. QALC does not invent source metadata. PythTB unit-cell lattice/orbital descriptors are retained; full hopping and finite-cut serialization is not. |
 | Reject malformed or invalid imports without silent repair | **Passed for implemented paths** | Wannier90 parser guards, Hermiticity checks, generalized H/S validation, bundle schema/hash/size checks, and NPZ ZIP-member/expanded-size preflight are tested. |
-| Independent matrix/spectrum reference checks | **Passed for current fixtures** | Wannier90 silicon: all 8 bands at 190 k-points; maximum absolute energy error 1.45211321421e-05 eV, maximum Hermiticity residual 2.65e-16, maximum eigenpair residual 4.23e-14. Live PythTB matrices are compared with the upstream API; Kwant finite matrices/spectra are compared with analytic references. |
-| Preserve QALC 1.0 regression behavior | **Passed in current CI matrix** | Unified runner reports 337 tests. Python 3.10, 3.11, 3.12 and 3.13 jobs all passed. Eight optional live tests are run separately. |
+| Independent matrix/spectrum reference checks | **Passed for current fixtures** | Silicon: 8 bands at 190 k-points, max energy error 1.45211321421e-05 eV; LaCoO3/WSVEC: 1 band at 371 k-points, max energy error 2.42905052357e-05 eV, Hermiticity residual 8.9e-17, eigenpair residual 2.23e-17. PythTB matrices are compared with the upstream API; Kwant matrices/spectra with analytic references. |
+| Preserve QALC 1.0 regression behavior | **Passed in current CI matrix** | Unified runner reports 342 tests. Python 3.10, 3.11, 3.12 and 3.13 jobs all passed. Nine optional upstream methods are run separately. |
 | Python API and user documentation state physics boundaries | **Passed for current documented features** | CLI, external integration, bundle and roadmap docs distinguish matrix import from reconstruction of source models or automatic topology computation. QALC is not represented as a DFT/Hartree–Fock package. |
 | Build source and wheel distributions | **Passed** | CI built one `qalc_research_prototype-1.0.0.tar.gz` and one `qalc_research_prototype-1.0.0-py3-none-any.whl`. |
 | Verify packaged file contents | **Passed for checked files** | The sdist contained 324 entries, including the CLI, integration modules, tests, documentation and runnable examples. The wheel contained 45 entries, including the CLI and runtime integration/bundle modules. |
@@ -36,7 +38,7 @@ The pinned LaCoO3 tutorial has `use_ws_distance=.true.` and supplies `lco_wsvec.
 
 ### External Hamiltonian import
 
-- **Wannier90:** strict `seedname_hr.dat` parsing, Wigner–Seitz degeneracy handling, reduced-coordinate Bloch evaluation, and Hermiticity validation.
+- **Wannier90:** strict `seedname_hr.dat` parsing, Wigner–Seitz degeneracy handling, reduced-coordinate Bloch evaluation, optional `seedname_wsvec.dat` per-element translation averaging for `use_ws_distance=.true.`, double-application avoidance for `write_ndegen_applied=.true.`, and Hermiticity validation.
 - **Kwant:** finalized finite-system sparse-matrix import, retaining site-order orbital multiplicities and caller parameters.
 - **PythTB 2.x:** one periodic Bloch matrix or a finite zero-dimensional matrix per call; public unit-cell geometry and spin descriptors are copied into JSON provenance where exposed by the model.
 - **Generic matrix:** dense `H` with optional overlap `S), retaining the generalized eigenproblem `H c = E S c` when supplied.
