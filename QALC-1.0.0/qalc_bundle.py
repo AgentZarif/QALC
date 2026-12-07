@@ -57,6 +57,33 @@ def _sha256(payload: bytes) -> str:
     return sha256(payload).hexdigest()
 
 
+def _load_sparse_npz_bytes(
+    payload: bytes,
+    *,
+    max_uncompressed_bytes: int,
+    label: str,
+):
+    """Reject malformed or oversized nested NPZ archives before NumPy loads arrays."""
+    try:
+        with zipfile.ZipFile(BytesIO(payload), mode="r") as archive:
+            infos = archive.infolist()
+            names = [info.filename for info in infos]
+            expected = {"indices.npy", "indptr.npy", "format.npy", "shape.npy", "data.npy"}
+            if len(names) != len(set(names)) or set(names) != expected:
+                raise BundleError(f"{label} is not a canonical QALC CSR NPZ matrix")
+            total_size = sum(info.file_size for info in infos)
+            if total_size > max_uncompressed_bytes:
+                raise BundleError(
+                    f"{label} expands to {total_size} bytes, exceeding "
+                    f"max_uncompressed_bytes={max_uncompressed_bytes}"
+                )
+        return sparse.load_npz(BytesIO(payload)).tocsr()
+    except BundleError:
+        raise
+    except (OSError, zipfile.BadZipFile, ValueError, KeyError) as exc:
+        raise BundleError(f"{label} is not a valid sparse NPZ matrix: {exc}") from exc
+
+
 def save_model_bundle(
     imported: ImportedHamiltonian,
     path: str | Path,
@@ -244,10 +271,18 @@ def load_model_bundle(
             elif "overlap.npz" in names or integrity.get("overlap_sha256") is not None:
                 raise BundleError("bundle contains an undeclared overlap matrix")
 
-        matrix = sparse.load_npz(BytesIO(matrix_bytes)).tocsr()
+        matrix = _load_sparse_npz_bytes(
+            matrix_bytes,
+            max_uncompressed_bytes=int(max_uncompressed_bytes),
+            label="Hamiltonian matrix",
+        )
         overlap = None
         if overlap_bytes is not None:
-            overlap = sparse.load_npz(BytesIO(overlap_bytes)).tocsr()
+            overlap = _load_sparse_npz_bytes(
+                overlap_bytes,
+                max_uncompressed_bytes=int(max_uncompressed_bytes),
+                label="overlap matrix",
+            )
 
         dimension = model_info.get("dimension")
         if (
