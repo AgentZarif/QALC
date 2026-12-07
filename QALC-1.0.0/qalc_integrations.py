@@ -189,7 +189,12 @@ def _wrap_external_matrix(
     )
 
 
-def parse_wannier90_hr(text: str, *, source_path: str | None = None) -> Wannier90HR:
+def parse_wannier90_hr(
+    text: str,
+    *,
+    source_path: str | None = None,
+    max_records: int = 5_000_000,
+) -> Wannier90HR:
     """Parse the standard Wannier90 seedname_hr.dat text format.
 
     The first non-empty line is the creation comment; the next two lines give
@@ -226,6 +231,14 @@ def parse_wannier90_hr(text: str, *, source_path: str | None = None) -> Wannier9
 
     num_wann = parse_single_integer(1, "num_wann")
     nrpts = parse_single_integer(2, "nrpts")
+    if isinstance(max_records, (bool, np.bool_)) or not isinstance(max_records, (int, np.integer)) or max_records < 1:
+        raise IntegrationError("max_records must be a positive integer")
+    expected_records = nrpts * num_wann * num_wann
+    if expected_records > int(max_records):
+        raise IntegrationError(
+            f"file requests {expected_records} matrix records, exceeding max_records={max_records}; "
+            "raise the limit deliberately only when sufficient memory is available"
+        )
 
     degeneracy_values: list[int] = []
     cursor = 3
@@ -256,7 +269,6 @@ def parse_wannier90_hr(text: str, *, source_path: str | None = None) -> Wannier9
         dtype=np.complex128,
     )
     seen = np.zeros((nrpts, num_wann, num_wann), dtype=bool)
-    expected_records = nrpts * num_wann * num_wann
     record_count = 0
 
     for line_number, line in lines[cursor:]:
@@ -387,6 +399,11 @@ def from_kwant(
         )
     if np.any(to_norb < 1):
         raise IntegrationError("Kwant orbital counts must be positive")
+    matrix_shape = getattr(matrix, "shape", None)
+    if matrix_shape is None or tuple(matrix_shape) != (int(np.sum(to_norb)), int(np.sum(from_norb))):
+        raise IntegrationError(
+            "Kwant matrix shape does not match the imported site-orbital layout"
+        )
 
     metadata = {
         "provider": "Kwant",
