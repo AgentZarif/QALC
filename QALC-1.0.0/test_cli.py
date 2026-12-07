@@ -360,6 +360,61 @@ class QALCCLITests(unittest.TestCase):
             atol=1e-14,
         )
 
+    def test_wannier90_tb_cli_import_round_trips_geometry_and_position_arrays(self) -> None:
+        tb_text = """written on 07Dec2026 at 12:00:00
+2.0 0.0 0.0
+0.0 3.0 0.0
+0.0 0.0 4.0
+2
+1
+1
+0 0 0
+1 1 1.0 0.0
+1 2 0.25 -0.1
+2 1 0.25 0.1
+2 2 2.0 0.0
+0 0 0
+1 1 0.1 0.0 0.2 0.0 0.3 0.0
+1 2 0.01 0.02 0.03 0.04 0.05 0.06
+2 1 0.01 -0.02 0.03 -0.04 0.05 -0.06
+2 2 0.4 0.0 0.5 0.0 0.6 0.0
+"""
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "model_tb.dat"
+            bundle = root / "model.qalc"
+            report_path = root / "inspect.json"
+            source.write_text(tb_text, encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = qalc_cli.main([
+                    "import", "--provider", "wannier90_tb",
+                    "--input", str(source),
+                    "--k-point", "0,0,0",
+                    "--output", str(bundle),
+                ])
+            self.assertEqual(code, 0)
+            loaded = load_model_bundle(bundle)
+            with contextlib.redirect_stdout(io.StringIO()):
+                inspect_code = qalc_cli.main([
+                    "inspect", str(bundle), "--output", str(report_path),
+                ])
+            self.assertEqual(inspect_code, 0)
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+        self.assertEqual(loaded.metadata["source_format"], "seedname_tb.dat")
+        np.testing.assert_allclose(
+            loaded.metadata["lattice_vectors_cartesian_angstrom"],
+            np.diag([2.0, 3.0, 4.0]),
+        )
+        self.assertEqual(
+            set(loaded.auxiliary_arrays),
+            {"position_operator_real_space_angstrom", "position_operator_r_vectors"},
+        )
+        np.testing.assert_allclose(
+            loaded.auxiliary_arrays["position_operator_real_space_angstrom"][0, 0],
+            np.asarray([[0.1, 0.01 + 0.02j], [0.01 - 0.02j, 0.4]]),
+        )
+        self.assertIn("position_operator_real_space_angstrom", report["auxiliary_arrays"])
+
     def test_wannier90_import_saves_one_validated_bloch_matrix(self) -> None:
         hr_text = """Created by CLI test
 1
