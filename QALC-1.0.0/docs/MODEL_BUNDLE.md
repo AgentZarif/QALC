@@ -36,6 +36,8 @@ Hamiltonian values, optional overlap data, model name, JSON-compatible import me
 
 For a WSVEC-corrected Wannier90 TB import, the auxiliary members also retain the per-(R,m,n) integer shift vectors and their counts, so the position-operator interpolation convention can be reconstructed after the source files are no longer available.
 
+For PythTB 2.x imports, a numeric source-model snapshot is stored when the public onsite/hopping properties are available. It preserves onsite terms, hopping amplitudes, orbital pairs, lattice displacements and the unit-cell geometry needed by `reconstruct_pythtb_model`. Reconstruction requires the optional PythTB package and verifies that the reconstructed object reproduces the imported matrix. Parameter callables and user code are not stored; parameterized models are materialized numerically with the supplied scalar values before the snapshot is written. If the source API is incomplete or parameters remain unresolved, the bundle is explicitly marked matrix-only for PythTB.
+
 The bundle does not recreate an upstream Wannier90 or Kwant object, reconstruct geometry not supplied to QALC, or infer missing units, orbital centres, boundary conditions, lead definitions or physical observables. Lattice vectors and position matrices are retained only when an adapter explicitly supplies them. A single imported Wannier90 Bloch matrix remains a single-k-point matrix after bundling; it does not become a full Brillouin-zone model.
 
 The saved validation report is provenance. Loading recomputes validation from the stored matrices and does not trust the saved report as proof.
