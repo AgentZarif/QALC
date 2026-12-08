@@ -529,7 +529,13 @@ class QALCCLITests(unittest.TestCase):
         )
         self.assertEqual(
             set(loaded.auxiliary_arrays),
-            {"position_operator_real_space_angstrom", "position_operator_r_vectors"},
+            {
+                "position_operator_real_space_angstrom",
+                "position_operator_r_vectors",
+                "wannier90_hr_r_vectors",
+                "wannier90_hr_degeneracies",
+                "wannier90_hr_hopping_matrices",
+            },
         )
         np.testing.assert_allclose(
             loaded.auxiliary_arrays["position_operator_real_space_angstrom"][0, 0],
