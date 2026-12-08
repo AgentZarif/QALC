@@ -1993,6 +1993,301 @@ def from_pythtb(
     )
 
 
+def _snapshot_kwant_finite_geometry(
+    system: Any,
+    orbital_counts: NDArray[np.int64],
+) -> tuple[dict[str, Any], dict[str, NDArray[Any]]]:
+    """Capture public finite-site positions for a matrix-reconstructable Kwant graph."""
+    def unavailable(reason: str) -> tuple[dict[str, Any], dict[str, NDArray[Any]]]:
+        return {
+            "format": "qalc-kwant-finite-graph",
+            "version": 1,
+            "status": "matrix_only",
+            "reason": reason,
+            "site_count": int(orbital_counts.size),
+        }, {}
+
+    try:
+        raw_sites = getattr(system, "sites")
+        sites = list(raw_sites() if callable(raw_sites) else raw_sites)
+    except Exception as exc:
+        return unavailable(f"finalized Kwant site list is not available: {exc}")
+
+    if len(sites) != int(orbital_counts.size) or not sites:
+        return unavailable(
+            "Kwant site list length does not match the imported orbital-count array"
+        )
+
+    positions: list[NDArray[np.float64]] = []
+    dimensions: set[int] = set()
+    family_names: list[str] = []
+    site_tags: list[str] = []
+    for index, site in enumerate(sites):
+        try:
+            position = np.asarray(site.pos, dtype=np.float64)
+        except Exception as exc:
+            return unavailable(f"Kwant site {index} has no readable numeric position: {exc}")
+        if (
+            position.ndim != 1
+            or position.size < 1
+            or not np.all(np.isfinite(position))
+        ):
+            return unavailable(f"Kwant site {index} position must be a finite non-empty vector")
+        dimensions.add(int(position.size))
+        positions.append(position)
+
+        try:
+            family = getattr(site, "family")
+            family_name = getattr(family, "name", None)
+            family_names.append(
+                str(family_name) if family_name is not None else type(family).__name__
+            )
+        except Exception:
+            family_names.append("unavailable")
+        try:
+            site_tags.append(repr(getattr(site, "tag")))
+        except Exception:
+            site_tags.append("unavailable")
+
+    if len(dimensions) != 1:
+        return unavailable("Kwant site positions have inconsistent real-space dimensions")
+    position_matrix = np.stack(positions, axis=0)
+    if not np.all(np.isfinite(position_matrix)):
+        return unavailable("Kwant site-position array contains non-finite values")
+
+    try:
+        leads = getattr(system, "leads")
+        lead_count = len(leads)
+    except AttributeError:
+        lead_count = None
+    except Exception:
+        lead_count = None
+
+    snapshot = {
+        "format": "qalc-kwant-finite-graph",
+        "version": 1,
+        "status": "serialized",
+        "site_count": len(sites),
+        "real_space_dimension": int(position_matrix.shape[1]),
+        "site_positions_array": "kwant_site_positions",
+        "source_site_family_names": family_names,
+        "source_site_tags_repr": site_tags,
+        "lead_count": lead_count,
+        "reconstruction_scope": (
+            "finite-region single-particle Hamiltonian and Cartesian site positions; "
+            "original site families, lattice generators, translational symmetries and "
+            "attached leads are not reconstructed"
+        ),
+        "position_unit": "defined by the source model; not inferred or converted",
+    }
+    return snapshot, {
+        "kwant_site_positions": np.asarray(position_matrix, dtype=np.float64),
+    }
+
+
+def reconstruct_kwant_system(
+    imported: ImportedHamiltonian,
+    *,
+    tolerance: float = 1.0e-10,
+):
+    """Rebuild a generic finite Kwant graph Hamiltonian from a QALC bundle.
+
+    This reconstructs the finite region's numeric onsite and hopping blocks and
+    public site positions. It does not recreate original site-family identity,
+    lattice generators, symmetry, attached leads, or executable model code.
+    """
+    if not isinstance(imported, ImportedHamiltonian):
+        raise TypeError("imported must be an ImportedHamiltonian")
+    if imported.metadata.get("provider") != "Kwant":
+        raise IntegrationError("imported model provider must be Kwant")
+    try:
+        threshold = float(tolerance)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise IntegrationError("tolerance must be finite and non-negative") from exc
+    if not math.isfinite(threshold) or threshold < 0.0:
+        raise IntegrationError("tolerance must be finite and non-negative")
+
+    snapshot = imported.metadata.get("source_model_snapshot")
+    if (
+        not isinstance(snapshot, Mapping)
+        or snapshot.get("format") != "qalc-kwant-finite-graph"
+        or snapshot.get("version") != 1
+        or snapshot.get("status") != "serialized"
+    ):
+        raise IntegrationError(
+            "this Kwant import does not contain a complete finite-site geometry snapshot"
+        )
+
+    array_name = snapshot.get("site_positions_array")
+    if not isinstance(array_name, str) or array_name not in imported.auxiliary_arrays:
+        raise IntegrationError("Kwant site-position auxiliary array is missing")
+    try:
+        positions = np.asarray(imported.auxiliary_arrays[array_name], dtype=np.float64)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise IntegrationError("Kwant site positions must be a numeric array") from exc
+
+    raw_counts = imported.metadata.get("orbitals_per_site")
+    if not isinstance(raw_counts, (tuple, list)) or not raw_counts:
+        raise IntegrationError("Kwant per-site orbital counts are missing")
+    if any(
+        isinstance(value, (bool, np.bool_))
+        or not isinstance(value, (int, np.integer))
+        or int(value) < 1
+        for value in raw_counts
+    ):
+        raise IntegrationError("Kwant per-site orbital counts must be positive integers")
+    counts = np.asarray(raw_counts, dtype=np.int64)
+    site_count = int(counts.size)
+    if (
+        positions.ndim != 2
+        or positions.shape[0] != site_count
+        or positions.shape[1] < 1
+        or not np.all(np.isfinite(positions))
+    ):
+        raise IntegrationError("Kwant site-position array has an invalid shape or values")
+    if snapshot.get("site_count") != site_count:
+        raise IntegrationError("Kwant snapshot site count conflicts with orbital metadata")
+
+    matrix = imported.hamiltonian.assemble(format="csr")
+    dimension = int(np.sum(counts))
+    if matrix.shape != (dimension, dimension):
+        raise IntegrationError("Kwant Hamiltonian dimension conflicts with site-orbital metadata")
+
+    try:
+        import kwant
+    except ImportError as exc:
+        raise IntegrationError(
+            "reconstructing a Kwant finite graph requires the optional kwant package"
+        ) from exc
+
+    real_space_dimension = int(positions.shape[1])
+    try:
+        lattice = kwant.lattice.general(
+            np.eye(real_space_dimension, dtype=np.float64),
+            positions,
+            norbs=counts.tolist() if site_count > 1 else int(counts[0]),
+            name="qalc_snapshot",
+        )
+        families = (
+            list(lattice.sublattices)
+            if hasattr(lattice, "sublattices")
+            else [lattice]
+        )
+        if len(families) != site_count:
+            raise IntegrationError("Kwant generated an unexpected number of site families")
+        sites = [
+            family(*([0] * real_space_dimension))
+            for family in families
+        ]
+        builder = kwant.Builder()
+        offsets = np.concatenate(([0], np.cumsum(counts, dtype=np.int64)))
+
+        for site_index, site in enumerate(sites):
+            start = int(offsets[site_index])
+            stop = int(offsets[site_index + 1])
+            onsite = matrix[start:stop, start:stop].toarray()
+            builder[site] = onsite
+
+        coordinate_to_site = np.repeat(
+            np.arange(site_count, dtype=np.int64),
+            counts,
+        )
+        coo = matrix.tocoo()
+        source_site = coordinate_to_site[coo.row]
+        target_site = coordinate_to_site[coo.col]
+        forward = source_site < target_site
+        pair_codes = np.unique(
+            source_site[forward] * site_count + target_site[forward]
+        )
+        for code in pair_codes:
+            left_site = int(code // site_count)
+            right_site = int(code % site_count)
+            selected = (
+                forward
+                & (source_site == left_site)
+                & (target_site == right_site)
+            )
+            block = np.zeros(
+                (int(counts[left_site]), int(counts[right_site])),
+                dtype=np.complex128,
+            )
+            block[
+                coo.row[selected] - int(offsets[left_site]),
+                coo.col[selected] - int(offsets[right_site]),
+            ] = coo.data[selected]
+            if np.any(block):
+                builder[sites[left_site], sites[right_site]] = block
+
+        finalized = builder.finalized()
+        rebuilt_matrix, rebuilt_to_norb, rebuilt_from_norb = (
+            finalized.hamiltonian_submatrix(sparse=True, return_norb=True)
+        )
+    except IntegrationError:
+        raise
+    except Exception as exc:
+        raise IntegrationError(f"could not reconstruct finite Kwant graph: {exc}") from exc
+
+    rebuilt_to = np.asarray(rebuilt_to_norb)
+    rebuilt_from = np.asarray(rebuilt_from_norb)
+    if (
+        not np.issubdtype(rebuilt_to.dtype, np.integer)
+        or not np.issubdtype(rebuilt_from.dtype, np.integer)
+        or not np.array_equal(rebuilt_to, rebuilt_from)
+    ):
+        raise IntegrationError("reconstructed Kwant system returned an inconsistent orbital layout")
+    rebuilt_to = np.asarray(rebuilt_to, dtype=np.int64)
+    if rebuilt_to.shape != (site_count,) or not np.array_equal(
+        np.sort(rebuilt_to), np.sort(counts)
+    ):
+        raise IntegrationError("reconstructed Kwant orbital counts do not match the source model")
+
+    try:
+        site_to_rebuilt_index = {
+            site: index for index, site in enumerate(finalized.sites)
+        }
+        rebuilt_offsets = np.concatenate(
+            ([0], np.cumsum(rebuilt_to, dtype=np.int64))
+        )
+        permutation_parts: list[NDArray[np.int64]] = []
+        for original_index, site in enumerate(sites):
+            rebuilt_index = site_to_rebuilt_index[site]
+            if int(rebuilt_to[rebuilt_index]) != int(counts[original_index]):
+                raise IntegrationError(
+                    "reconstructed Kwant site ordering has incompatible orbital counts"
+                )
+            permutation_parts.append(
+                np.arange(
+                    int(rebuilt_offsets[rebuilt_index]),
+                    int(rebuilt_offsets[rebuilt_index + 1]),
+                    dtype=np.int64,
+                )
+            )
+        permutation = np.concatenate(permutation_parts)
+    except IntegrationError:
+        raise
+    except Exception as exc:
+        raise IntegrationError(f"could not map reconstructed Kwant basis ordering: {exc}") from exc
+
+    reordered = rebuilt_matrix.tocsr()[permutation, :][:, permutation]
+    difference = (reordered - matrix).tocsr()
+    difference.eliminate_zeros()
+    absolute_error = (
+        float(np.max(np.abs(difference.data)))
+        if difference.nnz
+        else 0.0
+    )
+    scale = max(
+        1.0,
+        float(np.max(np.abs(matrix.data))) if matrix.nnz else 0.0,
+    )
+    if absolute_error > threshold * scale:
+        raise IntegrationError(
+            "reconstructed Kwant graph does not reproduce the imported Hamiltonian "
+            f"(relative_max_abs_error={absolute_error / scale})"
+        )
+    return finalized
+
+
 def from_kwant(
     system: Any,
     *,
@@ -2062,14 +2357,25 @@ def from_kwant(
             "Kwant matrix shape does not match the imported site-orbital layout"
         )
 
+    source_snapshot, source_arrays = _snapshot_kwant_finite_geometry(
+        system,
+        to_norb,
+    )
     metadata = {
         "provider": "Kwant",
         "source_type": type(system).__name__,
         "energy_unit": "defined by the source model; not inferred or converted",
         "basis_order": "Kwant finalized-system site order; per-site orbital counts recorded",
         "orbitals_per_site": to_norb.tolist(),
-        "geometry": "not serialized by this adapter",
-        "boundary_conditions": "not inferred; remain those of the imported finalized system",
+        "geometry": (
+            "Cartesian site positions and source site labels are recorded when the "
+            "finalized system exposes them"
+        ),
+        "boundary_conditions": (
+            "snapshot reconstruction creates the finite-region graph Hamiltonian; "
+            "original leads and translational symmetries are not restored"
+        ),
+        "source_model_snapshot": source_snapshot,
         "parameters": {} if params is None else dict(params),
     }
     return _wrap_external_matrix(
@@ -2077,6 +2383,7 @@ def from_kwant(
         name=name,
         metadata=metadata,
         tolerance=float(hermiticity_tolerance),
+        auxiliary_arrays=source_arrays,
     )
 
 
@@ -2095,4 +2402,5 @@ __all__ = [
     "read_wannier90_wsvec",
     "from_pythtb",
     "reconstruct_pythtb_model",
+    "reconstruct_kwant_system",
 ]
