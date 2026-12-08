@@ -16,6 +16,7 @@ from qalc_integrations import (
     from_kwant,
     from_pythtb,
     reconstruct_pythtb_model,
+    reconstruct_kwant_system,
     parse_wannier90_hr,
     parse_wannier90_wsvec,
     parse_wannier90_tb,
@@ -665,6 +666,39 @@ class KwantAdapterTests(unittest.TestCase):
         self.assertIn("not inferred", imported.metadata["energy_unit"])
         self.assertEqual(system.received_kwargs["sparse"], True)
         self.assertEqual(system.received_kwargs["params"], {"gate": 0.25})
+        self.assertEqual(imported.metadata["source_model_snapshot"]["status"], "matrix_only")
+        self.assertEqual(imported.auxiliary_arrays, {})
+
+    def test_kwant_snapshot_captures_public_site_positions_and_labels(self) -> None:
+        from types import SimpleNamespace
+
+        system = self.FakeKwantSystem(np.asarray([[1.0, -0.4], [-0.4, 2.0]]))
+        system.sites = [
+            SimpleNamespace(
+                pos=(0.0, 0.0),
+                family=SimpleNamespace(name="left"),
+                tag=(0, 0),
+            ),
+            SimpleNamespace(
+                pos=(1.0, 0.5),
+                family=SimpleNamespace(name="right"),
+                tag=(1, 0),
+            ),
+        ]
+        system.leads = []
+
+        imported = from_kwant(system)
+        snapshot = imported.metadata["source_model_snapshot"]
+
+        self.assertEqual(snapshot["status"], "serialized")
+        self.assertEqual(snapshot["site_count"], 2)
+        self.assertEqual(snapshot["real_space_dimension"], 2)
+        self.assertEqual(snapshot["lead_count"], 0)
+        self.assertEqual(snapshot["source_site_family_names"], ["left", "right"])
+        np.testing.assert_allclose(
+            imported.auxiliary_arrays["kwant_site_positions"],
+            np.asarray([[0.0, 0.0], [1.0, 0.5]]),
+        )
 
     def test_rejects_non_hermitian_external_matrix(self) -> None:
         system = self.FakeKwantSystem(np.asarray([[0.0, 1.0], [0.0, 0.0]]), orbitals=(1, 1))
