@@ -1,6 +1,6 @@
 # QALC 2.0.0 — preliminary release audit
 
-**Audit date:** 2026-12-07  
+**Audit date:** 2026-12-08  
 **Audit status:** Development checkpoint; not release approval  
 **Package version:** 1.0.0 (unchanged)  
 **Target:** 2.0.0 external-model interoperability
@@ -9,11 +9,17 @@ This document records the present evidence for the QALC 2.0.0 engineering gates.
 
 ## Executive result
 
-The QALC 2.0 interoperability layer now includes Wannier90 HR/WSVEC, the combined Wannier90 TB file, PythTB, Kwant, generic H/S matrices, a CLI, and portable model bundles with typed auxiliary arrays. Nine jobs passed in [run 47858334039](https://github.com/AgentZarif/QALC/actions/runs/47858334039): the Python 3.10–3.13 regression matrix, live Kwant 1.5.0, live PythTB 2.0.2, the silicon and LaCoO3 Wannier90 references, the Fe combined-TB check, the real TB+WSVEC folded/expanded position checks, WannierBerri Fe/Te spectral and position-operator comparisons, and source/wheel packaging checks.
+The QALC 2.0 interoperability layer includes Wannier90 HR/WSVEC and combined-TB, Kwant, PythTB 2.x, generic H/S matrices, a CLI, and portable model bundles with typed auxiliary arrays. PythTB now also supports numeric source-model snapshots and matrix-verified reconstruction. All nine jobs passed in [run 48068403648](https://github.com/AgentZarif/QALC/actions/runs/48068403648): the Python 3.10–3.13 regression matrix, live Kwant 1.5.0, live PythTB 2.0.2, live Wannier90 references, WannierBerri Fe/Te comparisons, and source/wheel packaging checks.
 
-The Python 3.13 regression log reports **362 tests run, 10 skipped**. Those ten optional upstream-specific checks are executed by dedicated CI jobs; the separate WannierBerri job adds Fe/Te spectral comparisons, Fe/Te position-operator comparisons and the real Te bundle round trip. The package-build job verified 326 source-distribution entries and 45 wheel entries, installed the wheel and source archive in isolated environments, and smoke-tested the installed `qalc` executable and runtime imports outside the source tree.
+The Python 3.13 regression log reports **366 tests run, 14 skipped**. Those optional upstream-specific checks are executed in dedicated live jobs; the PythTB job runs seven methods, including numeric model reconstruction for periodic, finite, mixed-geometry, spinful, parameterized, CLI-bundle and position-assumption cases. The separate WannierBerri job adds Fe/Te spectral comparisons, Fe/Te position-operator comparisons and the real Te bundle round trip. The package-build job installs both source and wheel distributions in isolated environments and smoke-tests the installed `qalc` command outside the source tree.
 
-The `.qalc` file format is now version 2, with typed auxiliary-array members; the loader remains compatible with version-1 bundles. The Python package version remains 1.0.0.
+The `.qalc` file format is version 2, with typed auxiliary-array members; the loader remains compatible with version-1 bundles. The Python package version remains 1.0.0.
+
+## PythTB numeric source-model snapshots
+
+For PythTB 2.x models that expose the public numeric `onsite` and `hoppings` properties and required lattice descriptors, QALC stores onsite energies, hopping amplitudes, orbital pairs, full-real-space-dimension displacement vectors, lattice vectors, reduced orbital positions and periodic directions. Components along open directions are required to be zero. Spinful 2×2 hopping blocks are retained. Parameterized models are copied through `with_parameters(**params)` and materialized numerically; original callables and Python source are never serialized. The public `assume_position_operator_diagonal` flag is preserved and restored so a reconstructed model does not silently change that declared assumption.
+
+`reconstruct_pythtb_model` rebuilds the numeric Hamiltonian model using the optional PythTB 2.x dependency and checks that the selected matrix reproduces the stored QALC Hamiltonian. The seven live PythTB checks cover periodic, finite, mixed open/periodic, spinful, parameterized, CLI-bundle and position-assumption cases. Incomplete or unresolved source data fall back to explicit matrix-only status. This is not a complete clone of the upstream object: user code, callable definitions and separately attached position-operator/observable matrices are not preserved.
 
 ## Additional Wannier90 validation: Wigner-Seitz vector mapping
 
@@ -83,7 +89,7 @@ The official Wannier90 methodology forms Wannier functions from Bloch states usi
 
 1. **Broader external reference coverage.** Two pinned Wannier90 HR band references (silicon and LaCoO3/WSVEC) pass. The combined-TB Fe model now also passes an independent WannierBerri reader/interpolation/eigenspectrum cross-check at 37 points. This validates adapter agreement on the same input, not agreement with a separate DFT or experimental dataset; broader material and provider coverage remains desirable.
 2. **Provider-specific overlap imports, only where applicable.** The standard Wannier90 `seedname_hr.dat` is in the orthonormal Wannier-function basis and does not require a separate generalized-eigenproblem `S` matrix. Wannier90's `.mmn` contains neighboring-k Bloch overlaps used for Wannierization, and `.r.dat` contains position-operator elements; neither is `S`. The current Kwant/PythTB tight-binding adapters likewise do not expose a separate non-orthogonal `S` through their present contracts. The generic QALC H/S importer and bundle already support a genuine overlap matrix when an upstream provider supplies one in the same basis. Future provider-specific overlap support should be added only for a verified non-orthogonal source format/API.
-3. **Source-model reconstruction.** A bundle preserves the imported matrix and declared auxiliary arrays, not the full source object. Wannier90 TB lattice vectors and position matrices are retained; PythTB hopping terms, Kwant leads and lead modes, finite cuts, full model geometry and source-specific boundary-condition structures are not comprehensively serialized.
+3. **Source-model reconstruction.** Numeric PythTB 2.x onsite/hopping data, unit-cell geometry and the position-operator diagonal-assumption flag are now serialized and can be reconstructed with a selected-matrix consistency check. Callable definitions, user code and separately attached position-operator/observable matrices are not preserved. The bundle still does not reconstruct the full Wannier90 HR source model or Kwant source graph, lead objects and lead modes; those remain separate interoperability work.
 4. **Platform coverage.** The current hosted matrix and packaging smoke test run on Ubuntu. Windows and macOS installation/build compatibility has not been established by this workflow.
 5. **Release engineering review.** A final compatibility audit, version/metadata review, release notes, source/wheel provenance and explicit approval remain necessary.
 
@@ -103,4 +109,4 @@ python -m build --sdist --wheel
 python test_qalc.py
 ```
 
-The hosted CI record is [QALC 2.0 interoperability run 47771840032](https://github.com/AgentZarif/QALC/actions/runs/47771840032). See [TESTED_ENVIRONMENT.md](../TESTED_ENVIRONMENT.md), [ROADMAP_2.0.md](ROADMAP_2.0.md), [EXTERNAL_INTEGRATIONS.md](EXTERNAL_INTEGRATIONS.md), [MODEL_BUNDLE.md](MODEL_BUNDLE.md) and [CLI.md](CLI.md) for protocols and user-facing limitations.
+The latest hosted CI record for the PythTB snapshot changes is [QALC 2.0 interoperability run 48068403648](https://github.com/AgentZarif/QALC/actions/runs/48068403648). See [TESTED_ENVIRONMENT.md](../TESTED_ENVIRONMENT.md), [ROADMAP_2.0.md](ROADMAP_2.0.md), [EXTERNAL_INTEGRATIONS.md](EXTERNAL_INTEGRATIONS.md), [MODEL_BUNDLE.md](MODEL_BUNDLE.md) and [CLI.md](CLI.md) for protocols and user-facing limitations.
