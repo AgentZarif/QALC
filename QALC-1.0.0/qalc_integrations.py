@@ -1566,6 +1566,16 @@ def _snapshot_pythtb_source_model(
     except Exception as exc:
         return unavailable(f"numeric onsite/hopping data are not accessible: {exc}")
 
+    position_diagonal = None
+    try:
+        position_diagonal = getattr(source_model, "assume_position_operator_diagonal")
+    except AttributeError:
+        pass
+    except Exception as exc:
+        return unavailable(f"could not read PythTB position-operator assumption: {exc}")
+    if position_diagonal is not None and not isinstance(position_diagonal, (bool, np.bool_)):
+        return unavailable("PythTB assume_position_operator_diagonal must be boolean")
+
     spinful = geometry.get("spinful")
     if spinful is None:
         spin_components = geometry.get("spin_components")
@@ -1682,6 +1692,7 @@ def _snapshot_pythtb_source_model(
         "real_space_dimension": dim_r,
         "hopping_count": len(orbital_pairs),
         "onsite_array": "pythtb_onsite_energies",
+        "assume_position_operator_diagonal": position_diagonal,
         "parameter_materialization": (
             "numeric model after supplied scalar parameters; original symbolic/callable "
             "providers are not serialized"
@@ -1752,6 +1763,13 @@ def reconstruct_pythtb_model(
             periodic_dirs=geometry["periodic_directions"],
         )
         model = TBModel(lattice=lattice, spinful=bool(snapshot["spinful"]))
+        position_diagonal = snapshot.get("assume_position_operator_diagonal")
+        if position_diagonal is not None:
+            if not isinstance(position_diagonal, bool):
+                raise IntegrationError(
+                    "PythTB position-operator assumption flag must be boolean or None"
+                )
+            model.assume_position_operator_diagonal = position_diagonal
         onsite = np.asarray(
             imported.auxiliary_arrays[snapshot["onsite_array"]],
             dtype=np.complex128,
