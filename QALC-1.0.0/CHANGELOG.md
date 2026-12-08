@@ -1,3 +1,11 @@
+## 2.0.0 development — PythTB numeric source-model snapshots (2026-12-08)
+
+- Preserve PythTB 2.x numeric onsite energies, hopping amplitudes, orbital pairs, full-dimensional lattice displacement vectors, and unit-cell lattice/basis metadata in checksummed `.qalc` auxiliary arrays and JSON metadata.
+- Materialize parameterized models through `TBModel.with_parameters(**params)` before snapshotting; callable definitions and Python source are intentionally not serialized.
+- Preserve the public `assume_position_operator_diagonal` flag so reconstruction does not silently switch the model's declared position-operator approximation.
+- Add `reconstruct_pythtb_model(imported)` to rebuild the numeric Hamiltonian model and verify the selected matrix against the stored QALC matrix; incomplete source APIs retain an explicit matrix-only fallback.
+- Add live regressions for periodic, finite, mixed open/periodic, spinful, parameterized, CLI-bundle and position-assumption reconstruction.
+- All nine jobs passed in [GitHub Actions run 48068403648](https://github.com/AgentZarif/QALC/actions/runs/48068403648); Python 3.13 ran 366 tests (14 optional skips), and the dedicated live PythTB job passed all seven methods. The package remains version 1.0.0 and the `.qalc` schema remains version 2.
 # Changelog
 
 ## 2.0.0 development — real combined-TB WSVEC position validation
