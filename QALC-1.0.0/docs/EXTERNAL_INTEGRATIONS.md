@@ -155,7 +155,7 @@ This round trip preserves the finite-region matrix and site positions, not the o
 
 ## Reconstructing Wannier90 real-space models
 
-Wannier90 HR imports store the real-space Hamiltonian blocks, R vectors, degeneracy weights and per-element WSVEC translation data (when present) in checksummed bundle arrays. After loading a .qalc file, reconstruct_wannier90_hr(imported) restores a Wannier90HR object that can evaluate H(k) at new reduced-coordinate k-points. Combined TB imports also preserve the lattice and all three Cartesian position-operator arrays; reconstruct_wannier90_tb(imported) restores that numeric Hamiltonian-plus-position model. These are numeric source snapshots, not preservation of the original input files or complete Wannierization workflow.
+Wannier90 HR imports store real-space Hamiltonian blocks, R vectors, degeneracy weights and per-element WSVEC translation data (when present) in checksummed bundle arrays. After loading a `.qalc` file, call `reconstruct_wannier90_hr(imported)` to restore a `Wannier90HR` object that can evaluate H(k) at new reduced-coordinate k-points. Combined TB imports also preserve the lattice and all three Cartesian position-operator arrays; `reconstruct_wannier90_tb(imported)` restores that numeric Hamiltonian-plus-position model. These are numeric source snapshots, not preservation of the original input files or complete Wannierization workflow.
 
 ## PythTB 2.x tight-binding models
 
