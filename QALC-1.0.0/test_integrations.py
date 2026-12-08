@@ -17,6 +17,8 @@ from qalc_integrations import (
     from_pythtb,
     reconstruct_pythtb_model,
     reconstruct_kwant_system,
+    reconstruct_wannier90_hr,
+    reconstruct_wannier90_tb,
     parse_wannier90_hr,
     parse_wannier90_wsvec,
     parse_wannier90_tb,
@@ -136,6 +138,20 @@ class Wannier90ParserTests(unittest.TestCase):
         result = imported.hamiltonian.eigenpairs(k=1)
         self.assertAlmostEqual(result.eigenvalues[0], 2.0 - np.sqrt(2.0), places=10)
 
+    def test_reconstructs_real_space_hr_and_evaluates_new_k_points(self) -> None:
+        model = parse_wannier90_hr(_minimal_hr())
+        imported = model.to_qalc([0.125, 0.0, 0.0])
+        self.assertIn("wannier90_hr_hopping_matrices", imported.auxiliary_arrays)
+        self.assertEqual(imported.metadata["source_model_snapshot"]["status"], "serialized")
+
+        restored = reconstruct_wannier90_hr(imported)
+        for k_point in ([0.0, 0.0, 0.0], [0.125, 0.0, 0.0], [0.31, 0.0, 0.0]):
+            np.testing.assert_allclose(
+                restored.bloch_hamiltonian(k_point),
+                model.bloch_hamiltonian(k_point),
+                atol=1e-13,
+            )
+
     def test_read_file_records_source_path(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "seed_hr.dat"
@@ -225,6 +241,23 @@ class Wannier90ParserTests(unittest.TestCase):
         imported = model.to_qalc([0.0, 0.0, 0.0])
         self.assertTrue(imported.validation.valid)
         self.assertEqual(imported.metadata["source_format"], "seedname_tb.dat")
+        restored = reconstruct_wannier90_tb(imported)
+        self.assertEqual(restored.hamiltonian.num_wann, model.hamiltonian.num_wann)
+        np.testing.assert_allclose(
+            restored.hamiltonian.bloch_hamiltonian([0.0, 0.0, 0.0]),
+            model.hamiltonian.bloch_hamiltonian([0.0, 0.0, 0.0]),
+            atol=1e-13,
+        )
+        np.testing.assert_allclose(
+            restored.position_matrices_angstrom,
+            model.position_matrices_angstrom,
+            atol=1e-13,
+        )
+        np.testing.assert_allclose(
+            restored.position_operator_bloch([0.13, 0.0, 0.0]),
+            model.position_operator_bloch([0.13, 0.0, 0.0]),
+            atol=1e-13,
+        )
         np.testing.assert_allclose(
             imported.auxiliary_arrays["position_operator_real_space_angstrom"],
             model.position_matrices_angstrom,
@@ -407,6 +440,15 @@ class Wannier90ParserTests(unittest.TestCase):
         self.assertTrue(imported.metadata["wsvec_file_used"])
         self.assertIn("number_of_WS_shifts", imported.metadata["bloch_convention"])
 
+        restored = reconstruct_wannier90_hr(imported)
+        self.assertEqual(restored.wsvec_shifts, model.wsvec_shifts)
+        for k_point in ([0.0, 0.0, 0.0], [0.25, 0.0, 0.0], [0.41, 0.0, 0.0]):
+            np.testing.assert_allclose(
+                restored.bloch_hamiltonian(k_point),
+                model.bloch_hamiltonian(k_point),
+                atol=1e-13,
+            )
+
     def test_wsvec_write_ndegen_applied_is_not_applied_twice(self) -> None:
         hr_text = """Created for QALC expanded WS-vector test
 1
@@ -422,6 +464,14 @@ This informational WS-vector body does not match the expanded HR R list.
         self.assertTrue(model.wsvec_already_applied)
         self.assertIsNone(model.wsvec_shifts)
         self.assertAlmostEqual(model.bloch_hamiltonian([0.31, 0.2, 0.1])[0, 0].real, 2.0)
+        restored = reconstruct_wannier90_hr(model.to_qalc([0.31, 0.2, 0.1]))
+        self.assertTrue(restored.wsvec_already_applied)
+        self.assertIsNone(restored.wsvec_shifts)
+        np.testing.assert_allclose(
+            restored.bloch_hamiltonian([0.21, 0.1, 0.0]),
+            model.bloch_hamiltonian([0.21, 0.1, 0.0]),
+            atol=1e-14,
+        )
 
     def test_wsvec_rejects_total_shift_allocation_above_limit(self) -> None:
         hr = parse_wannier90_hr("""Created for QALC WS-vector size test
