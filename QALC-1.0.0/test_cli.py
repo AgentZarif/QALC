@@ -182,6 +182,32 @@ class QALCCLITests(unittest.TestCase):
             self.assertEqual(imported.metadata["parameters"]["coupling"], 0.15)
 
 
+    def test_wannier90_cli_rejects_hr_file_over_byte_limit_without_bundle(self) -> None:
+        hr_text = """Created by CLI HR byte limit test
+1
+1
+1
+0 0 0 1 1 2.0 0.0
+"""
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            hr_path = root / "hr.dat"
+            bundle_path = root / "rejected.qalc"
+            hr_path.write_text(hr_text, encoding="utf-8")
+            errors = io.StringIO()
+            with contextlib.redirect_stderr(errors):
+                code = qalc_cli.main([
+                    "import",
+                    "--provider", "wannier90",
+                    "--input", str(hr_path),
+                    "--max-wannier90-file-bytes", "8",
+                    "--k-point", "0,0,0",
+                    "--output", str(bundle_path),
+                ])
+            self.assertEqual(code, 2)
+            self.assertIn("max_file_bytes", errors.getvalue())
+            self.assertFalse(bundle_path.exists())
+
     def test_wannier90_cli_rejects_wsvec_file_over_byte_limit(self) -> None:
         hr_text = """Created by CLI WSVEC byte limit test
 1
