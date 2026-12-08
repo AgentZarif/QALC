@@ -547,6 +547,7 @@ def _wrap_external_matrix(
     metadata: Mapping[str, Any],
     tolerance: float,
     overlap: Any = None,
+    auxiliary_arrays: Mapping[str, Any] | None = None,
 ) -> ImportedHamiltonian:
     """Convert a dense/sparse matrix to QALC and require a valid Hermitian model."""
     try:
@@ -572,6 +573,7 @@ def _wrap_external_matrix(
         hamiltonian=model,
         metadata=clean_metadata,
         validation=report,
+        auxiliary_arrays={} if auxiliary_arrays is None else dict(auxiliary_arrays),
     )
 
 
@@ -1477,6 +1479,367 @@ def _extract_pythtb_geometry(model: Any) -> dict[str, Any]:
     return geometry
 
 
+def _pythtb_parameter_descriptors(value: Any) -> list[dict[str, Any]]:
+    """Return a JSON-safe summary of unresolved PythTB parameter providers."""
+    if value is None:
+        return []
+    try:
+        providers = list(value)
+    except TypeError:
+        return []
+    summaries: list[dict[str, Any]] = []
+    for provider in providers:
+        if not isinstance(provider, Mapping):
+            continue
+        item: dict[str, Any] = {}
+        for key in ("kind", "orbitals", "R", "names"):
+            if key not in provider:
+                continue
+            raw = provider[key]
+            if key == "names":
+                try:
+                    item[key] = [str(name) for name in raw]
+                except TypeError:
+                    item[key] = []
+            elif key == "orbitals":
+                if isinstance(raw, (tuple, list, np.ndarray)):
+                    item[key] = [int(x) for x in raw]
+                elif raw is not None:
+                    item[key] = int(raw)
+            elif key == "R":
+                item[key] = [int(x) for x in raw]
+            elif raw is not None:
+                item[key] = str(raw)
+        summaries.append(item)
+    return summaries
+
+
+def _snapshot_pythtb_source_model(
+    model: Any,
+    *,
+    parameters: Mapping[str, float],
+    geometry: Mapping[str, Any],
+) -> tuple[dict[str, Any], dict[str, NDArray[Any]]]:
+    """Capture numeric PythTB onsite/hopping data without serializing callables."""
+    def unavailable(reason: str, **extra: Any):
+        descriptor = {
+            "format": "qalc-pythtb-tbmodel",
+            "version": 1,
+            "status": "matrix_only",
+            "reason": reason,
+        }
+        descriptor.update(extra)
+        return descriptor, {}
+
+    try:
+        providers = getattr(model, "parameters")
+    except Exception:
+        return unavailable("PythTB parameter-provider metadata is not exposed")
+
+    source_model = model
+    provider_summary = _pythtb_parameter_descriptors(providers)
+    if provider_summary:
+        materializer = getattr(model, "with_parameters", None)
+        if not callable(materializer):
+            return unavailable(
+                "parameterized source model does not expose with_parameters",
+                unresolved_parameters=provider_summary,
+            )
+        try:
+            source_model = materializer(**dict(parameters))
+            remaining = getattr(source_model, "parameters")
+        except Exception as exc:
+            return unavailable(
+                f"could not materialize numeric source parameters: {exc}",
+                unresolved_parameters=provider_summary,
+            )
+        unresolved = _pythtb_parameter_descriptors(remaining)
+        if unresolved:
+            return unavailable(
+                "source model still has unresolved parameter providers",
+                unresolved_parameters=unresolved,
+            )
+
+    try:
+        onsite_raw = getattr(source_model, "onsite")
+        hoppings_raw = getattr(source_model, "hoppings")
+    except Exception as exc:
+        return unavailable(f"numeric onsite/hopping data are not accessible: {exc}")
+
+    spinful = geometry.get("spinful")
+    if spinful is None:
+        spin_components = geometry.get("spin_components")
+        if spin_components not in (1, 2):
+            return unavailable("PythTB spin layout is not exposed")
+        spinful = spin_components == 2
+    if not isinstance(spinful, (bool, np.bool_)):
+        return unavailable("PythTB spinful metadata is invalid")
+
+    orbital_positions = geometry.get("orbital_positions_reduced")
+    lattice_vectors = geometry.get("lattice_vectors_cartesian")
+    periodic_dirs = geometry.get("periodic_directions")
+    if orbital_positions is None or lattice_vectors is None or periodic_dirs is None:
+        return unavailable("PythTB lattice, orbital positions, or periodic directions are missing")
+
+    try:
+        orbitals = np.asarray(orbital_positions, dtype=np.float64)
+        lattice = np.asarray(lattice_vectors, dtype=np.float64)
+        periodic = [int(value) for value in periodic_dirs]
+        onsite = np.asarray(onsite_raw, dtype=np.complex128)
+    except (TypeError, ValueError, OverflowError) as exc:
+        return unavailable(f"PythTB source geometry or onsite data are not numeric: {exc}")
+
+    if (
+        orbitals.ndim != 2
+        or lattice.ndim != 2
+        or lattice.shape[0] != lattice.shape[1]
+        or orbitals.shape[1] != lattice.shape[0]
+        or not np.all(np.isfinite(orbitals))
+        or not np.all(np.isfinite(lattice))
+    ):
+        return unavailable("PythTB source geometry has inconsistent dimensions")
+    norb = int(orbitals.shape[0])
+    dim_k = len(periodic)
+    expected_onsite_shape = (norb, 2, 2) if spinful else (norb,)
+    if onsite.shape != expected_onsite_shape or not (
+        np.all(np.isfinite(onsite.real)) and np.all(np.isfinite(onsite.imag))
+    ):
+        return unavailable(
+            f"PythTB onsite data have shape {onsite.shape}; expected {expected_onsite_shape}"
+        )
+
+    if not isinstance(hoppings_raw, (tuple, list)):
+        return unavailable("PythTB hoppings property is not a sequence")
+    amplitudes: list[Any] = []
+    orbital_pairs: list[tuple[int, int]] = []
+    lattice_vectors: list[list[int]] = []
+    for index, hopping in enumerate(hoppings_raw):
+        if not isinstance(hopping, Mapping):
+            return unavailable(f"PythTB hopping {index} is not a mapping")
+        try:
+            i_raw = hopping["from_orbital"]
+            j_raw = hopping["to_orbital"]
+            amplitude_raw = hopping["amplitude"]
+        except KeyError as exc:
+            return unavailable(f"PythTB hopping {index} is missing {exc.args[0]}")
+        if any(
+            isinstance(value, (bool, np.bool_))
+            or not isinstance(value, (int, np.integer))
+            for value in (i_raw, j_raw)
+        ):
+            return unavailable(f"PythTB hopping {index} has non-integer orbital indices")
+        i, j = int(i_raw), int(j_raw)
+        if not (0 <= i < norb and 0 <= j < norb):
+            return unavailable(f"PythTB hopping {index} has an out-of-range orbital index")
+        try:
+            amplitude = np.asarray(amplitude_raw, dtype=np.complex128)
+        except (TypeError, ValueError, OverflowError) as exc:
+            return unavailable(f"PythTB hopping {index} amplitude is not numeric: {exc}")
+        expected_amplitude_shape = (2, 2) if spinful else ()
+        if amplitude.shape != expected_amplitude_shape or not (
+            np.all(np.isfinite(amplitude.real)) and np.all(np.isfinite(amplitude.imag))
+        ):
+            return unavailable(
+                f"PythTB hopping {index} has unsupported amplitude shape {amplitude.shape}"
+            )
+        if dim_k:
+            raw_vector = hopping.get("lattice_vector")
+            if raw_vector is None:
+                raw_vector = [0] * dim_k
+            try:
+                vector = np.asarray(raw_vector)
+            except (TypeError, ValueError, OverflowError):
+                return unavailable(f"PythTB hopping {index} has an invalid lattice vector")
+            if (
+                vector.shape != (dim_k,)
+                or not np.issubdtype(vector.dtype, np.integer)
+                or np.issubdtype(vector.dtype, np.bool_)
+            ):
+                return unavailable(
+                    f"PythTB hopping {index} lattice vector must contain {dim_k} integers"
+                )
+            lattice_vectors.append([int(value) for value in vector])
+        else:
+            raw_vector = hopping.get("lattice_vector")
+            if raw_vector is not None and np.asarray(raw_vector).size:
+                return unavailable(
+                    f"PythTB finite hopping {index} unexpectedly has a lattice displacement"
+                )
+        amplitudes.append(amplitude if spinful else complex(amplitude.item()))
+        orbital_pairs.append((i, j))
+
+    arrays: dict[str, NDArray[Any]] = {
+        "pythtb_onsite_energies": np.asarray(onsite, dtype=np.complex128),
+    }
+    snapshot: dict[str, Any] = {
+        "format": "qalc-pythtb-tbmodel",
+        "version": 1,
+        "status": "serialized",
+        "spinful": bool(spinful),
+        "orbital_count": norb,
+        "periodic_dimension": dim_k,
+        "hopping_count": len(orbital_pairs),
+        "onsite_array": "pythtb_onsite_energies",
+        "parameter_materialization": (
+            "numeric model after supplied scalar parameters; original symbolic/callable "
+            "providers are not serialized"
+        ),
+    }
+    if orbital_pairs:
+        arrays["pythtb_hopping_amplitudes"] = np.stack(amplitudes).astype(
+            np.complex128, copy=False
+        )
+        arrays["pythtb_hopping_orbitals"] = np.asarray(orbital_pairs, dtype=np.int64)
+        snapshot["hopping_amplitudes_array"] = "pythtb_hopping_amplitudes"
+        snapshot["hopping_orbitals_array"] = "pythtb_hopping_orbitals"
+        if dim_k:
+            arrays["pythtb_hopping_lattice_vectors"] = np.asarray(
+                lattice_vectors, dtype=np.int64
+            )
+            snapshot["hopping_lattice_vectors_array"] = "pythtb_hopping_lattice_vectors"
+        else:
+            snapshot["hopping_lattice_vectors_array"] = None
+            snapshot["finite_lattice_vectors"] = "all zero; PythTB dim_k=0"
+    else:
+        snapshot["hopping_amplitudes_array"] = None
+        snapshot["hopping_orbitals_array"] = None
+        snapshot["hopping_lattice_vectors_array"] = None
+    return snapshot, arrays
+
+
+def reconstruct_pythtb_model(
+    imported: ImportedHamiltonian,
+    *,
+    tolerance: float = 1.0e-10,
+):
+    """Reconstruct and verify a numeric PythTB 2.x model from a QALC import.
+
+    PythTB is imported only when called. The reconstructed object contains the
+    materialized numeric model; source callables and symbolic expressions are
+    intentionally not restored.
+    """
+    if not isinstance(imported, ImportedHamiltonian):
+        raise TypeError("imported must be an ImportedHamiltonian")
+    try:
+        threshold = float(tolerance)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise IntegrationError("tolerance must be finite and non-negative") from exc
+    if not math.isfinite(threshold) or threshold < 0.0:
+        raise IntegrationError("tolerance must be finite and non-negative")
+
+    snapshot = imported.metadata.get("source_model_snapshot")
+    if (
+        not isinstance(snapshot, Mapping)
+        or snapshot.get("format") != "qalc-pythtb-tbmodel"
+        or snapshot.get("version") != 1
+        or snapshot.get("status") != "serialized"
+    ):
+        raise IntegrationError(
+            "this import does not contain a complete numeric PythTB source-model snapshot"
+        )
+    geometry = imported.metadata.get("source_geometry")
+    if not isinstance(geometry, Mapping):
+        raise IntegrationError("PythTB source geometry is missing from import metadata")
+    try:
+        from pythtb import Lattice, TBModel
+    except ImportError as exc:
+        raise IntegrationError(
+            "reconstructing a PythTB source model requires the optional pythtb package"
+        ) from exc
+
+    try:
+        lattice = Lattice(
+            lat_vecs=geometry["lattice_vectors_cartesian"],
+            orb_vecs=geometry["orbital_positions_reduced"],
+            periodic_dirs=geometry["periodic_directions"],
+        )
+        model = TBModel(lattice=lattice, spinful=bool(snapshot["spinful"]))
+        onsite = np.asarray(
+            imported.auxiliary_arrays[snapshot["onsite_array"]],
+            dtype=np.complex128,
+        )
+        model.set_onsite(onsite, mode="set")
+
+        hopping_count = int(snapshot["hopping_count"])
+        if hopping_count:
+            amplitudes = np.asarray(
+                imported.auxiliary_arrays[snapshot["hopping_amplitudes_array"]],
+                dtype=np.complex128,
+            )
+            orbital_pairs = np.asarray(
+                imported.auxiliary_arrays[snapshot["hopping_orbitals_array"]],
+                dtype=np.int64,
+            )
+            dim_k = int(snapshot["periodic_dimension"])
+            if dim_k:
+                vectors = np.asarray(
+                    imported.auxiliary_arrays[snapshot["hopping_lattice_vectors_array"]],
+                    dtype=np.int64,
+                )
+            else:
+                vectors = None
+            if orbital_pairs.shape != (hopping_count, 2):
+                raise IntegrationError("PythTB hopping-orbital array has an invalid shape")
+            expected_amplitude_shape = (
+                (hopping_count, 2, 2) if snapshot["spinful"] else (hopping_count,)
+            )
+            if amplitudes.shape != expected_amplitude_shape:
+                raise IntegrationError("PythTB hopping-amplitude array has an invalid shape")
+            if vectors is not None and vectors.shape != (hopping_count, dim_k):
+                raise IntegrationError("PythTB hopping-vector array has an invalid shape")
+            for index in range(hopping_count):
+                displacement = None if vectors is None else vectors[index].tolist()
+                model.set_hop(
+                    amplitudes[index],
+                    int(orbital_pairs[index, 0]),
+                    int(orbital_pairs[index, 1]),
+                    displacement,
+                    mode="set",
+                )
+    except IntegrationError:
+        raise
+    except Exception as exc:
+        raise IntegrationError(f"could not reconstruct PythTB model from QALC data: {exc}") from exc
+
+    k_point = imported.metadata.get("k_point_reduced")
+    try:
+        if k_point is None:
+            reconstructed_matrix = np.asarray(
+                model.hamiltonian(flatten_spin_axis=True),
+                dtype=np.complex128,
+            )
+        else:
+            k = np.asarray(k_point, dtype=np.float64)
+            reconstructed_matrix = np.asarray(
+                model.hamiltonian(
+                    k_pts=k.reshape(1, -1),
+                    flatten_spin_axis=True,
+                )[0],
+                dtype=np.complex128,
+            )
+        stored_matrix = imported.hamiltonian.assemble(format="dense")
+    except Exception as exc:
+        raise IntegrationError(
+            f"could not verify reconstructed PythTB Hamiltonian: {exc}"
+        ) from exc
+    if reconstructed_matrix.shape != stored_matrix.shape or not np.allclose(
+        reconstructed_matrix,
+        stored_matrix,
+        rtol=threshold,
+        atol=threshold,
+    ):
+        difference = (
+            float(np.max(np.abs(reconstructed_matrix - stored_matrix)))
+            if reconstructed_matrix.shape == stored_matrix.shape
+            else math.inf
+        )
+        raise IntegrationError(
+            "reconstructed PythTB model does not reproduce the imported matrix "
+            f"(max_abs_difference={difference})"
+        )
+    return model
+
+
 def from_pythtb(
     model: Any,
     *,
@@ -1580,10 +1943,16 @@ def from_pythtb(
         raise IntegrationError("PythTB Hamiltonian contains non-finite values")
 
     source_geometry = _extract_pythtb_geometry(model)
+    source_snapshot, source_arrays = _snapshot_pythtb_source_model(
+        model,
+        parameters=clean_params,
+        geometry=source_geometry,
+    )
     metadata = {
         "provider": "PythTB",
         "source_type": type(model).__name__,
         "source_api": "TBModel.hamiltonian (PythTB 2.x)",
+        "source_model_snapshot": source_snapshot,
         "energy_unit": "defined by the source model; not inferred or converted",
         "basis_order": "PythTB orbital order; spin flattened into orbital indices",
         "bloch_convention": (
@@ -1606,6 +1975,7 @@ def from_pythtb(
         name=name,
         metadata=metadata,
         tolerance=tolerance,
+        auxiliary_arrays=source_arrays,
     )
 
 
@@ -1710,4 +2080,5 @@ __all__ = [
     "read_wannier90_tb",
     "read_wannier90_wsvec",
     "from_pythtb",
+    "reconstruct_pythtb_model",
 ]
