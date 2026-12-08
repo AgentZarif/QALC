@@ -16,6 +16,7 @@ import qalc_cli
 import numpy as np
 
 from qalc_bundle import load_model_bundle
+from qalc_integrations import reconstruct_wannier90_hr
 
 
 class QALCCLITests(unittest.TestCase):
@@ -561,6 +562,11 @@ class QALCCLITests(unittest.TestCase):
             self.assertEqual(imported.hamiltonian.dimension, 1)
             self.assertAlmostEqual(
                 imported.hamiltonian.eigenpairs(k=1).eigenvalues[0],
+                2.0,
+            )
+            restored_hr = reconstruct_wannier90_hr(imported)
+            self.assertAlmostEqual(
+                restored_hr.bloch_hamiltonian([0.37, 0.0, 0.0])[0, 0].real,
                 2.0,
             )
 
