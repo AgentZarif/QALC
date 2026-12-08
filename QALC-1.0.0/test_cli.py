@@ -208,6 +208,26 @@ class QALCCLITests(unittest.TestCase):
             self.assertIn("max_file_bytes", errors.getvalue())
             self.assertFalse(bundle_path.exists())
 
+    def test_wannier90_tb_cli_rejects_file_over_byte_limit_without_bundle(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "oversized_tb.dat"
+            bundle = root / "rejected.qalc"
+            source.write_bytes(b"combined TB input exceeds the configured limit")
+            errors = io.StringIO()
+            with contextlib.redirect_stderr(errors):
+                code = qalc_cli.main([
+                    "import",
+                    "--provider", "wannier90_tb",
+                    "--input", str(source),
+                    "--max-wannier90-file-bytes", "8",
+                    "--k-point", "0,0,0",
+                    "--output", str(bundle),
+                ])
+            self.assertEqual(code, 2)
+            self.assertIn("max_file_bytes", errors.getvalue())
+            self.assertFalse(bundle.exists())
+
     def test_wannier90_cli_rejects_wsvec_file_over_byte_limit(self) -> None:
         hr_text = """Created by CLI WSVEC byte limit test
 1
