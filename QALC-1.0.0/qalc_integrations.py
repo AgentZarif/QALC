@@ -1724,8 +1724,10 @@ def reconstruct_wannier90_tb(
         or np.linalg.matrix_rank(lattice) != 3
     ):
         raise IntegrationError("Wannier90 TB lattice snapshot must be finite and invertible")
-    if position_r.shape != hamiltonian.r_vectors.shape or not np.array_equal(
-        position_r, hamiltonian.r_vectors
+    if (
+        not np.issubdtype(position_r.dtype, np.integer)
+        or position_r.shape != hamiltonian.r_vectors.shape
+        or not np.array_equal(position_r, hamiltonian.r_vectors)
     ):
         raise IntegrationError("Wannier90 TB position R vectors do not match the HR snapshot")
     expected_position_shape = (
