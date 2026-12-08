@@ -74,6 +74,36 @@ class ImportedHamiltonian:
         object.__setattr__(self, "auxiliary_arrays", clean)
 
 
+def _wannier90_wsvec_phase_weights(
+    r_vectors: NDArray[np.int64],
+    degeneracies: NDArray[np.int64],
+    shifts: NDArray[np.int64] | None,
+    shift_counts: NDArray[np.int64] | None,
+    k_point: NDArray[np.float64],
+) -> NDArray[np.complex128]:
+    """Vectorized Wigner-Seitz phase averages for every (R,m,n) element."""
+    if shifts is None or shift_counts is None:
+        raise IntegrationError("WS-vector interpolation is missing its padded shift data")
+    shift_angles = np.einsum(
+        "rmnsd,d->rmns",
+        shifts,
+        k_point,
+        optimize=True,
+    )
+    r_angles = (r_vectors @ k_point)[:, None, None, None]
+    phases = np.exp(2.0j * np.pi * (r_angles + shift_angles))
+    valid = (
+        np.arange(shifts.shape[3], dtype=np.int64)[None, None, None, :]
+        < shift_counts[..., None]
+    )
+    phase_sums = np.sum(np.where(valid, phases, 0.0), axis=-1)
+    averages = phase_sums / shift_counts
+    return np.asarray(
+        averages / degeneracies[:, None, None],
+        dtype=np.complex128,
+    )
+
+
 @dataclass(frozen=True)
 class Wannier90HR:
     """Parsed Wannier90 real-space Hamiltonian in a Wannier basis.
@@ -97,6 +127,12 @@ class Wannier90HR:
     wsvec_already_applied: bool = False
     wsvec_source_path: str | None = None
     wsvec_supplied: bool = False
+    _wsvec_shift_array: NDArray[np.int64] | None = field(
+        default=None, init=False, repr=False, compare=False
+    )
+    _wsvec_shift_counts: NDArray[np.int64] | None = field(
+        default=None, init=False, repr=False, compare=False
+    )
 
     def __post_init__(self) -> None:
         if isinstance(self.num_wann, (bool, np.bool_)) or not isinstance(
@@ -140,6 +176,8 @@ class Wannier90HR:
         ):
             raise IntegrationError("ws_distance_enabled must be boolean or None")
         clean_wsvec = None
+        padded_wsvec = None
+        wsvec_counts = None
         if self.wsvec_shifts is not None:
             if self.wsvec_already_applied:
                 raise IntegrationError(
@@ -170,6 +208,23 @@ class Wannier90HR:
                     clean_group.append(tuple(int(value) for value in shift))
                 groups.append(tuple(clean_group))
             clean_wsvec = tuple(groups)
+            max_shift_count = max(len(group) for group in clean_wsvec)
+            padded_flat = np.zeros(
+                (len(clean_wsvec), max_shift_count, 3),
+                dtype=np.int64,
+            )
+            counts_flat = np.empty(len(clean_wsvec), dtype=np.int64)
+            for group_index, group in enumerate(clean_wsvec):
+                counts_flat[group_index] = len(group)
+                padded_flat[group_index, : len(group), :] = group
+            padded_wsvec = padded_flat.reshape(
+                nrpts,
+                n_wann,
+                n_wann,
+                max_shift_count,
+                3,
+            )
+            wsvec_counts = counts_flat.reshape(nrpts, n_wann, n_wann)
 
         r_vectors = r_vectors.copy()
         degeneracies = degeneracies.copy()
@@ -185,6 +240,11 @@ class Wannier90HR:
         if self.source_path is not None:
             object.__setattr__(self, "source_path", str(self.source_path))
         object.__setattr__(self, "wsvec_shifts", clean_wsvec)
+        if padded_wsvec is not None and wsvec_counts is not None:
+            padded_wsvec.setflags(write=False)
+            wsvec_counts.setflags(write=False)
+        object.__setattr__(self, "_wsvec_shift_array", padded_wsvec)
+        object.__setattr__(self, "_wsvec_shift_counts", wsvec_counts)
         if self.ws_distance_enabled is not None:
             object.__setattr__(self, "ws_distance_enabled", bool(self.ws_distance_enabled))
         object.__setattr__(self, "wsvec_already_applied", bool(self.wsvec_already_applied))
@@ -219,27 +279,16 @@ class Wannier90HR:
                 optimize=True,
             )
         else:
-            # Wannier90's WS-distance interpolation associates shifts with
-            # each (R,m,n), not with an entire R block. Each equivalent image
-            # receives weight 1/(ndegen(R) * number_of_WS_shifts).
-            phase_weights = np.empty_like(self.hopping_matrices)
-            for ir, r_vector in enumerate(self.r_vectors):
-                for row in range(self.num_wann):
-                    for column in range(self.num_wann):
-                        shift_index = (
-                            ir * self.num_wann * self.num_wann
-                            + row * self.num_wann
-                            + column
-                        )
-                        shifts = np.asarray(
-                            self.wsvec_shifts[shift_index],
-                            dtype=np.float64,
-                        )
-                        angles = 2.0 * np.pi * ((shifts + r_vector) @ k)
-                        average_phase = np.mean(np.exp(1.0j * angles))
-                        phase_weights[ir, row, column] = (
-                            average_phase / self.degeneracies[ir]
-                        )
+            # Each (R,m,n) has its own short translation list. A padded,
+            # read-only array lets the phase average run in NumPy rather than
+            # executing one Python loop per matrix element at every k-point.
+            phase_weights = _wannier90_wsvec_phase_weights(
+                self.r_vectors,
+                self.degeneracies,
+                self._wsvec_shift_array,
+                self._wsvec_shift_counts,
+                k,
+            )
             matrix = np.einsum(
                 "rij,rij->ij",
                 phase_weights,
@@ -398,34 +447,15 @@ class Wannier90TB:
                 optimize=True,
             )
         else:
-            phase_weights = np.empty(
-                (
-                    self.hamiltonian.nrpts,
-                    3,
-                    self.hamiltonian.num_wann,
-                    self.hamiltonian.num_wann,
-                ),
-                dtype=np.complex128,
+            phase_weights = _wannier90_wsvec_phase_weights(
+                self.hamiltonian.r_vectors,
+                self.hamiltonian.degeneracies,
+                self.hamiltonian._wsvec_shift_array,
+                self.hamiltonian._wsvec_shift_counts,
+                k,
             )
-            for ir, r_vector in enumerate(self.hamiltonian.r_vectors):
-                for row in range(self.hamiltonian.num_wann):
-                    for column in range(self.hamiltonian.num_wann):
-                        shift_index = (
-                            ir * self.hamiltonian.num_wann * self.hamiltonian.num_wann
-                            + row * self.hamiltonian.num_wann
-                            + column
-                        )
-                        shifts = np.asarray(
-                            self.hamiltonian.wsvec_shifts[shift_index],
-                            dtype=np.float64,
-                        )
-                        angles = 2.0 * np.pi * ((shifts + r_vector) @ k)
-                        average_phase = np.mean(np.exp(1.0j * angles))
-                        phase_weights[ir, :, row, column] = (
-                            average_phase / self.hamiltonian.degeneracies[ir]
-                        )
             result = np.einsum(
-                "raij,raij->aij",
+                "rij,raij->aij",
                 phase_weights,
                 self.position_matrices_angstrom,
                 optimize=True,
@@ -496,26 +526,12 @@ class Wannier90TB:
         auxiliary["position_operator_real_space_angstrom"] = self.position_matrices_angstrom
         auxiliary["position_operator_r_vectors"] = self.hamiltonian.r_vectors
         if self.hamiltonian.wsvec_shifts is not None:
-            n_r = self.hamiltonian.nrpts
-            n_wann = self.hamiltonian.num_wann
-            counts = np.zeros((n_r, n_wann, n_wann), dtype=np.int64)
-            max_count = max(len(group) for group in self.hamiltonian.wsvec_shifts)
-            shifts_array = np.zeros(
-                (n_r, n_wann, n_wann, max_count, 3),
-                dtype=np.int64,
+            auxiliary["position_operator_wsvec_shifts"] = (
+                self.hamiltonian._wsvec_shift_array
             )
-            for ir in range(n_r):
-                for row in range(n_wann):
-                    for column in range(n_wann):
-                        index = ir * n_wann * n_wann + row * n_wann + column
-                        group = self.hamiltonian.wsvec_shifts[index]
-                        counts[ir, row, column] = len(group)
-                        shifts_array[ir, row, column, : len(group), :] = np.asarray(
-                            group,
-                            dtype=np.int64,
-                        )
-            auxiliary["position_operator_wsvec_shifts"] = shifts_array
-            auxiliary["position_operator_wsvec_shift_counts"] = counts
+            auxiliary["position_operator_wsvec_shift_counts"] = (
+                self.hamiltonian._wsvec_shift_counts
+            )
         return ImportedHamiltonian(
             hamiltonian=imported.hamiltonian,
             metadata=metadata,
