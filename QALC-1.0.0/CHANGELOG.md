@@ -1,3 +1,11 @@
+## 2.0.0 development — Wannier90 real-space source reconstruction (2026-12-08)
+
+- Preserve numeric Wannier90 HR hopping blocks, R vectors and degeneracy weights in typed `.qalc` auxiliary arrays; preserve per-element WSVEC shift vectors/counts when active, and retain the already-applied-weight distinction.
+- Add `reconstruct_wannier90_hr(imported)` to restore a numeric HR source model and verify the originally imported Bloch matrix; the restored model can evaluate additional reduced-coordinate k-points.
+- Add `reconstruct_wannier90_tb(imported)` to restore combined HR/TB models, including lattice vectors and all three position-operator components, with consistency checks between Hamiltonian and position R/WSVEC data.
+- Enforce the existing WSVEC per-element (8) and total (1,000,000) shift budgets during reconstruction; reject orphan or inconsistent TB position WSVEC arrays.
+- Add regressions for HR reconstruction, active/pre-applied WSVEC, combined-TB reconstruction, new-k interpolation, and bundle round-trip reconstruction.
+- The latest workflow run [48074206706](https://github.com/AgentZarif/QALC/actions/runs/48074206706) has passed the Python 3.10–3.13 matrix (371 tests, 15 optional skips), live Kwant/PythTB/WannierBerri and package-build jobs; the pinned live Wannier90 job remains in progress at the time of this record. Package version remains 1.0.0 and `.qalc` schema remains version 2.
 ## 2.0.0 development — finite Kwant graph reconstruction (2026-12-08)
 
 - Preserve public Cartesian positions for finalized Kwant sites in checksummed `.qalc` auxiliary arrays, alongside the imported Hamiltonian and per-site orbital counts.
