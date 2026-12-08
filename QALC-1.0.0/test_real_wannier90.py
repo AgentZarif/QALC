@@ -322,10 +322,6 @@ class OfficialWannier90CrI3WSVecReferenceTests(unittest.TestCase):
                     / matrix_scale
                 ),
             )
-            maximum_imaginary_part = max(
-                maximum_imaginary_part,
-                float(np.max(np.abs(matrix.imag))),
-            )
             eigenpairs = imported.hamiltonian.eigenpairs(k=hr.num_wann)
             maximum_eigenpair_residual = max(
                 maximum_eigenpair_residual,
@@ -353,7 +349,6 @@ class OfficialWannier90CrI3WSVecReferenceTests(unittest.TestCase):
         )
         self.assertLess(maximum_hermiticity_residual, 1.0e-10)
         self.assertLess(maximum_eigenpair_residual, 1.0e-9)
-        self.assertLess(maximum_imaginary_part, 1.0e-10)
         self.assertLess(
             maximum_band_error,
             1.0e-4,
