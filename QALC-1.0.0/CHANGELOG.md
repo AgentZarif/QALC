@@ -1,3 +1,10 @@
+## 2.0.0 development — finite Kwant graph reconstruction (2026-12-08)
+
+- Preserve public Cartesian positions for finalized Kwant sites in checksummed `.qalc` auxiliary arrays, alongside the imported Hamiltonian and per-site orbital counts.
+- Add `reconstruct_kwant_system(imported)` to rebuild a generic finite-region Kwant graph from numeric onsite/hopping matrix blocks and site positions, then verify its matrix against the saved QALC Hamiltonian.
+- Support nonuniform per-site orbital counts. Retain source family names, tag representations and lead count as provenance; do not claim to reconstruct original site families, lattice primitive vectors, translational symmetries, attached leads or user functions.
+- Keep matrix-only fallback when public site geometry is unavailable. Add live tests for finite chain, CLI bundle reconstruction, multi-orbital sites and a mixed 1/2-orbital model.
+- All nine jobs passed in [GitHub Actions run 48071498788](https://github.com/AgentZarif/QALC/actions/runs/48071498788): 368 tests on each Python version (15 optional skips on Python 3.13), four live Kwant tests, seven live PythTB tests, Wannier90, WannierBerri and package-build validation. Package version remains 1.0.0; `.qalc` schema remains version 2.
 ## 2.0.0 development — PythTB numeric source-model snapshots (2026-12-08)
 
 - Preserve PythTB 2.x numeric onsite energies, hopping amplitudes, orbital pairs, full-dimensional lattice displacement vectors, and unit-cell lattice/basis metadata in checksummed `.qalc` auxiliary arrays and JSON metadata.
