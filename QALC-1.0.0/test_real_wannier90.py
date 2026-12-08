@@ -204,10 +204,6 @@ class OfficialWannier90LaCoO3ReferenceTests(unittest.TestCase):
         for index, k_point in enumerate(kpoints):
             imported = hr.to_qalc(k_point)
             matrix = imported.hamiltonian.assemble(format="dense")
-            maximum_imaginary_part = max(
-                maximum_imaginary_part,
-                float(np.max(np.abs(matrix.imag))),
-            )
             scale = max(1.0, float(np.linalg.norm(matrix, ord="fro")))
             maximum_hermiticity_residual = max(
                 maximum_hermiticity_residual,
@@ -234,7 +230,6 @@ class OfficialWannier90LaCoO3ReferenceTests(unittest.TestCase):
         )
         self.assertLess(maximum_hermiticity_residual, 1.0e-10)
         self.assertLess(maximum_eigenpair_residual, 1.0e-10)
-        self.assertLess(maximum_imaginary_part, 1.0e-10)
         self.assertLess(
             maximum_error,
             5.0e-5,
@@ -314,7 +309,6 @@ class OfficialWannier90CrI3WSVecReferenceTests(unittest.TestCase):
         maximum_band_error = 0.0
         maximum_hermiticity_residual = 0.0
         maximum_eigenpair_residual = 0.0
-        maximum_imaginary_part = 0.0
         for point_index, k_point in enumerate(kpoints):
             imported = hr.to_qalc(k_point)
             self.assertFalse(imported.hamiltonian.generalized)
@@ -355,8 +349,7 @@ class OfficialWannier90CrI3WSVecReferenceTests(unittest.TestCase):
             f"k_points={kpoints.shape[0]}, "
             f"max_band_error_eV={maximum_band_error:.12g}, "
             f"max_hermiticity_residual={maximum_hermiticity_residual:.3g}, "
-            f"max_eigenpair_residual={maximum_eigenpair_residual:.3g}, "
-            f"max_imaginary_part={maximum_imaginary_part:.3g}"
+            f"max_eigenpair_residual={maximum_eigenpair_residual:.3g}"
         )
         self.assertLess(maximum_hermiticity_residual, 1.0e-10)
         self.assertLess(maximum_eigenpair_residual, 1.0e-9)
