@@ -16,7 +16,7 @@ import qalc_cli
 import numpy as np
 
 from qalc_bundle import load_model_bundle
-from qalc_integrations import reconstruct_wannier90_hr
+from qalc_integrations import reconstruct_wannier90_hr, reconstruct_wannier90_tb
 
 
 class QALCCLITests(unittest.TestCase):
@@ -542,6 +542,21 @@ class QALCCLITests(unittest.TestCase):
             np.asarray([[0.1, 0.01 + 0.02j], [0.01 - 0.02j, 0.4]]),
         )
         self.assertIn("position_operator_real_space_angstrom", report["auxiliary_arrays"])
+        restored_tb = reconstruct_wannier90_tb(loaded)
+        np.testing.assert_allclose(
+            restored_tb.hamiltonian.bloch_hamiltonian([0.27, 0.0, 0.0]),
+            loaded.hamiltonian.assemble(format="dense"),
+            atol=1e-13,
+        )
+        np.testing.assert_allclose(
+            restored_tb.position_operator_bloch([0.27, 0.0, 0.0]),
+            np.asarray([
+                [[0.1, 0.01 + 0.02j], [0.01 - 0.02j, 0.4]],
+                [[0.2, 0.03 + 0.04j], [0.03 - 0.04j, 0.5]],
+                [[0.3, 0.05 + 0.06j], [0.05 - 0.06j, 0.6]],
+            ]),
+            atol=1e-13,
+        )
 
     def test_wannier90_import_saves_one_validated_bloch_matrix(self) -> None:
         hr_text = """Created by CLI test
