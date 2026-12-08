@@ -247,6 +247,131 @@ class OfficialWannier90LaCoO3ReferenceTests(unittest.TestCase):
 
 
 
+class OfficialWannier90CrI3WSVecReferenceTests(unittest.TestCase):
+    """Large, material-identified Wannier90 HR+WSVEC band-path regression.
+
+    The pinned source describes these data as spin-orbit-coupled Wannier data
+    for a monolayer of CrI3. It provides hr.dat and wsvec.dat, but no combined
+    tb.dat; this test therefore validates Hamiltonian interpolation only.
+    """
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        environment_names = (
+            "QALC_WANNIER90_CRI3_HR_FILE",
+            "QALC_WANNIER90_CRI3_WSVEC_FILE",
+            "QALC_WANNIER90_CRI3_KPT_FILE",
+            "QALC_WANNIER90_CRI3_BAND_FILE",
+        )
+        values = [os.environ.get(name) for name in environment_names]
+        if any(not value for value in values):
+            raise unittest.SkipTest(
+                "pinned CrI3 HR/WSVEC and band references are supplied only in the dedicated CI job"
+            )
+        (
+            cls.hr_path,
+            cls.wsvec_path,
+            cls.kpt_path,
+            cls.band_path,
+        ) = (Path(value) for value in values if value is not None)
+        for path in (cls.hr_path, cls.wsvec_path, cls.kpt_path, cls.band_path):
+            if not path.is_file():
+                raise AssertionError(f"CrI3 reference file does not exist: {path}")
+
+    def test_cri3_spinor_hr_wsvec_reproduces_all_reference_bands(self) -> None:
+        hr = read_wannier90_hr(
+            self.hr_path,
+            wsvec_path=self.wsvec_path,
+        )
+        self.assertEqual(hr.num_wann, 56)
+        self.assertEqual(hr.nrpts, 83)
+        self.assertTrue(hr.ws_distance_enabled)
+        self.assertFalse(hr.wsvec_already_applied)
+        self.assertTrue(hr.wsvec_supplied)
+        self.assertIsNotNone(hr.wsvec_shifts)
+        self.assertEqual(len(hr.wsvec_shifts), 83 * 56 * 56)
+
+        group_sizes = [len(group) for group in hr.wsvec_shifts]
+        self.assertEqual(min(group_sizes), 1)
+        self.assertEqual(max(group_sizes), 3)
+        self.assertEqual(sum(group_sizes), 262616)
+        nonzero_translation_records = sum(
+            1
+            for group in hr.wsvec_shifts
+            for translation in group
+            if any(int(component) != 0 for component in translation)
+        )
+        self.assertEqual(nonzero_translation_records, 23444)
+
+        kpoints = _read_kpoints(self.kpt_path)
+        reference_bands = _read_band_blocks(
+            self.band_path,
+            expected_points=int(kpoints.shape[0]),
+        )
+        self.assertEqual(kpoints.shape, (2395, 3))
+        self.assertEqual(reference_bands.shape, (56, 2395))
+
+        maximum_band_error = 0.0
+        maximum_hermiticity_residual = 0.0
+        maximum_eigenpair_residual = 0.0
+        maximum_imaginary_part = 0.0
+        for point_index, k_point in enumerate(kpoints):
+            imported = hr.to_qalc(k_point)
+            self.assertFalse(imported.hamiltonian.generalized)
+            self.assertIsNone(imported.hamiltonian.overlap)
+            matrix = imported.hamiltonian.assemble(format="dense")
+            matrix_scale = max(1.0, float(np.linalg.norm(matrix, ord="fro")))
+            maximum_hermiticity_residual = max(
+                maximum_hermiticity_residual,
+                float(
+                    np.linalg.norm(matrix - matrix.conj().T, ord="fro")
+                    / matrix_scale
+                ),
+            )
+            maximum_imaginary_part = max(
+                maximum_imaginary_part,
+                float(np.max(np.abs(matrix.imag))),
+            )
+            eigenpairs = imported.hamiltonian.eigenpairs(k=hr.num_wann)
+            maximum_eigenpair_residual = max(
+                maximum_eigenpair_residual,
+                float(eigenpairs.residuals.max(initial=0.0)),
+            )
+            point_error = float(
+                np.max(
+                    np.abs(
+                        eigenpairs.eigenvalues - reference_bands[:, point_index]
+                    )
+                )
+            )
+            maximum_band_error = max(maximum_band_error, point_error)
+
+        print(
+            "Pinned CrI3 monolayer SOC Wannier90 HR+WSVEC reference: "
+            f"wannier_functions={hr.num_wann}, R_vectors={hr.nrpts}, "
+            f"wsvec_groups={len(group_sizes)}, "
+            f"wsvec_translation_records={sum(group_sizes)}, "
+            f"nonzero_translation_records={nonzero_translation_records}, "
+            f"k_points={kpoints.shape[0]}, "
+            f"max_band_error_eV={maximum_band_error:.12g}, "
+            f"max_hermiticity_residual={maximum_hermiticity_residual:.3g}, "
+            f"max_eigenpair_residual={maximum_eigenpair_residual:.3g}, "
+            f"max_imaginary_part={maximum_imaginary_part:.3g}"
+        )
+        self.assertLess(maximum_hermiticity_residual, 1.0e-10)
+        self.assertLess(maximum_eigenpair_residual, 1.0e-9)
+        self.assertLess(maximum_imaginary_part, 1.0e-10)
+        self.assertLess(
+            maximum_band_error,
+            1.0e-4,
+            msg=(
+                "QALC CrI3 HR+WSVEC interpolation differs from the pinned "
+                "Wannier90 band-path reference; maximum absolute error was "
+                f"{maximum_band_error:.6g} eV"
+            ),
+        )
+
+
 class OfficialWannier90CombinedTBReferenceTests(unittest.TestCase):
     """Parser regression against the real Fe combined-TB file in the pinned upstream tutorial."""
 

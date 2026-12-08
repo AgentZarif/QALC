@@ -210,6 +210,22 @@ jobs:
           }
           fetch_sbewh_and_verify "example_tb.dat" "195bc6a65f77b7ae9d0024e069144558d5675b50"
           fetch_sbewh_and_verify "example_wsvec.dat" "560bd9d0d9333ff6af4a6fce3eb03d743e2cee70"
+          cri3_base="https://raw.githubusercontent.com/mailhexu/TB2J_test_data/f063aaa10f06ea28915a2e5b5796d1566e1685c4/inputs/3_CrI3_wannier_SOC/data/z"
+          fetch_cri3_and_verify() {
+            local name="$1"
+            local expected_blob="$2"
+            local destination="/tmp/cri3_$name"
+            curl --fail --location --retry 3 --silent --show-error "$cri3_base/$name" -o "$destination"
+            actual_blob="$(git hash-object "$destination")"
+            if [ "$actual_blob" != "$expected_blob" ]; then
+              echo "Git blob hash mismatch for CrI3 $name: $actual_blob" >&2
+              exit 1
+            fi
+          }
+          fetch_cri3_and_verify "wannier90_hr.dat" "2c53ff3a9791c702b2ffe5a39507360ade3c6a77"
+          fetch_cri3_and_verify "wannier90_wsvec.dat" "5e2d24b9d87bce15d87440bdf0b32bb011cd1822"
+          fetch_cri3_and_verify "wannier90_band.kpt" "e9904bdf65d7dfc33db26f53ba08b40714193e6f"
+          fetch_cri3_and_verify "wannier90_band.dat" "95ff7a0d425a75e799909938e9d71a32b61d3d5d"
       - name: Compare QALC interpolation against all reference bands
         env:
           QALC_WANNIER90_HR_FILE: /tmp/silicon_hr.dat
@@ -220,6 +236,10 @@ jobs:
           QALC_WANNIER90_LCO_KPT_FILE: /tmp/lco_band.kpt
           QALC_WANNIER90_LCO_BAND_FILE: /tmp/lco_band.dat
           QALC_WANNIER90_FE_TB_FILE: /tmp/Fe_tb.dat
+          QALC_WANNIER90_CRI3_HR_FILE: /tmp/cri3_wannier90_hr.dat
+          QALC_WANNIER90_CRI3_WSVEC_FILE: /tmp/cri3_wannier90_wsvec.dat
+          QALC_WANNIER90_CRI3_KPT_FILE: /tmp/cri3_wannier90_band.kpt
+          QALC_WANNIER90_CRI3_BAND_FILE: /tmp/cri3_wannier90_band.dat
         run: python -m unittest test_real_wannier90 -v
       - name: Compare real TB+WSVEC Hamiltonian and position interpolation
         env:
