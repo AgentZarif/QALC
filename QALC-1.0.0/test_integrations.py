@@ -386,6 +386,18 @@ class Wannier90ParserTests(unittest.TestCase):
             "position_operator_wsvec_shift_counts",
             imported.auxiliary_arrays,
         )
+        restored = reconstruct_wannier90_tb(imported)
+        for k_point in ([0.25, 0.0, 0.0], [0.37, 0.0, 0.0]):
+            np.testing.assert_allclose(
+                restored.hamiltonian.bloch_hamiltonian(k_point),
+                model.hamiltonian.bloch_hamiltonian(k_point),
+                atol=1e-13,
+            )
+            np.testing.assert_allclose(
+                restored.position_operator_bloch(k_point),
+                model.position_operator_bloch(k_point),
+                atol=1e-13,
+            )
 
     def test_wannier90_tb_parser_rejects_mismatched_position_r_order(self) -> None:
         text = self._tb_fixture().replace(
