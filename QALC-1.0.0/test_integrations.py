@@ -141,6 +141,17 @@ class Wannier90ParserTests(unittest.TestCase):
             model = read_wannier90_hr(path)
         self.assertEqual(model.source_path, str(path))
 
+    def test_hr_parser_enforces_text_byte_limit(self) -> None:
+        with self.assertRaisesRegex(IntegrationError, "max_file_bytes"):
+            parse_wannier90_hr(_minimal_hr(), max_file_bytes=8)
+
+    def test_hr_file_reader_enforces_bounded_byte_limit(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "large_hr.dat"
+            path.write_bytes(_minimal_hr().encode("utf-8") + b"x" * 100)
+            with self.assertRaisesRegex(IntegrationError, "max_file_bytes"):
+                read_wannier90_hr(path, max_file_bytes=16)
+
     def test_rejects_incomplete_records(self) -> None:
         text = """Created for QALC test
 1
