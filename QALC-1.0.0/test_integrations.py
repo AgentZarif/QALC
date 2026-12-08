@@ -267,6 +267,19 @@ class Wannier90ParserTests(unittest.TestCase):
             model.hamiltonian.r_vectors,
         )
 
+    def test_wannier90_tb_reconstruction_rejects_orphan_position_wsvec_arrays(self) -> None:
+        imported = parse_wannier90_tb(self._tb_fixture()).to_qalc([0.0, 0.0, 0.0])
+        imported.auxiliary_arrays["position_operator_wsvec_shifts"] = np.zeros(
+            (1, 2, 2, 1, 3),
+            dtype=np.int64,
+        )
+        imported.auxiliary_arrays["position_operator_wsvec_shift_counts"] = np.ones(
+            (1, 2, 2),
+            dtype=np.int64,
+        )
+        with self.assertRaisesRegex(IntegrationError, "without HR WSVEC"):
+            reconstruct_wannier90_tb(imported)
+
     def test_wannier90_tb_position_bloch_defaults_to_hermitian_projection(self) -> None:
         parsed = parse_wannier90_tb(self._tb_fixture())
         positions = parsed.position_matrices_angstrom.copy()
@@ -472,6 +485,30 @@ This informational WS-vector body does not match the expanded HR R list.
             model.bloch_hamiltonian([0.21, 0.1, 0.0]),
             atol=1e-14,
         )
+
+    def test_wannier90_snapshot_rejects_invalid_wsvec_shift_budget(self) -> None:
+        hr_text = """Created for QALC snapshot WSVEC budget test
+1
+1
+1
+0 0 0 1 1 2.0 0.0
+"""
+        wsvec_text = """## written with use_ws_distance=.true.
+0 0 0 1 1
+1
+0 0 0
+"""
+        model = parse_wannier90_wsvec(
+            wsvec_text,
+            parse_wannier90_hr(hr_text),
+        )
+        imported = model.to_qalc([0.0, 0.0, 0.0])
+        imported.auxiliary_arrays["wannier90_hr_wsvec_shift_counts"] = np.asarray(
+            [[[9]]],
+            dtype=np.int64,
+        )
+        with self.assertRaisesRegex(IntegrationError, "WSVEC arrays"):
+            reconstruct_wannier90_hr(imported)
 
     def test_wsvec_rejects_total_shift_allocation_above_limit(self) -> None:
         hr = parse_wannier90_hr("""Created for QALC WS-vector size test
