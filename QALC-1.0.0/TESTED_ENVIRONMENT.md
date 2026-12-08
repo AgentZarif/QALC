@@ -189,3 +189,12 @@ The Kwant adapter now stores public Cartesian positions for finalized finite-sys
 The dedicated live Kwant 1.5.0 job passed **4 tests**, including a nonuniform 1/2-orbital finite system and CLI bundle reconstruction. The live PythTB 2.x job passed **7 tests** covering periodic, finite, mixed open/periodic, spinful, parameterized, CLI bundle and position-assumption cases. The Python 3.10–3.13 regression matrix passed; each version reported **368 tests, OK (skipped=15)**. All nine jobs passed in [GitHub Actions run 48071498788](https://github.com/AgentZarif/QALC/actions/runs/48071498788), including pinned Wannier90 references, WannierBerri comparisons and source/wheel packaging.
 
 The package version is still 1.0.0 and the `.qalc` schema remains version 2; these development changes do not constitute 2.0.0 release approval.
+
+
+## QALC 2.0 Wannier90 real-space source-model snapshots — 2026-12-08
+
+Wannier90 HR imports now preserve numeric real-space hopping matrices, R vectors and degeneracy weights in the `.qalc` bundle. Active WSVEC imports also preserve per-matrix-element shift vectors/counts; the `write_ndegen_applied` case is recorded without reapplying the shifts. `reconstruct_wannier90_hr(imported)` reconstructs a numeric HR model and verifies the original imported Bloch matrix, then supports evaluation at new reduced-coordinate k-points. Combined TB imports additionally preserve the lattice and three Cartesian position-operator components; `reconstruct_wannier90_tb(imported)` restores the numeric Hamiltonian-plus-position model and verifies consistent R/WSVEC data.
+
+The regression suite covers HR reconstruction at new k-points, active and pre-applied WSVEC, combined TB reconstruction and position interpolation, and a CLI `.qalc` reload/reconstruction path. Python 3.10–3.13 all passed **371 tests, 15 optional skips**. In [GitHub Actions run 48074206706](https://github.com/AgentZarif/QALC/actions/runs/48074206706), live Kwant, PythTB, WannierBerri, packaging and all four Python regression jobs have passed; the pinned live Wannier90 reference job is still in progress.
+
+The snapshot preserves the numeric source model, not the full Wannierization workflow, original input deck, upstream executable settings or unrelated calculation artifacts. Package version remains 1.0.0 and `.qalc` schema version remains 2.
