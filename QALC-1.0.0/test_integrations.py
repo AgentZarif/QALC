@@ -15,6 +15,7 @@ from qalc_integrations import (
     from_external_matrix,
     from_kwant,
     from_pythtb,
+    reconstruct_pythtb_model,
     parse_wannier90_hr,
     parse_wannier90_wsvec,
     parse_wannier90_tb,
@@ -582,6 +583,8 @@ class PythTBAdapterTests(unittest.TestCase):
         self.assertEqual(imported.metadata["source_geometry"]["periodic_directions"], [0])
         self.assertFalse(imported.metadata["source_geometry"]["spinful"])
         self.assertEqual(model.received_kwargs["flatten_spin_axis"], True)
+        self.assertEqual(imported.metadata["source_model_snapshot"]["status"], "matrix_only")
+        self.assertEqual(imported.auxiliary_arrays, {})
         np.testing.assert_allclose(
             imported.hamiltonian.assemble(format="dense"),
             matrix,
@@ -602,6 +605,12 @@ class PythTBAdapterTests(unittest.TestCase):
             matrix,
             atol=1e-14,
         )
+
+    def test_reconstruction_rejects_matrix_only_fake_provider(self) -> None:
+        model = self.FakePythTB(np.eye(2))
+        imported = from_pythtb(model, k_point=[0.1])
+        with self.assertRaisesRegex(IntegrationError, "does not contain"):
+            reconstruct_pythtb_model(imported)
 
     def test_rejects_parameter_sweeps_for_single_matrix_import(self) -> None:
         model = self.FakePythTB(np.eye(2))
