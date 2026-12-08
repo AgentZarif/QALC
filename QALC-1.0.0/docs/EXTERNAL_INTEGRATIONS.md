@@ -129,6 +129,29 @@ When the finalized system exposes its public `sites` sequence and each site's `p
 
 Kwant model units are user-defined, so QALC does not assign an energy unit or perform unit conversion. Parameter values supplied to `from_kwant` are retained in import metadata and must be JSON-compatible. The optional live tests in `test_kwant_live.py` construct real one- and multi-orbital finite models, including nonuniform site orbital counts, and compare reconstructed matrices against the imported Hamiltonian.
 
+A finite-region round trip can be performed as follows:
+
+```python
+from qalc_bundle import save_model_bundle, load_model_bundle
+from qalc_integrations import from_kwant, reconstruct_kwant_system
+
+# finalized is a Kwant finalized finite system created by trusted model code.
+imported = from_kwant(finalized, params={"gate": 0.25})
+save_model_bundle(imported, "finite-system.qalc")
+reopened = load_model_bundle("finite-system.qalc")
+rebuilt = reconstruct_kwant_system(reopened)
+
+# Confirm that the reconstructed graph has the saved finite Hamiltonian.
+import numpy as np
+np.testing.assert_allclose(
+    rebuilt.hamiltonian_submatrix(sparse=True).toarray(),
+    reopened.hamiltonian.assemble(format="dense"),
+    atol=1e-10,
+)
+```
+
+This round trip preserves the finite-region matrix and site positions, not the original lead objects or translational symmetry.
+
 
 ## PythTB 2.x tight-binding models
 
