@@ -152,9 +152,27 @@ imported = from_pythtb(model, k_point=[0.25])
 print(imported.validation.to_dict())
 print(imported.metadata['bloch_convention'])
 print(imported.hamiltonian.eigenpairs(k=2).eigenvalues)
+
+# Save the complete numeric Hamiltonian snapshot in the .qalc bundle.
+from qalc_bundle import save_model_bundle, load_model_bundle
+from qalc_integrations import reconstruct_pythtb_model
+
+save_model_bundle(imported, "pythtb-model.qalc")
+reopened = load_model_bundle("pythtb-model.qalc")
+rebuilt_model = reconstruct_pythtb_model(reopened)
+
+# Check a second k-point, not only the matrix used for import.
+import numpy as np
+expected = model.hamiltonian(
+    k_pts=np.asarray([[0.431]]), flatten_spin_axis=True
+)[0]
+actual = rebuilt_model.hamiltonian(
+    k_pts=np.asarray([[0.431]]), flatten_spin_axis=True
+)[0]
+np.testing.assert_allclose(actual, expected, atol=1e-12)
 ```
 
-The adapter preserves PythTB's convention-I orbital-position phases. It also copies the public source-model descriptors `lat_vecs`, `orb_vecs`, `periodic_dirs`, `dim_r`, `dim_k`, `norb`, `spinful`, and `nspin` into the JSON-compatible `source_geometry` metadata when those properties are exposed. Lattice vectors are stored in Cartesian coordinates and orbital positions in reduced (fractional) coordinates, matching PythTB's definitions. For PythTB 2.x models exposing the documented numeric `onsite` and `hoppings` properties, QALC also stores onsite terms, hopping amplitudes, orbital pairs, and periodic lattice displacements as checksummed auxiliary arrays. Parameterized models are copied through `with_parameters(**params)` and materialized into numeric terms; original Python callables are not stored. The snapshot can be reconstructed and matrix-checked with `reconstruct_pythtb_model` after installing PythTB. This is a numeric model snapshot, not a preservation of user code or callable definitions. Models whose source API does not expose the required numeric data remain matrix-only and record why. For finite zero-dimensional PythTB models, omit `k_point`; the adapter calls `hamiltonian()` without a k-point axis. See the [PythTB TBModel documentation](https://pythtb.readthedocs.io/en/latest/generated/pythtb.TBModel.html) and [Lattice documentation](https://pythtb.readthedocs.io/en/latest/generated/pythtb.Lattice.html) for the property definitions.
+The adapter preserves PythTB's convention-I orbital-position phases. It also copies the public source-model descriptors `lat_vecs`, `orb_vecs`, `periodic_dirs`, `dim_r`, `dim_k`, `norb`, `spinful`, and `nspin` into the JSON-compatible `source_geometry` metadata when those properties are exposed. Lattice vectors are stored in Cartesian coordinates and orbital positions in reduced (fractional) coordinates, matching PythTB's definitions. For PythTB 2.x models exposing the documented numeric `onsite` and `hoppings` properties, QALC also stores onsite terms, hopping amplitudes, orbital pairs, and hopping displacement vectors as checksummed auxiliary arrays. Each displacement is stored in the full real-space dimension (`dim_r`); components along open directions are required to be zero. Parameterized models are copied through `with_parameters(**params)` and materialized into numeric terms; original Python callables are not stored. The snapshot can be reconstructed and matrix-checked with `reconstruct_pythtb_model` after installing PythTB. This snapshot represents the numeric single-particle Hamiltonian and unit-cell lattice/basis, not a byte-for-byte clone of the upstream object: it does not preserve callable definitions, user code, independently attached position-operator/observable data, or a separately generated finite supercell/cut. Models whose source API does not expose the required numeric data remain matrix-only and record why. For finite zero-dimensional PythTB models, omit `k_point`; the adapter calls `hamiltonian()` without a k-point axis. See the [PythTB TBModel documentation](https://pythtb.readthedocs.io/en/latest/generated/pythtb.TBModel.html) and [Lattice documentation](https://pythtb.readthedocs.io/en/latest/generated/pythtb.Lattice.html) for the property definitions.
 
 ## Generic external matrix import
 
