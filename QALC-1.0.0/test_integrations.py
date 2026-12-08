@@ -672,7 +672,10 @@ class KwantAdapterTests(unittest.TestCase):
     def test_kwant_snapshot_captures_public_site_positions_and_labels(self) -> None:
         from types import SimpleNamespace
 
-        system = self.FakeKwantSystem(np.asarray([[1.0, -0.4], [-0.4, 2.0]]))
+        system = self.FakeKwantSystem(
+            np.asarray([[1.0, -0.4], [-0.4, 2.0]]),
+            orbitals=(1, 1),
+        )
         system.sites = [
             SimpleNamespace(
                 pos=(0.0, 0.0),
