@@ -636,6 +636,7 @@ def parse_wannier90_hr(
     *,
     source_path: str | None = None,
     max_records: int = 5_000_000,
+    max_file_bytes: int = 256 * 1024 * 1024,
 ) -> Wannier90HR:
     """Parse the standard Wannier90 seedname_hr.dat text format.
 
@@ -646,6 +647,27 @@ def parse_wannier90_hr(
     """
     if not isinstance(text, str):
         raise TypeError("text must be a string")
+    if (
+        isinstance(max_records, (bool, np.bool_))
+        or not isinstance(max_records, (int, np.integer))
+        or max_records < 1
+    ):
+        raise IntegrationError("max_records must be a positive integer")
+    if (
+        isinstance(max_file_bytes, (bool, np.bool_))
+        or not isinstance(max_file_bytes, (int, np.integer))
+        or max_file_bytes < 1
+    ):
+        raise IntegrationError("max_file_bytes must be a positive integer")
+    try:
+        byte_count = len(text.encode("utf-8"))
+    except UnicodeEncodeError as exc:
+        raise IntegrationError("Wannier90 HR text must be valid UTF-8") from exc
+    if byte_count > int(max_file_bytes):
+        raise IntegrationError(
+            f"Wannier90 HR input is {byte_count} bytes, exceeding max_file_bytes={max_file_bytes}"
+        )
+
     lines = [
         (line_number, line.strip())
         for line_number, line in enumerate(text.splitlines(), start=1)
@@ -673,8 +695,6 @@ def parse_wannier90_hr(
 
     num_wann = parse_single_integer(1, "num_wann")
     nrpts = parse_single_integer(2, "nrpts")
-    if isinstance(max_records, (bool, np.bool_)) or not isinstance(max_records, (int, np.integer)) or max_records < 1:
-        raise IntegrationError("max_records must be a positive integer")
     expected_records = nrpts * num_wann * num_wann
     if expected_records > int(max_records):
         raise IntegrationError(
@@ -1039,19 +1059,38 @@ def read_wannier90_hr(
     *,
     wsvec_path: str | Path | None = None,
     max_records: int = 5_000_000,
+    max_file_bytes: int = 256 * 1024 * 1024,
     max_total_ws_shifts: int = 1_000_000,
     max_wsvec_file_bytes: int = 256 * 1024 * 1024,
 ) -> Wannier90HR:
-    """Read a Wannier90 HR file, optionally applying a paired wsvec file."""
+    """Read a Wannier90 HR file with a bounded byte read and optional WSVEC data."""
+    if (
+        isinstance(max_file_bytes, (bool, np.bool_))
+        or not isinstance(max_file_bytes, (int, np.integer))
+        or max_file_bytes < 1
+    ):
+        raise IntegrationError("max_file_bytes must be a positive integer")
     source = Path(path)
     try:
-        content = source.read_text(encoding="utf-8")
+        with source.open("rb") as handle:
+            payload = handle.read(int(max_file_bytes) + 1)
     except OSError as exc:
         raise IntegrationError(f"could not read Wannier90 file {source}: {exc}") from exc
+    if len(payload) > int(max_file_bytes):
+        raise IntegrationError(
+            f"Wannier90 HR file {source} exceeds max_file_bytes={max_file_bytes}"
+        )
+    try:
+        content = payload.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise IntegrationError(
+            f"Wannier90 HR file {source} is not valid UTF-8: {exc}"
+        ) from exc
     model = parse_wannier90_hr(
         content,
         source_path=str(source),
         max_records=max_records,
+        max_file_bytes=max_file_bytes,
     )
     if wsvec_path is None:
         return model
