@@ -180,3 +180,12 @@ The PythTB 2.x adapter now preserves numeric source-model terms when the public 
 The dedicated PythTB 2.x job ran **7 live tests**, covering periodic, finite, mixed open/periodic, spinful, scalar-parameter, CLI bundle round-trip and position-assumption reconstruction. The Python 3.10–3.13 regression matrix passed; Python 3.13 reported **366 tests, OK (skipped=14)**. All nine jobs passed in [GitHub Actions run 48068403648](https://github.com/AgentZarif/QALC/actions/runs/48068403648), including live Kwant, Wannier90, WannierBerri and source/wheel packaging.
 
 This snapshot preserves a numeric Hamiltonian representation, not all PythTB functionality. It does not retain Python source/callables or separately attached position-operator/observable matrices. The package version is still 1.0.0; this development work does not constitute a 2.0.0 release approval.
+
+
+## QALC 2.0 finite Kwant graph reconstruction — 2026-12-08
+
+The Kwant adapter now stores public Cartesian positions for finalized finite-system sites, when available, in a checksummed `.qalc` auxiliary array. `reconstruct_kwant_system(imported)` reconstructs the finite-region single-particle Hamiltonian as a generic Kwant graph using the matrix's onsite and intersite blocks, the saved site positions and the per-site orbital counts. Reconstruction verifies the matrix against the imported Hamiltonian and supports nonuniform site orbital counts. Family names, tag representations and lead count are retained as provenance; original site-family identity, lattice primitive vectors, translational symmetries, attached leads and user model code are not reconstructed. Systems lacking public site geometry use an explicit matrix-only fallback.
+
+The dedicated live Kwant 1.5.0 job passed **4 tests**, including a nonuniform 1/2-orbital finite system and CLI bundle reconstruction. The live PythTB 2.x job passed **7 tests** covering periodic, finite, mixed open/periodic, spinful, parameterized, CLI bundle and position-assumption cases. The Python 3.10–3.13 regression matrix passed; each version reported **368 tests, OK (skipped=15)**. All nine jobs passed in [GitHub Actions run 48071498788](https://github.com/AgentZarif/QALC/actions/runs/48071498788), including pinned Wannier90 references, WannierBerri comparisons and source/wheel packaging.
+
+The package version is still 1.0.0 and the `.qalc` schema remains version 2; these development changes do not constitute 2.0.0 release approval.
