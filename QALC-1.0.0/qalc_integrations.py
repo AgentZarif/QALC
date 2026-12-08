@@ -1614,13 +1614,19 @@ def reconstruct_wannier90_hr(
                 or shift_vectors.shape[:3] != (nrpts, num_wann, num_wann)
                 or shift_vectors.shape[4] != 3
                 or shift_vectors.shape[3] < 1
+                or shift_vectors.shape[3] > 8
                 or shift_counts.shape != (nrpts, num_wann, num_wann)
                 or not np.issubdtype(shift_vectors.dtype, np.integer)
                 or not np.issubdtype(shift_counts.dtype, np.integer)
                 or np.any(shift_counts < 1)
+                or np.any(shift_counts > 8)
                 or np.any(shift_counts > shift_vectors.shape[3])
             ):
                 raise IntegrationError("Wannier90 snapshot WSVEC arrays have invalid shapes or counts")
+            if sum(int(value) for value in shift_counts.flat) > 1_000_000:
+                raise IntegrationError(
+                    "Wannier90 snapshot WSVEC total shift count exceeds 1000000"
+                )
             groups: list[tuple[tuple[int, int, int], ...]] = []
             for ir in range(nrpts):
                 for m in range(num_wann):
@@ -1751,6 +1757,13 @@ def reconstruct_wannier90_tb(
             or not np.array_equal(saved_counts, hamiltonian._wsvec_shift_counts)
         ):
             raise IntegrationError("Wannier90 TB position WSVEC arrays do not match the HR snapshot")
+    elif (
+        "position_operator_wsvec_shifts" in imported.auxiliary_arrays
+        or "position_operator_wsvec_shift_counts" in imported.auxiliary_arrays
+    ):
+        raise IntegrationError(
+            "Wannier90 TB position WSVEC arrays are present without HR WSVEC translation data"
+        )
 
     return Wannier90TB(
         hamiltonian=hamiltonian,
