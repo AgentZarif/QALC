@@ -1599,7 +1599,10 @@ def _snapshot_pythtb_source_model(
     ):
         return unavailable("PythTB source geometry has inconsistent dimensions")
     norb = int(orbitals.shape[0])
+    dim_r = int(lattice.shape[0])
     dim_k = len(periodic)
+    if any(axis < 0 or axis >= dim_r for axis in periodic) or len(set(periodic)) != dim_k:
+        return unavailable("PythTB periodic-direction metadata is invalid")
     expected_onsite_shape = (norb, 2, 2) if spinful else (norb,)
     if onsite.shape != expected_onsite_shape or not (
         np.all(np.isfinite(onsite.real)) and np.all(np.isfinite(onsite.imag))
@@ -1642,29 +1645,27 @@ def _snapshot_pythtb_source_model(
             return unavailable(
                 f"PythTB hopping {index} has unsupported amplitude shape {amplitude.shape}"
             )
-        if dim_k:
-            raw_vector = hopping.get("lattice_vector")
-            if raw_vector is None:
-                raw_vector = [0] * dim_k
-            try:
-                vector = np.asarray(raw_vector)
-            except (TypeError, ValueError, OverflowError):
-                return unavailable(f"PythTB hopping {index} has an invalid lattice vector")
-            if (
-                vector.shape != (dim_k,)
-                or not np.issubdtype(vector.dtype, np.integer)
-                or np.issubdtype(vector.dtype, np.bool_)
-            ):
-                return unavailable(
-                    f"PythTB hopping {index} lattice vector must contain {dim_k} integers"
-                )
-            lattice_vectors.append([int(value) for value in vector])
-        else:
-            raw_vector = hopping.get("lattice_vector")
-            if raw_vector is not None and np.asarray(raw_vector).size:
-                return unavailable(
-                    f"PythTB finite hopping {index} unexpectedly has a lattice displacement"
-                )
+        raw_vector = hopping.get("lattice_vector")
+        if raw_vector is None:
+            raw_vector = [0] * dim_r
+        try:
+            vector = np.asarray(raw_vector)
+        except (TypeError, ValueError, OverflowError):
+            return unavailable(f"PythTB hopping {index} has an invalid lattice vector")
+        if (
+            vector.shape != (dim_r,)
+            or not np.issubdtype(vector.dtype, np.integer)
+            or np.issubdtype(vector.dtype, np.bool_)
+        ):
+            return unavailable(
+                f"PythTB hopping {index} lattice vector must contain {dim_r} integers"
+            )
+        open_directions = [axis for axis in range(dim_r) if axis not in periodic]
+        if any(int(vector[axis]) != 0 for axis in open_directions):
+            return unavailable(
+                f"PythTB hopping {index} has a nonzero displacement along an open direction"
+            )
+        lattice_vectors.append([int(value) for value in vector])
         amplitudes.append(amplitude if spinful else complex(amplitude.item()))
         orbital_pairs.append((i, j))
 
@@ -1678,6 +1679,7 @@ def _snapshot_pythtb_source_model(
         "spinful": bool(spinful),
         "orbital_count": norb,
         "periodic_dimension": dim_k,
+        "real_space_dimension": dim_r,
         "hopping_count": len(orbital_pairs),
         "onsite_array": "pythtb_onsite_energies",
         "parameter_materialization": (
@@ -1692,14 +1694,10 @@ def _snapshot_pythtb_source_model(
         arrays["pythtb_hopping_orbitals"] = np.asarray(orbital_pairs, dtype=np.int64)
         snapshot["hopping_amplitudes_array"] = "pythtb_hopping_amplitudes"
         snapshot["hopping_orbitals_array"] = "pythtb_hopping_orbitals"
-        if dim_k:
-            arrays["pythtb_hopping_lattice_vectors"] = np.asarray(
-                lattice_vectors, dtype=np.int64
-            )
-            snapshot["hopping_lattice_vectors_array"] = "pythtb_hopping_lattice_vectors"
-        else:
-            snapshot["hopping_lattice_vectors_array"] = None
-            snapshot["finite_lattice_vectors"] = "all zero; PythTB dim_k=0"
+        arrays["pythtb_hopping_lattice_vectors"] = np.asarray(
+            lattice_vectors, dtype=np.int64
+        )
+        snapshot["hopping_lattice_vectors_array"] = "pythtb_hopping_lattice_vectors"
     else:
         snapshot["hopping_amplitudes_array"] = None
         snapshot["hopping_orbitals_array"] = None
@@ -1771,13 +1769,11 @@ def reconstruct_pythtb_model(
                 dtype=np.int64,
             )
             dim_k = int(snapshot["periodic_dimension"])
-            if dim_k:
-                vectors = np.asarray(
-                    imported.auxiliary_arrays[snapshot["hopping_lattice_vectors_array"]],
-                    dtype=np.int64,
-                )
-            else:
-                vectors = None
+            dim_r = int(snapshot["real_space_dimension"])
+            vectors = np.asarray(
+                imported.auxiliary_arrays[snapshot["hopping_lattice_vectors_array"]],
+                dtype=np.int64,
+            )
             if orbital_pairs.shape != (hopping_count, 2):
                 raise IntegrationError("PythTB hopping-orbital array has an invalid shape")
             expected_amplitude_shape = (
@@ -1785,10 +1781,10 @@ def reconstruct_pythtb_model(
             )
             if amplitudes.shape != expected_amplitude_shape:
                 raise IntegrationError("PythTB hopping-amplitude array has an invalid shape")
-            if vectors is not None and vectors.shape != (hopping_count, dim_k):
+            if vectors.shape != (hopping_count, dim_r):
                 raise IntegrationError("PythTB hopping-vector array has an invalid shape")
             for index in range(hopping_count):
-                displacement = None if vectors is None else vectors[index].tolist()
+                displacement = None if dim_k == 0 else vectors[index].tolist()
                 model.set_hop(
                     amplitudes[index],
                     int(orbital_pairs[index, 0]),
