@@ -125,7 +125,9 @@ print(spectrum.eigenvalues)
 
 The adapter requests a sparse Hamiltonian matrix and the row/column orbital counts from the finalized system. It verifies that both orbital layouts agree and that their total dimension matches the matrix. The imported basis order is Kwant's finalized-system site order.
 
-Kwant model units are user-defined, so QALC does not assign an energy unit or perform unit conversion. Geometry is not serialized by this initial adapter; boundary conditions remain those of the source finalized system. The parameter values supplied to from_kwant are retained in the import metadata and must be JSON-compatible. The optional live test in `test_kwant_live.py` constructs real one- and two-orbital finite chains and compares the imported matrix and spectrum against an analytic reference.
+When the finalized system exposes its public `sites` sequence and each site's `pos`, QALC also stores Cartesian site positions as a checksummed auxiliary array. The numeric Hamiltonian and these positions can be reconstructed as a generic finite Kwant graph with `reconstruct_kwant_system(imported)`. Reconstruction is verified against the original imported matrix and preserves nonuniform orbital counts. It does not recreate the original lattice primitive vectors, site-family identity, tags as executable site objects, translational symmetry, attached lead objects, or user functions. Site family names and tag representations are retained as provenance; a system with leads reconstructs only its finite region. If public site geometry is unavailable or inconsistent, QALC explicitly marks the import as matrix-only.
+
+Kwant model units are user-defined, so QALC does not assign an energy unit or perform unit conversion. Parameter values supplied to `from_kwant` are retained in import metadata and must be JSON-compatible. The optional live tests in `test_kwant_live.py` construct real one- and multi-orbital finite models, including nonuniform site orbital counts, and compare reconstructed matrices against the imported Hamiltonian.
 
 
 ## PythTB 2.x tight-binding models
