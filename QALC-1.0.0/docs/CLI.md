@@ -77,7 +77,7 @@ The k-point is in reduced reciprocal coordinates. One `seedname_hr.dat` file sup
 qalc import --provider wannier90 --input lco_hr.dat --wsvec lco_wsvec.dat --k-point 0.25,-0.25,0.25 --output outputs/lco-k.qalc
 ```
 
-When `write_ndegen_applied=.true.` appears, QALC records that Wannier90 has already applied degeneracy weights and avoids reapplying them. With `use_ws_distance=.true.`, the HR list is expanded; with `use_ws_distance=.false.`, it is not WS-expanded. The parser enforces a default total-translation limit of 1,000,000; use `--max-wsvec-shifts` to raise it deliberately. The file itself is limited to 256 MiB by default; `--max-wsvec-file-bytes` controls this input-size guard.
+When `write_ndegen_applied=.true.` appears, QALC records that Wannier90 has already applied degeneracy weights and avoids reapplying them. With `use_ws_distance=.true.`, the HR list is expanded; with `use_ws_distance=.false.`, it is not WS-expanded. The parser enforces a default total-translation limit of 1,000,000; use `--max-wsvec-shifts` to raise it deliberately. The WSVEC file itself is limited to 256 MiB by default; `--max-wsvec-file-bytes` controls this input-size guard. Both HR and combined TB source files are also limited to 256 MiB by default, using a bounded read before decoding and parsing; `--max-wannier90-file-bytes` controls that shared limit.
 
 ### Wannier90 combined TB file
 
@@ -93,7 +93,7 @@ For a source calculation with `use_ws_distance=.true.`, provide the matching WSV
 qalc import --provider wannier90_tb --input model_tb.dat --wsvec model_wsvec.dat --k-point 0.25,-0.25,0.25 --output outputs/model-k.qalc
 ```
 
-The bundle's `auxiliary_arrays` hold `position_operator_real_space_angstrom` and `position_operator_r_vectors`; lattice vectors are retained in import metadata. The Hamiltonian and position operator remain separate data. WSVEC file/shift limits are controlled by `--max-wsvec-file-bytes` and `--max-wsvec-shifts`.
+The bundle's `auxiliary_arrays` hold `position_operator_real_space_angstrom` and `position_operator_r_vectors`; lattice vectors are retained in import metadata. The Hamiltonian and position operator remain separate data. The combined TB source is limited to 256 MiB by default; use `--max-wannier90-file-bytes` to adjust this bound. WSVEC file/shift limits are controlled separately by `--max-wsvec-file-bytes` and `--max-wsvec-shifts`.
 
 ### PythTB and Kwant
 
