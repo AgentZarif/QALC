@@ -234,6 +234,26 @@ class LivePythTBIntegrationTests(unittest.TestCase):
             )[0]
             np.testing.assert_allclose(actual_at_k, expected_at_k, atol=1e-13)
 
+    def test_reconstructs_position_operator_diagonal_assumption_flag(self) -> None:
+        from pythtb import Lattice, TBModel
+
+        lattice = Lattice(
+            lat_vecs=[[1.0]],
+            orb_vecs=[[0.0], [0.5]],
+            periodic_dirs=[],
+        )
+        model = TBModel(lattice=lattice, spinful=False)
+        model.set_onsite([0.1, -0.2])
+        model.set_hop(-0.3, 0, 1)
+        model.assume_position_operator_diagonal = False
+
+        imported = from_pythtb(model)
+        self.assertFalse(
+            imported.metadata["source_model_snapshot"]["assume_position_operator_diagonal"]
+        )
+        reconstructed = reconstruct_pythtb_model(imported)
+        self.assertFalse(reconstructed.assume_position_operator_diagonal)
+
     def test_imports_parameterized_pythtb_model_at_scalar_parameter(self) -> None:
         from pythtb import Lattice, TBModel
 
