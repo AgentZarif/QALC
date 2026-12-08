@@ -153,6 +153,10 @@ np.testing.assert_allclose(
 This round trip preserves the finite-region matrix and site positions, not the original lead objects or translational symmetry.
 
 
+## Reconstructing Wannier90 real-space models
+
+Wannier90 HR imports store the real-space Hamiltonian blocks, R vectors, degeneracy weights and per-element WSVEC translation data (when present) in checksummed bundle arrays. After loading a .qalc file, reconstruct_wannier90_hr(imported) restores a Wannier90HR object that can evaluate H(k) at new reduced-coordinate k-points. Combined TB imports also preserve the lattice and all three Cartesian position-operator arrays; reconstruct_wannier90_tb(imported) restores that numeric Hamiltonian-plus-position model. These are numeric source snapshots, not preservation of the original input files or complete Wannierization workflow.
+
 ## PythTB 2.x tight-binding models
 
 PythTB is optional. Install the extra with `python -m pip install 'qalc-research-prototype[pythtb]'` or install PythTB 2.x separately. The adapter calls the public `TBModel.hamiltonian` method and does not make PythTB a mandatory QALC dependency.
