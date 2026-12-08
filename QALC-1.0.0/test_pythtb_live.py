@@ -164,6 +164,37 @@ class LivePythTBIntegrationTests(unittest.TestCase):
         )
 
 
+    def test_reconstructs_mixed_open_periodic_geometry(self) -> None:
+        from pythtb import Lattice, TBModel
+
+        lattice = Lattice(
+            lat_vecs=[[1.0, 0.0], [0.0, 1.0]],
+            orb_vecs=[[0.0, 0.0], [0.5, 0.5]],
+            periodic_dirs=[1],
+        )
+        model = TBModel(lattice=lattice, spinful=False)
+        model.set_onsite([0.1, -0.2])
+        model.set_hop(-0.35, 0, 1, [0, 0])
+        model.set_hop(0.22, 0, 1, [0, 1])
+
+        imported = from_pythtb(model, k_point=[0.273])
+        self.assertEqual(imported.metadata["source_model_snapshot"]["status"], "serialized")
+        vectors = imported.auxiliary_arrays["pythtb_hopping_lattice_vectors"]
+        self.assertEqual(vectors.shape, (2, 2))
+        self.assertTrue(np.all(vectors[:, 0] == 0))
+
+        reconstructed = reconstruct_pythtb_model(imported)
+        for point in (0.0, 0.273, 0.5):
+            expected_at_k = model.hamiltonian(
+                k_pts=np.asarray([[point]], dtype=np.float64),
+                flatten_spin_axis=True,
+            )[0]
+            actual_at_k = reconstructed.hamiltonian(
+                k_pts=np.asarray([[point]], dtype=np.float64),
+                flatten_spin_axis=True,
+            )[0]
+            np.testing.assert_allclose(actual_at_k, expected_at_k, atol=1e-13)
+
     def test_reconstructs_spinful_model_with_matrix_hoppings(self) -> None:
         from pythtb import Lattice, TBModel
 
