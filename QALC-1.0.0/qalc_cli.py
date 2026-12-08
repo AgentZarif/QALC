@@ -119,6 +119,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="maximum WSVEC file size in bytes (default: 256 MiB)",
     )
     imported.add_argument(
+        "--max-wannier90-file-bytes",
+        type=int,
+        default=256 * 1024 * 1024,
+        help="maximum Wannier90 HR/TB file size in bytes (default: 256 MiB)",
+    )
+    imported.add_argument(
         "--factory",
         help="Python model factory as path.py:callable or module:callable (PythTB/Kwant)",
     )
@@ -421,6 +427,7 @@ def _import_command(args: argparse.Namespace) -> int:
         hr = read_wannier90_hr(
             args.input,
             wsvec_path=args.wsvec,
+            max_file_bytes=args.max_wannier90_file_bytes,
             max_total_ws_shifts=args.max_wsvec_shifts,
             max_wsvec_file_bytes=args.max_wsvec_file_bytes,
         )
@@ -439,6 +446,7 @@ def _import_command(args: argparse.Namespace) -> int:
         tb_model = read_wannier90_tb(
             args.input,
             wsvec_path=args.wsvec,
+            max_file_bytes=args.max_wannier90_file_bytes,
             max_total_ws_shifts=args.max_wsvec_shifts,
             max_wsvec_file_bytes=args.max_wsvec_file_bytes,
         )
