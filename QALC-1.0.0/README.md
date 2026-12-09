@@ -42,7 +42,7 @@ The Kitaev–Anderson transfer-matrix mapping and generic weak-disorder Born coe
 - `spinful.py` — Rashba, Kane–Mele, Haldane-type terms, symmetry checks, and spin-Bott diagnostics.
 - `clusters.py`, `stage6_sweep.py` — idealized Mackay icosahedra, Peierls-field model, and finite-cluster sweep.
 - `surface_topology.py`, `stage6_surface_sweep.py` — outer-surface triangulation and a discrete spinor-line-bundle Chern calculation.
-- `qalc_cli.py` — command-line simulation, external Hamiltonian import, and `.qalc` inspection commands.
+- `qalc_cli.py` — command-line simulation, external Hamiltonian import, `.qalc` inspection, and stored/new-k-point eigenvalue evaluation.
 - `main_api.py` — local FastAPI endpoints (`/health`, `/simulate`).
 - `stage7_figures.py` — generation of the four consolidated figures.
 - `stage11_statistical_audit.py` — auditable Stage 11 post-processing of disorder ensembles, finite-size crossings, uncertainty CSVs/JSON, and figures.
@@ -80,7 +80,7 @@ qalc models
 qalc --help
 ```
 
-See [the CLI guide](docs/CLI.md) for simulation, external import, and `.qalc` inspection commands.
+See [the CLI guide](docs/CLI.md) for simulation, external import, `.qalc` inspection, and eigenvalue evaluation.
 
 If you do not need editable installation, the source files can be run directly from the project directory after installing `requirements.txt`.
 
