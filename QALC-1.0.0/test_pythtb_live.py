@@ -143,6 +143,15 @@ class LivePythTBIntegrationTests(unittest.TestCase):
                 ])
             self.assertEqual(exit_code, 0)
             imported = load_model_bundle(bundle)
+            evaluation_output = io.StringIO()
+            with contextlib.redirect_stdout(evaluation_output):
+                evaluate_code = qalc_cli.main([
+                    "evaluate", str(bundle),
+                    "--k-point", "0.431",
+                    "--eigenpairs", "2",
+                ])
+            self.assertEqual(evaluate_code, 0)
+            evaluation = json.loads(evaluation_output.getvalue())
 
         self.assertEqual(imported.metadata["provider"], "PythTB")
         self.assertEqual(imported.metadata["source_geometry"]["periodic_directions"], [0])
@@ -163,15 +172,6 @@ class LivePythTBIntegrationTests(unittest.TestCase):
             expected,
             atol=1e-13,
         )
-        evaluation_output = io.StringIO()
-        with contextlib.redirect_stdout(evaluation_output):
-            evaluate_code = qalc_cli.main([
-                "evaluate", str(bundle),
-                "--k-point", "0.431",
-                "--eigenpairs", "2",
-            ])
-        self.assertEqual(evaluate_code, 0)
-        evaluation = json.loads(evaluation_output.getvalue())
         expected_eigenvalues = np.linalg.eigvalsh(expected_other_k)
         np.testing.assert_allclose(
             evaluation["eigensolver"]["eigenvalues"],
