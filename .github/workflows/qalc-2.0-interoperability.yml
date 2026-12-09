@@ -92,6 +92,7 @@ jobs:
           /tmp/qalc-wheel-smoke/bin/qalc models --json
           /tmp/qalc-wheel-smoke/bin/qalc import --help
           /tmp/qalc-wheel-smoke/bin/qalc inspect --help
+          /tmp/qalc-wheel-smoke/bin/qalc evaluate --help
           /tmp/qalc-wheel-smoke/bin/python - <<'PY'
           import qalc_bundle
           import qalc_cli
@@ -107,6 +108,7 @@ jobs:
           /tmp/qalc-wheel-smoke/bin/qalc models --json
           /tmp/qalc-wheel-smoke/bin/qalc import --help
           /tmp/qalc-wheel-smoke/bin/qalc inspect --help
+          /tmp/qalc-wheel-smoke/bin/qalc evaluate --help
           /tmp/qalc-wheel-smoke/bin/python - <<'PY'
           import qalc_bundle
           import qalc_cli
@@ -114,6 +116,55 @@ jobs:
           import qalc_integrations
           print("Installed-sdist imports passed")
           PY
+
+  package-platform-smoke:
+    name: Package portability (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - windows-latest
+          - macos-latest
+    defaults:
+      run:
+        working-directory: QALC-1.0.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build source and wheel distributions
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build --sdist --wheel
+      - name: Verify archives and install the wheel
+        run: |
+          python -c "import glob, subprocess, sys; wheels=glob.glob('dist/*.whl'); sdists=glob.glob('dist/*.tar.gz'); assert len(wheels)==1 and len(sdists)==1, (wheels, sdists); subprocess.check_call([sys.executable, '-m', 'pip', 'install', wheels[0]])"
+      - name: Exercise installed wheel outside the source tree
+        working-directory: ${{ runner.temp }}
+        run: |
+          qalc --version
+          qalc --help
+          qalc import --help
+          qalc inspect --help
+          qalc evaluate --help
+          python -c "import qalc_bundle, qalc_cli, qalc_hamiltonian, qalc_integrations; print('Installed wheel imports passed')"
+          python -c "import numpy as np; np.savez('portable-smoke.npz', H=np.asarray([[1.0, 0.25], [0.25, 2.0]], dtype=np.float64))"
+          qalc import --provider matrix --input portable-smoke.npz --output portable-smoke.qalc
+          qalc evaluate portable-smoke.qalc --eigenpairs 2 --output portable-smoke.json
+          python -c "import json; p=json.load(open('portable-smoke.json', encoding='utf-8')); assert p['status']=='evaluated' and p['dimension']==2 and len(p['eigensolver']['eigenvalues'])==2; print('Wheel bundle import/evaluate round trip passed')"
+      - name: Install the source distribution
+        run: |
+          python -c "import glob, subprocess, sys; sdists=glob.glob('dist/*.tar.gz'); assert len(sdists)==1; subprocess.check_call([sys.executable, '-m', 'pip', 'install', '--force-reinstall', '--no-deps', sdists[0]])"
+      - name: Smoke-test installed source distribution outside the source tree
+        working-directory: ${{ runner.temp }}
+        run: |
+          qalc --version
+          qalc evaluate portable-smoke.qalc --eigenpairs 2 --output portable-smoke-sdist.json
+          python -c "import json; p=json.load(open('portable-smoke-sdist.json', encoding='utf-8')); assert p['status']=='evaluated' and len(p['eigensolver']['eigenvalues'])==2; print('Source-distribution CLI round trip passed')"
 
   live-pythtb:
     runs-on: ubuntu-latest
