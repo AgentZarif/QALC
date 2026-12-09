@@ -226,6 +226,10 @@ spectrum = imported.hamiltonian.eigenpairs(k=8)
 
 The provider is mandatory. QALC supplies explicit “not supplied” metadata for units, basis ordering, geometry and boundary conditions unless the caller provides them. No automatic unit conversion or basis permutation occurs. For overlap matrices of dimension at most 256, QALC checks positive definiteness using a dense Hermitian eigensolve; for larger matrices the current Hamiltonian core reports that positive definiteness was not established rather than silently claiming it was proven.
 
+## Sparse finite-matrix NPZ imports
+
+The generic matrix interface also supports SciPy CSR/CSC NPZ files in the CLI. Use `--matrix-format scipy_sparse_npz` with a sparse Hamiltonian `--input` and optional separate `--overlap-input`. The loader accepts only the five standard CSR/CSC archive members, rejects duplicate or unexpected entries, and checks expanded archive size before SciPy loads it. The existing dense NumPy H/S NPZ format remains the default.
+
 ## Common import result
 
 All three import paths return an ImportedHamiltonian with:
