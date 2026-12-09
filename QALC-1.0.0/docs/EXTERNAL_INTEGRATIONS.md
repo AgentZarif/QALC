@@ -240,7 +240,7 @@ A successful Hermiticity audit is a matrix-consistency check. It does not prove 
 
 - Only Hermitian matrices are accepted by these initial wrappers.
 - The generic matrix adapter accepts an explicit non-orthogonal overlap matrix. The standard Wannier90 `seedname_hr.dat` is already in the orthonormal Wannier-function basis; `seedname.mmn` and `seedname.r.dat` have different meanings and are not substitutes for generalized-eigenproblem S. The Kwant and PythTB adapters import their documented tight-binding Hamiltonian matrices and do not expose a separate S matrix through the current adapter contracts.
-- The Wannier90 adapter currently imports one Bloch matrix at one k-point; it does not build a finite supercell or calculate Chern numbers.
+- Each Wannier90 import initially stores one selected Bloch matrix, but its `.qalc` source snapshot also preserves real-space HR/WSVEC data. `reconstruct_wannier90_hr` and `reconstruct_wannier90_tb` can therefore evaluate new k-points after import. This does not build finite supercells or calculate Chern numbers.
 - The Kwant adapter currently imports finite-system matrices; lead scattering data and translationally infinite systems are not converted into QALC models.
 - The PythTB adapter imports one selected matrix per call. Numeric PythTB 2.x onsite/hopping data and source geometry can additionally be retained and reconstructed from a bundle. Array-valued parameter sweeps, symbolic/callable source-code preservation, and serialization of a separately generated finite supercell/cut remain unsupported.
 - Non-Hermitian, energy-dependent and time-dependent external models need separate interfaces.
