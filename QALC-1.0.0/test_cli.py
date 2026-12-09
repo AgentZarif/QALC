@@ -522,6 +522,13 @@ class QALCCLITests(unittest.TestCase):
                 ])
             self.assertEqual(inspect_code, 0)
             report = json.loads(report_path.read_text(encoding="utf-8"))
+            evaluation_output = io.StringIO()
+            with contextlib.redirect_stdout(evaluation_output):
+                evaluate_code = qalc_cli.main([
+                    "evaluate", str(bundle),
+                    "--k-point", "0.27,0,0",
+                    "--eigenpairs", "2",
+                ])
         self.assertEqual(loaded.metadata["source_format"], "seedname_tb.dat")
         np.testing.assert_allclose(
             loaded.metadata["lattice_vectors_cartesian_angstrom"],
@@ -557,13 +564,6 @@ class QALCCLITests(unittest.TestCase):
             ]),
             atol=1e-13,
         )
-        evaluation_output = io.StringIO()
-        with contextlib.redirect_stdout(evaluation_output):
-            evaluate_code = qalc_cli.main([
-                "evaluate", str(bundle),
-                "--k-point", "0.27,0,0",
-                "--eigenpairs", "2",
-            ])
         self.assertEqual(evaluate_code, 0)
         evaluation = json.loads(evaluation_output.getvalue())
         self.assertEqual(evaluation["evaluation_mode"], "reconstructed_source_model_at_k_point")
