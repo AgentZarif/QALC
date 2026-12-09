@@ -207,3 +207,12 @@ The installed CLI now provides `qalc evaluate bundle.qalc`. Without a new k-poin
 All nine jobs passed in [GitHub Actions run 48329861781](https://github.com/AgentZarif/QALC/actions/runs/48329861781). Python 3.10–3.13 each ran **374 tests, OK (skipped=15)**. Live Kwant, PythTB, Wannier90, WannierBerri and source/wheel packaging jobs passed. The PythTB live job includes an end-to-end CLI evaluation at a new k-point; the Wannier90 job retains its pinned silicon and TB+WSVEC checks.
 
 The command evaluates a selected set of eigenpairs (default up to six) and does not calculate a band path or infer topology. Package version remains 1.0.0 and `.qalc` schema remains version 2.
+
+
+## QALC 2.0 cross-platform wheel/sdist portability — 2026-12-09
+
+A dedicated GitHub Actions matrix now builds and installs QALC on `ubuntu-latest`, `windows-latest` and `macos-latest`. Each runner builds both wheel and source distributions, installs the wheel, smoke-tests the installed CLI and module imports outside the repository, creates a small dense H `.npz`, imports it into `.qalc`, and runs `qalc evaluate` to verify the saved-bundle workflow. The same smoke test is repeated after installing the source distribution. All three platform jobs passed in [GitHub Actions run 48331891491](https://github.com/AgentZarif/QALC/actions/runs/48331891491).
+
+The same run passed all twelve jobs: the Python 3.10–3.13 matrix (374 tests per version, 15 optional skips), live Kwant/PythTB/Wannier90/WannierBerri, the existing Linux source/wheel package-build check, and the three platform-portability jobs.
+
+This establishes build/install/CLI portability for the hosted runner images and Python 3.12. It is not a guarantee for every operating-system release, architecture, or arbitrary user environment. Package version remains 1.0.0 and `.qalc` schema remains version 2.
