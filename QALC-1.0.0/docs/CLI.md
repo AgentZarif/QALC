@@ -112,7 +112,7 @@ qalc import --provider pythtb --factory examples/pythtb_cli_factory.py:build_mod
 
 A factory is ordinary Python code executed in the current Python process. Only point QALC at model files and modules you trust. QALC does not sandbox user code. PythTB and Kwant remain optional dependencies.
 
-### Generic dense matrix import
+### Generic dense and sparse matrix import
 
 Create an `.npz` file containing a dense array named `H` and, optionally, a same-dimension overlap array named `S`:
 
@@ -129,6 +129,23 @@ qalc import --provider matrix --input external-model.npz --metadata model-metada
 The CLI checks the ZIP member list and total expanded array size before NumPy loads the matrices. The default expanded-size limit is 256 MiB; use `--max-uncompressed-bytes` to set a different positive limit deliberately.
 
 The optional metadata file must contain a JSON object. The optional `--params` argument supplies scalar parameter metadata. When `S` is present, the bundle preserves the generalized eigenproblem `H c = E S c`.
+
+For larger sparse models, QALC accepts SciPy CSR/CSC `save_npz` files. Store `H` and optional `S` in separate files:
+
+```python
+from scipy import sparse
+
+sparse.save_npz("hamiltonian.npz", sparse.csr_matrix(H))
+sparse.save_npz("overlap.npz", sparse.csc_matrix(S))
+```
+
+Import them with:
+
+```bash
+qalc import --provider matrix --matrix-format scipy_sparse_npz --input hamiltonian.npz --overlap-input overlap.npz --output sparse-model.qalc
+```
+
+The `--overlap-input` argument is optional. The existing dense `H`/`S` NPZ format remains the default and unchanged. Sparse archives must contain exactly the five CSR/CSC members emitted by SciPy (`format`, `shape`, `data`, `indices`, `indptr`); duplicate or extra members are rejected. `--max-uncompressed-bytes` is applied separately to each sparse archive before SciPy loads it.
 
 ### Inspect and evaluate a saved bundle
 
