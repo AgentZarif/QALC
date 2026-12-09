@@ -198,3 +198,12 @@ Wannier90 HR imports now preserve numeric real-space hopping matrices, R vectors
 The regression suite covers HR reconstruction at new k-points, active and pre-applied WSVEC, combined TB reconstruction and position interpolation, and a CLI `.qalc` reload/reconstruction path. Python 3.10–3.13 all passed **371 tests, 15 optional skips**. In [GitHub Actions run 48074206706](https://github.com/AgentZarif/QALC/actions/runs/48074206706), live Kwant, PythTB, WannierBerri, packaging and all four Python regression jobs have passed; the pinned live Wannier90 reference job is still in progress.
 
 The snapshot preserves the numeric source model, not the full Wannierization workflow, original input deck, upstream executable settings or unrelated calculation artifacts. Package version remains 1.0.0 and `.qalc` schema version remains 2.
+
+
+## QALC 2.0 CLI evaluation of saved external models — 2026-12-09
+
+The installed CLI now provides `qalc evaluate bundle.qalc`. Without a new k-point it solves the matrix stored in the bundle, including generalized H/S problems. With `--k-point`, it reconstructs a numeric Wannier90 HR/combined-TB or PythTB model and evaluates the requested reduced-coordinate point. It does not silently reuse the import-point matrix for a new point. Combined-TB output also includes shape and Frobenius norms for the x/y/z position-operator matrices. Reports retain source unit and basis declarations, matrix Hermiticity residual, eigensolver method, selected eigenvalues, eigenpair residuals and orthogonality residual. A finite-only provider rejects `--k-point` rather than pretending to be periodic.
+
+All nine jobs passed in [GitHub Actions run 48329861781](https://github.com/AgentZarif/QALC/actions/runs/48329861781). Python 3.10–3.13 each ran **374 tests, OK (skipped=15)**. Live Kwant, PythTB, Wannier90, WannierBerri and source/wheel packaging jobs passed. The PythTB live job includes an end-to-end CLI evaluation at a new k-point; the Wannier90 job retains its pinned silicon and TB+WSVEC checks.
+
+The command evaluates a selected set of eigenpairs (default up to six) and does not calculate a band path or infer topology. Package version remains 1.0.0 and `.qalc` schema remains version 2.
