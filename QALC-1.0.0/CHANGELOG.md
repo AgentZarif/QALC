@@ -1,3 +1,11 @@
+## 2.0.0 development — CLI evaluation of saved external models (2026-12-09)
+
+- Add `qalc evaluate bundle.qalc` to compute selected eigenpairs from the stored finite matrix, including generalized H/S bundles.
+- Add `--k-point` evaluation for reconstructable Wannier90 HR/combined-TB and PythTB bundles; evaluate the source model at a new reduced-coordinate point instead of reusing the one matrix stored at import.
+- Report source unit declaration and basis order, matrix Hermiticity residual, eigensolver method, selected eigenvalues, eigenpair residuals and orthogonality residual. Combined-TB evaluation also reports the three Cartesian position-operator component norms.
+- Reject k-point requests for finite-only providers; retain matrix-only evaluation when no new k-point is requested. This keeps missing source-model capability explicit.
+- Regression tests cover a new Wannier90 k-point, combined-TB position operators after bundle load, PythTB live CLI evaluation, generalized H/S solving, and unsupported k-point rejection.
+- All nine jobs passed in [GitHub Actions run 48329861781](https://github.com/AgentZarif/QALC/actions/runs/48329861781): 374 tests on each Python version (15 optional skips), live Kwant, PythTB, Wannier90, WannierBerri and source/wheel packaging. Package version remains 1.0.0; `.qalc` schema remains version 2.
 ## 2.0.0 development — Wannier90 real-space source reconstruction (2026-12-08)
 
 - Preserve numeric Wannier90 HR hopping blocks, R vectors and degeneracy weights in typed `.qalc` auxiliary arrays; preserve per-element WSVEC shift vectors/counts when active, and retain the already-applied-weight distinction.
