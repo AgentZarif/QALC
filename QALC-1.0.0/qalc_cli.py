@@ -153,6 +153,45 @@ def build_parser() -> argparse.ArgumentParser:
         help="maximum expanded archive size accepted when loading",
     )
 
+    evaluate = commands.add_parser(
+        "evaluate",
+        help="evaluate a saved external model and compute selected eigenpairs",
+    )
+    evaluate.add_argument("bundle", type=Path, help="path to a validated .qalc bundle")
+    evaluate.add_argument(
+        "--k-point",
+        help="new reduced-coordinate k-point (Wannier90/PythTB); omit to use the saved matrix",
+    )
+    evaluate.add_argument(
+        "--eigenpairs",
+        type=int,
+        default=None,
+        help="number of eigenpairs to compute (default: min(6, dimension))",
+    )
+    evaluate.add_argument(
+        "--which",
+        choices=("SA", "LA", "SM", "LM"),
+        default="SA",
+        help="eigenvalue selection: smallest/largest algebraic or magnitude",
+    )
+    evaluate.add_argument(
+        "--sigma",
+        type=float,
+        help="optional shift for shift-invert eigenvalue selection",
+    )
+    evaluate.add_argument(
+        "--output",
+        type=Path,
+        default=Path("-"),
+        help="write the JSON report to this path; '-' writes to stdout",
+    )
+    evaluate.add_argument(
+        "--max-uncompressed-bytes",
+        type=int,
+        default=256 * 1024 * 1024,
+        help="maximum expanded archive size accepted when loading",
+    )
+
     serve = commands.add_parser("serve", help="start the local FastAPI service")
     serve.add_argument("--host", default="127.0.0.1", help="bind address (default: 127.0.0.1)")
     serve.add_argument("--port", type=int, default=8000, help="TCP port (default: 8000)")
@@ -554,7 +593,162 @@ def _inspect_command(args: argparse.Namespace) -> int:
     return 0
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def _evaluate_command(args: argparse.Namespace) -> int:
+    """Evaluate a saved Bloch source model or solve its stored finite matrix."""
+    from qalc_bundle import load_model_bundle
+    from qalc_integrations import (
+        from_external_matrix,
+        reconstruct_pythtb_model,
+        reconstruct_wannier90_hr,
+        reconstruct_wannier90_tb,
+    )
+
+    imported = load_model_bundle(
+        args.bundle,
+        max_uncompressed_bytes=args.max_uncompressed_bytes,
+    )
+    provider = imported.metadata.get("provider")
+    point = _parse_k_point(args.k_point)
+    evaluation = imported
+    evaluation_mode = "stored_import_matrix"
+    position_operator = None
+
+    if point is not None:
+        if provider == "Wannier90":
+            if len(point) != 3:
+                raise ValueError("Wannier90 --k-point must contain exactly three reduced coordinates")
+            if imported.metadata.get("source_format") == "seedname_tb.dat":
+                restored_tb = reconstruct_wannier90_tb(imported)
+                matrix = restored_tb.hamiltonian.bloch_hamiltonian(point)
+                position_operator = restored_tb.position_operator_bloch(point)
+            else:
+                restored_hr = reconstruct_wannier90_hr(imported)
+                matrix = restored_hr.bloch_hamiltonian(point)
+            evaluation_mode = "reconstructed_source_model_at_k_point"
+            evaluation = from_external_matrix(
+                matrix,
+                provider=provider,
+                name=imported.hamiltonian.name,
+                metadata={
+                    "energy_unit": imported.metadata.get("energy_unit", "eV"),
+                    "basis_order": imported.metadata.get("basis_order", "Wannier function order"),
+                    "k_point_reduced": point,
+                    "source_bundle": str(args.bundle),
+                    "evaluation_mode": evaluation_mode,
+                },
+            )
+        elif provider == "PythTB":
+            geometry = imported.metadata.get("source_geometry")
+            if not isinstance(geometry, dict):
+                raise ValueError("PythTB bundle does not contain source geometry metadata")
+            raw_dim_k = geometry.get("dim_k")
+            if (
+                isinstance(raw_dim_k, bool)
+                or not isinstance(raw_dim_k, int)
+                or raw_dim_k < 1
+            ):
+                raise ValueError(
+                    "PythTB source model has no valid periodic dimension for k-point evaluation"
+                )
+            if len(point) != raw_dim_k:
+                raise ValueError(
+                    f"PythTB k-point must have {raw_dim_k} reduced coordinates"
+                )
+            restored_model = reconstruct_pythtb_model(imported)
+            matrix = np.asarray(
+                restored_model.hamiltonian(
+                    k_pts=np.asarray([point], dtype=np.float64),
+                    flatten_spin_axis=True,
+                )[0],
+                dtype=np.complex128,
+            )
+            evaluation_mode = "reconstructed_source_model_at_k_point"
+            evaluation = from_external_matrix(
+                matrix,
+                provider=provider,
+                name=imported.hamiltonian.name,
+                metadata={
+                    "energy_unit": imported.metadata.get(
+                        "energy_unit", "defined by the source model; not inferred or converted"
+                    ),
+                    "basis_order": imported.metadata.get("basis_order", "PythTB orbital order"),
+                    "k_point_reduced": point,
+                    "source_bundle": str(args.bundle),
+                    "evaluation_mode": evaluation_mode,
+                },
+            )
+        else:
+            raise ValueError(
+                "--k-point is supported only for reconstructable Wannier90 and PythTB bundles"
+            )
+
+    hamiltonian = evaluation.hamiltonian
+    dimension = hamiltonian.dimension
+    count = min(6, dimension) if args.eigenpairs is None else args.eigenpairs
+    if (
+        isinstance(count, bool)
+        or not isinstance(count, int)
+        or count < 1
+        or count > dimension
+    ):
+        raise ValueError(f"--eigenpairs must be an integer between 1 and {dimension}")
+    if args.sigma is not None and not math.isfinite(args.sigma):
+        raise ValueError("--sigma must be finite")
+
+    result = hamiltonian.eigenpairs(
+        k=count,
+        which=args.which,
+        sigma=args.sigma,
+    )
+    matrix = hamiltonian.assemble(format="csr")
+    report: dict[str, Any] = {
+        "status": "evaluated",
+        "bundle": str(args.bundle),
+        "provider": provider,
+        "name": hamiltonian.name,
+        "evaluation_mode": evaluation_mode,
+        "k_point_reduced": (
+            point if point is not None
+            else imported.metadata.get("k_point_reduced")
+        ),
+        "dimension": dimension,
+        "energy_unit": evaluation.metadata.get(
+            "energy_unit", "not supplied; QALC performs no unit conversion"
+        ),
+        "basis_order": evaluation.metadata.get(
+            "basis_order", "not supplied by the source bundle"
+        ),
+        "generalized_eigenproblem": hamiltonian.generalized,
+        "matrix": {
+            "storage": "CSR",
+            "nonzero_entries": int(matrix.nnz),
+            "hermiticity_residual": evaluation.validation.hermiticity_residual,
+        },
+        "eigensolver": {
+            "method": result.method,
+            "which": args.which,
+            "sigma": args.sigma,
+            "eigenpairs_returned": int(result.eigenvalues.size),
+            "eigenvalues": [float(value) for value in result.eigenvalues],
+            "residuals": [float(value) for value in result.residuals],
+            "orthogonality_residual": result.orthogonality_residual,
+        },
+    }
+    if position_operator is not None:
+        report["position_operator"] = {
+            "meaning": "Bloch position-operator matrices in Cartesian x,y,z components",
+            "length_unit": "Angstrom",
+            "shape": list(position_operator.shape),
+            "component_frobenius_norms": [
+                float(np.linalg.norm(component, ord="fro"))
+                for component in position_operator
+            ],
+        }
+    _write_json(report, args.output)
+    return 0
+
+
+def main(argv: Sequence[str] | None = None):
     """Run the CLI and return a process exit code."""
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -583,6 +777,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _inspect_command(args)
         except Exception as exc:
             sys.stderr.write(f"QALC inspection error: {exc}\n")
+            return 2
+    if args.command == "evaluate":
+        try:
+            return _evaluate_command(args)
+        except Exception as exc:
+            sys.stderr.write(f"QALC evaluation error: {exc}\n")
             return 2
 
     parser.error("a command is required")
