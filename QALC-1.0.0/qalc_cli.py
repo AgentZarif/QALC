@@ -642,7 +642,10 @@ def _evaluate_command(args: argparse.Namespace) -> int:
             geometry = imported.metadata.get("source_geometry")
             if not isinstance(geometry, dict):
                 raise ValueError("PythTB bundle does not contain source geometry metadata")
-            raw_dim_k = geometry.get("dim_k")
+            periodic_directions = geometry.get("periodic_directions")
+            raw_dim_k = geometry.get("reciprocal_space_dimension")
+            if raw_dim_k is None and isinstance(periodic_directions, list):
+                raw_dim_k = len(periodic_directions)
             if (
                 isinstance(raw_dim_k, bool)
                 or not isinstance(raw_dim_k, int)
@@ -650,6 +653,13 @@ def _evaluate_command(args: argparse.Namespace) -> int:
             ):
                 raise ValueError(
                     "PythTB source model has no valid periodic dimension for k-point evaluation"
+                )
+            if periodic_directions is not None and (
+                not isinstance(periodic_directions, list)
+                or len(periodic_directions) != raw_dim_k
+            ):
+                raise ValueError(
+                    "PythTB reciprocal_space_dimension conflicts with periodic_directions"
                 )
             if len(point) != raw_dim_k:
                 raise ValueError(
