@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import importlib.util
 import io
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -170,7 +171,7 @@ class LivePythTBIntegrationTests(unittest.TestCase):
                 "--eigenpairs", "2",
             ])
         self.assertEqual(evaluate_code, 0)
-        evaluation = __import__("json").loads(evaluation_output.getvalue())
+        evaluation = json.loads(evaluation_output.getvalue())
         expected_eigenvalues = np.linalg.eigvalsh(expected_other_k)
         np.testing.assert_allclose(
             evaluation["eigensolver"]["eigenvalues"],
