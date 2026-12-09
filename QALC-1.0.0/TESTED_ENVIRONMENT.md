@@ -216,3 +216,10 @@ A dedicated GitHub Actions matrix now builds and installs QALC on `ubuntu-latest
 The same run passed all twelve jobs: the Python 3.10–3.13 matrix (374 tests per version, 15 optional skips), live Kwant/PythTB/Wannier90/WannierBerri, the existing Linux source/wheel package-build check, and the three platform-portability jobs.
 
 This establishes build/install/CLI portability for the hosted runner images and Python 3.12. It is not a guarantee for every operating-system release, architecture, or arbitrary user environment. Package version remains 1.0.0 and `.qalc` schema remains version 2.
+
+
+## QALC 2.0 SciPy sparse NPZ matrix import — 2026-12-09
+
+The generic matrix CLI now supports SciPy CSR/CSC `.npz` files with `--matrix-format scipy_sparse_npz`. The Hamiltonian is supplied with `--input`; an optional generalized-eigenproblem overlap matrix is supplied as a separate file with `--overlap-input`. Dense NumPy `H`/optional `S` NPZ remains the default. Before SciPy loads a sparse archive, QALC requires the exact CSR/CSC member set (`format.npy`, `shape.npy`, `data.npy`, `indices.npy`, `indptr.npy`), rejects duplicate or unexpected members, and applies `--max-uncompressed-bytes` to each archive.
+
+Regression coverage includes CSR H with CSC S, preservation of generalized `H c = E S c`, rejected unexpected archive entries, and rejected archives over the expanded-size limit. All four Python 3.10–3.13 jobs passed **377 tests, 15 optional skips** in [run 48335403482](https://github.com/AgentZarif/QALC/actions/runs/48335403482). Live Kwant/PythTB/Wannier90/WannierBerri and package-build passed; Ubuntu and Windows package portability passed. The macOS portability job was still queued at the time of this record.
