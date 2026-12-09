@@ -144,7 +144,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--max-uncompressed-bytes",
         type=int,
         default=256 * 1024 * 1024,
-        help="maximum expanded size for a matrix .npz input (default: 256 MiB)",
+        help="maximum expanded bytes per matrix NPZ archive (default: 256 MiB)",
     )
 
     inspect = commands.add_parser(
