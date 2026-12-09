@@ -557,6 +557,19 @@ class QALCCLITests(unittest.TestCase):
             ]),
             atol=1e-13,
         )
+        evaluation_output = io.StringIO()
+        with contextlib.redirect_stdout(evaluation_output):
+            evaluate_code = qalc_cli.main([
+                "evaluate", str(bundle),
+                "--k-point", "0.27,0,0",
+                "--eigenpairs", "2",
+            ])
+        self.assertEqual(evaluate_code, 0)
+        evaluation = json.loads(evaluation_output.getvalue())
+        self.assertEqual(evaluation["evaluation_mode"], "reconstructed_source_model_at_k_point")
+        self.assertEqual(evaluation["k_point_reduced"], [0.27, 0.0, 0.0])
+        self.assertEqual(evaluation["position_operator"]["shape"], [3, 2, 2])
+        self.assertEqual(evaluation["eigensolver"]["eigenpairs_returned"], 2)
 
     def test_wannier90_import_saves_one_validated_bloch_matrix(self) -> None:
         hr_text = """Created by CLI test
@@ -590,6 +603,99 @@ class QALCCLITests(unittest.TestCase):
                 restored_hr.bloch_hamiltonian([0.37, 0.0, 0.0])[0, 0].real,
                 2.0,
             )
+
+    def test_evaluate_wannier90_bundle_at_a_new_k_point(self) -> None:
+        hr_text = """Created by CLI evaluation test
+1
+3
+1 1 1
+0 0 0 1 1 2.0 0.0
+1 0 0 1 1 -1.0 0.0
+-1 0 0 1 1 -1.0 0.0
+"""
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "seed_hr.dat"
+            bundle = root / "model.qalc"
+            source.write_text(hr_text, encoding="utf-8")
+            with contextlib.redirect_stdout(io.StringIO()):
+                import_code = qalc_cli.main([
+                    "import", "--provider", "wannier90",
+                    "--input", str(source),
+                    "--k-point", "0,0,0",
+                    "--output", str(bundle),
+                ])
+            self.assertEqual(import_code, 0)
+            imported = load_model_bundle(bundle)
+            self.assertAlmostEqual(
+                imported.hamiltonian.eigenpairs(k=1).eigenvalues[0],
+                0.0,
+                places=12,
+            )
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                evaluate_code = qalc_cli.main([
+                    "evaluate", str(bundle),
+                    "--k-point", "0.25,0,0",
+                    "--eigenpairs", "1",
+                ])
+        self.assertEqual(evaluate_code, 0)
+        report = json.loads(output.getvalue())
+        self.assertEqual(report["provider"], "Wannier90")
+        self.assertEqual(report["evaluation_mode"], "reconstructed_source_model_at_k_point")
+        self.assertEqual(report["k_point_reduced"], [0.25, 0.0, 0.0])
+        self.assertAlmostEqual(report["eigensolver"]["eigenvalues"][0], 2.0, places=12)
+        self.assertLess(report["eigensolver"]["residuals"][0], 1e-12)
+
+    def test_evaluate_stored_generalized_matrix_without_k_point(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "matrices.npz"
+            bundle = root / "generalized.qalc"
+            np.savez(
+                source,
+                H=np.asarray([[1.0, 0.1], [0.1, 2.0]]),
+                S=np.asarray([[1.0, 0.02], [0.02, 1.0]]),
+            )
+            with contextlib.redirect_stdout(io.StringIO()):
+                import_code = qalc_cli.main([
+                    "import", "--provider", "matrix",
+                    "--input", str(source),
+                    "--output", str(bundle),
+                ])
+            self.assertEqual(import_code, 0)
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                evaluate_code = qalc_cli.main([
+                    "evaluate", str(bundle), "--eigenpairs", "2"
+                ])
+        self.assertEqual(evaluate_code, 0)
+        report = json.loads(output.getvalue())
+        self.assertEqual(report["evaluation_mode"], "stored_import_matrix")
+        self.assertTrue(report["generalized_eigenproblem"])
+        self.assertEqual(report["eigensolver"]["eigenpairs_returned"], 2)
+        self.assertTrue(all(np.isfinite(report["eigensolver"]["eigenvalues"])))
+
+    def test_evaluate_rejects_k_point_for_finite_provider(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "matrices.npz"
+            bundle = root / "matrix.qalc"
+            np.savez(source, H=np.eye(2))
+            with contextlib.redirect_stdout(io.StringIO()):
+                import_code = qalc_cli.main([
+                    "import", "--provider", "matrix",
+                    "--input", str(source), "--output", str(bundle),
+                ])
+            self.assertEqual(import_code, 0)
+            output, errors = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
+                evaluate_code = qalc_cli.main([
+                    "evaluate", str(bundle), "--k-point", "0.1"
+                ])
+        self.assertEqual(evaluate_code, 2)
+        self.assertEqual(output.getvalue(), "")
+        self.assertIn("k-point is supported only", errors.getvalue())
 
     def test_factory_import_loads_a_trusted_finite_model_builder(self) -> None:
         factory_source = """import numpy as np
