@@ -1,19 +1,25 @@
 # QALC 2.0.0 — preliminary release audit
 
-**Audit date:** 2026-12-08  
+**Audit date:** 2026-12-09  
 **Audit status:** Development checkpoint; not release approval  
 **Package version:** 1.0.0 (unchanged)  
 **Target:** 2.0.0 external-model interoperability
 
 This document records the present evidence for the QALC 2.0.0 engineering gates. A passing CI run does not by itself approve a release. The package remains version 1.0.0 until the remaining scientific, interoperability and distribution questions are closed and a final release decision is made.
 
+**Current validation:** all nine jobs passed in run 48329861781. Package version remains 1.0.0 and `.qalc` schema v2; this is a development checkpoint, not release approval.
+
 ## Executive result
 
-The QALC 2.0 interoperability layer includes Wannier90 HR/WSVEC and combined-TB, Kwant, PythTB 2.x, generic H/S matrices, a CLI, and portable model bundles with typed auxiliary arrays. Numeric Wannier90 HR/combined-TB source snapshots now reconstruct real-space H(R), optional WSVEC corrections and (for combined TB) the lattice and three Cartesian position-operator components; restored models can evaluate additional k-points. PythTB numeric source-model snapshots and matrix-verified reconstruction are implemented; Kwant can reconstruct a generic finite-region graph from stored Hamiltonian and public site positions. The latest full run is [run 48074206706](https://github.com/AgentZarif/QALC/actions/runs/48074206706); the Python matrix, live Kwant/PythTB/WannierBerri and packaging jobs have passed while the independent live Wannier90 reference job is still completing.
+The QALC 2.0 interoperability layer includes Wannier90 HR/WSVEC and combined-TB, Kwant, PythTB 2.x, generic H/S matrices, a CLI, and portable model bundles with typed auxiliary arrays. Numeric Wannier90 HR/combined-TB, PythTB and finite Kwant source snapshots are reconstructable with matrix checks. The installed CLI now exposes `evaluate`: it solves stored finite/generalized matrices or reconstructs Wannier90/PythTB source models to evaluate new k-points, and reports unit/basis context plus eigenpair residual diagnostics. All nine jobs passed in [run 48329861781](https://github.com/AgentZarif/QALC/actions/runs/48329861781), including the Python 3.10–3.13 matrix, live Kwant/PythTB/Wannier90/WannierBerri and source/wheel packaging.
 
-The Python 3.13 regression log reports **371 tests run, 15 skipped**. Those optional upstream-specific checks are executed in dedicated live jobs; the Kwant job runs four methods, including reconstruction of a finite graph with nonuniform site orbital counts. The PythTB job runs seven methods, including reconstruction for periodic, finite, mixed-geometry, spinful, parameterized, CLI-bundle and position-assumption cases. The WannierBerri job adds Fe/Te spectral and position-operator comparisons plus the real Te bundle round trip. The package-build job installs both source and wheel distributions in isolated environments and smoke-tests the installed `qalc` command outside the source tree.
+The Python 3.13 regression log reports **374 tests run, 15 skipped**. Those optional upstream-specific checks are executed in dedicated live jobs; the Kwant job runs four methods, including reconstruction of a finite graph with nonuniform site orbital counts. The PythTB job runs seven methods, including reconstruction for periodic, finite, mixed-geometry, spinful, parameterized, CLI-bundle and position-assumption cases. The WannierBerri job adds Fe/Te spectral and position-operator comparisons plus the real Te bundle round trip. The package-build job installs both source and wheel distributions in isolated environments and smoke-tests the installed `qalc` command outside the source tree.
 
 The `.qalc` file format is version 2, with typed auxiliary-array members; the loader remains compatible with version-1 bundles. The Python package version remains 1.0.0.
+
+## CLI evaluation of saved external models
+
+The installed `qalc evaluate` command closes the gap between import/inspect and actual use of a saved model. Without `--k-point`, it solves the stored matrix, including generalized H/S bundles. With a new reduced-coordinate k-point, it reconstructs a numeric Wannier90 HR/combined-TB or PythTB source model and evaluates the new Bloch Hamiltonian. Combined-TB reports the three Cartesian position-operator component norms at the requested k-point. The report includes the source energy-unit statement (or explicitly says it was not supplied), basis order, Hermiticity residual, selected eigenvalues, eigensolver method, eigenpair residuals and orthogonality residual. Unsupported finite providers reject `--k-point` rather than treating a finite matrix as periodic. Regression coverage includes a fresh Wannier90 k-point, a bundle-reloaded combined-TB, live PythTB evaluation, stored generalized H/S, and rejection for matrix-only providers.
 
 ## Wannier90 real-space source-model snapshots
 
