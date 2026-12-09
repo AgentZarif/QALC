@@ -130,7 +130,7 @@ The CLI checks the ZIP member list and total expanded array size before NumPy lo
 
 The optional metadata file must contain a JSON object. The optional `--params` argument supplies scalar parameter metadata. When `S` is present, the bundle preserves the generalized eigenproblem `H c = E S c`.
 
-### Inspect a saved bundle
+### Inspect and evaluate a saved bundle
 
 ```bash
 qalc inspect external-model.qalc
@@ -139,7 +139,24 @@ qalc inspect external-model.qalc --output inspection.json
 
 Inspection reloads the archive, checks its schema and hashes, reconstructs the matrices, and reruns the Hermiticity audit. The JSON report includes dimension, matrix sparsity, overlap presence, validation details, and retained import provenance.
 
-These are matrix-level workflows. They do not infer missing units, reorder bases, reconstruct source hopping models, or compute band topology automatically. See [external integrations](EXTERNAL_INTEGRATIONS.md) and [portable bundles](MODEL_BUNDLE.md) for provider-specific boundaries.
+Use `evaluate` to compute selected eigenpairs from a stored matrix, including generalized H/S problems:
+
+```bash
+qalc evaluate external-model.qalc --eigenpairs 8
+```
+
+For a reconstructable Bloch source model, supply a new reduced-coordinate k-point. This reevaluates the source model rather than reusing the single matrix saved at import:
+
+```bash
+qalc evaluate silicon-Gamma.qalc --k-point 0.25,0,0 --eigenpairs 8
+qalc evaluate pythtb-model.qalc --k-point 0.431 --eigenpairs 6
+```
+
+Combined-TB evaluation also reports the shape and Frobenius norms of the three Cartesian position-operator components at that k-point. The JSON report includes the source energy-unit statement, basis order, matrix Hermiticity residual, eigensolver method, eigenpair residuals and orthogonality residual. If units were not supplied by the source, QALC reports that they remain unspecified; it does not relabel them as eV.
+
+Without `--k-point`, the command evaluates the matrix already stored in the bundle. New k-point evaluation is available only for Wannier90 HR/combined-TB and reconstructable PythTB bundles; finite Kwant and generic matrix bundles remain finite-matrix evaluations.
+
+These workflows do not infer missing units, reorder bases, or compute band topology automatically. See [external integrations](EXTERNAL_INTEGRATIONS.md) and [portable bundles](MODEL_BUNDLE.md) for provider-specific boundaries.
 
 
 ## Command reference
@@ -150,6 +167,7 @@ Use the built-in help for the exact options available in the installed version:
 qalc --help
 qalc import --help
 qalc inspect --help
+qalc evaluate --help
 ```
 
 Import commands always validate the assembled matrix before writing the bundle. A failed import exits with status code 2 and does not report a successful bundle write. Inspection applies the same archive, checksum, matrix-shape and Hermiticity checks used by the Python bundle loader.
