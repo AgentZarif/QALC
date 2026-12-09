@@ -1,3 +1,10 @@
+## 2.0.0 development — cross-platform packaging validation (2026-12-09)
+
+- Add a dedicated package-portability matrix on `ubuntu-latest`, `windows-latest` and `macos-latest`.
+- On each OS, build wheel and source distributions, install the wheel and source archive, check installed CLI/imports outside the source tree, and run an end-to-end dense-matrix `.npz` → `.qalc` → `qalc evaluate` round trip.
+- Extend the existing Linux package smoke test to include `qalc evaluate --help` for both wheel and source installs.
+- All twelve jobs passed in [GitHub Actions run 48331891491](https://github.com/AgentZarif/QALC/actions/runs/48331891491): the 374-test Python 3.10–3.13 matrix (15 optional skips), live Kwant/PythTB/Wannier90/WannierBerri integrations, existing Linux package-build check, and all three OS portability jobs.
+- Cross-platform package installation is now validated on the hosted runner matrix; this does not replace future tagged-release testing across independently selected environments. Package version remains 1.0.0 and `.qalc` schema version 2.
 ## 2.0.0 development — CLI evaluation of saved external models (2026-12-09)
 
 - Add `qalc evaluate bundle.qalc` to compute selected eigenpairs from the stored finite matrix, including generalized H/S bundles.
