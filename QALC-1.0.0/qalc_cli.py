@@ -101,7 +101,18 @@ def build_parser() -> argparse.ArgumentParser:
         choices=("wannier90", "wannier90_tb", "pythtb", "kwant", "matrix"),
         required=True,
     )
-    imported.add_argument("--input", type=Path, help="source file (.hr.dat, .tb.dat, or dense H/S .npz)")
+    imported.add_argument("--input", type=Path, help="source file (.hr.dat, .tb.dat, or matrix .npz)")
+    imported.add_argument(
+        "--matrix-format",
+        choices=("dense_npz", "scipy_sparse_npz"),
+        default="dense_npz",
+        help="matrix NPZ layout; scipy_sparse_npz accepts SciPy CSR/CSC files",
+    )
+    imported.add_argument(
+        "--overlap-input",
+        type=Path,
+        help="separate SciPy sparse NPZ overlap matrix S (requires scipy_sparse_npz)",
+    )
     imported.add_argument(
         "--wsvec",
         type=Path,
@@ -419,6 +430,64 @@ def _load_dense_matrix_npz(
     return hamiltonian, overlap
 
 
+def _load_scipy_sparse_npz(
+    path: Path,
+    *,
+    max_uncompressed_bytes: int,
+):
+    """Load a SciPy CSR/CSC NPZ matrix after strict ZIP envelope validation."""
+    if (
+        isinstance(max_uncompressed_bytes, bool)
+        or not isinstance(max_uncompressed_bytes, int)
+        or max_uncompressed_bytes < 1
+    ):
+        raise ValueError("--max-uncompressed-bytes must be a positive integer")
+
+    expected_members = {
+        "format.npy",
+        "shape.npy",
+        "data.npy",
+        "indices.npy",
+        "indptr.npy",
+    }
+    try:
+        with zipfile.ZipFile(path, mode="r") as archive:
+            infos = archive.infolist()
+            names = [info.filename for info in infos]
+            if len(names) != len(set(names)):
+                raise ValueError("SciPy sparse .npz contains duplicate archive entries")
+            if set(names) != expected_members:
+                unexpected = sorted(set(names) - expected_members)
+                missing = sorted(expected_members - set(names))
+                raise ValueError(
+                    "SciPy sparse .npz must contain exactly format.npy, shape.npy, "
+                    f"data.npy, indices.npy and indptr.npy (unexpected={unexpected}, missing={missing})"
+                )
+            total_size = sum(info.file_size for info in infos)
+            if total_size > max_uncompressed_bytes:
+                raise ValueError(
+                    f"SciPy sparse .npz expands to {total_size} bytes, exceeding "
+                    f"--max-uncompressed-bytes={max_uncompressed_bytes}"
+                )
+    except (OSError, zipfile.BadZipFile) as exc:
+        raise ValueError(f"SciPy sparse matrix input is not a valid .npz archive: {exc}") from exc
+
+    try:
+        from scipy import sparse as scipy_sparse
+        matrix = scipy_sparse.load_npz(path)
+    except (OSError, ValueError, TypeError, KeyError, zipfile.BadZipFile) as exc:
+        raise ValueError(f"could not read SciPy sparse matrix .npz input {path}: {exc}") from exc
+
+    if not (
+        scipy_sparse.isspmatrix_csr(matrix)
+        or scipy_sparse.isspmatrix_csc(matrix)
+    ):
+        raise ValueError("SciPy sparse .npz input must store a CSR or CSC matrix")
+    if matrix.dtype.hasobject:
+        raise ValueError("SciPy sparse .npz object data are not supported")
+    return matrix
+
+
 def _import_command(args: argparse.Namespace) -> int:
     """Import one external finite/Bloch matrix and write a validated .qalc bundle."""
     from qalc_bundle import save_model_bundle
@@ -431,6 +500,12 @@ def _import_command(args: argparse.Namespace) -> int:
     )
 
     provider = args.provider
+    if provider != "matrix" and args.matrix_format != "dense_npz":
+        raise ValueError("--matrix-format is supported only with --provider matrix")
+    if provider != "matrix" and args.overlap_input is not None:
+        raise ValueError("--overlap-input is supported only with --provider matrix")
+    if args.overlap_input is not None and args.matrix_format != "scipy_sparse_npz":
+        raise ValueError("--overlap-input requires --matrix-format scipy_sparse_npz")
     point = _parse_k_point(args.k_point)
     params = {} if args.params is None else _parse_json_object(args.params, label="--params")
     extra_metadata = {} if args.metadata is None else _load_json_object(
@@ -513,10 +588,30 @@ def _import_command(args: argparse.Namespace) -> int:
     else:
         if point is not None or args.factory is not None:
             raise ValueError("matrix import uses --input and does not use --factory or --k-point")
-        hamiltonian, overlap = _load_dense_matrix_npz(
-            args.input,
-            max_uncompressed_bytes=args.max_uncompressed_bytes,
-        )
+        if args.matrix_format == "scipy_sparse_npz":
+            hamiltonian = _load_scipy_sparse_npz(
+                args.input,
+                max_uncompressed_bytes=args.max_uncompressed_bytes,
+            )
+            overlap = (
+                _load_scipy_sparse_npz(
+                    args.overlap_input,
+                    max_uncompressed_bytes=args.max_uncompressed_bytes,
+                )
+                if args.overlap_input is not None
+                else None
+            )
+            source_provider = "SciPy sparse NPZ"
+        else:
+            if args.overlap_input is not None:
+                raise ValueError(
+                    "--overlap-input is only supported with --matrix-format scipy_sparse_npz"
+                )
+            hamiltonian, overlap = _load_dense_matrix_npz(
+                args.input,
+                max_uncompressed_bytes=args.max_uncompressed_bytes,
+            )
+            source_provider = "NumPy NPZ"
         if params:
             if "parameters" in extra_metadata and not isinstance(extra_metadata["parameters"], dict):
                 raise ValueError("--metadata parameters must be a JSON object")
@@ -525,7 +620,7 @@ def _import_command(args: argparse.Namespace) -> int:
             extra_metadata["parameters"] = merged_params
         imported = from_external_matrix(
             hamiltonian,
-            provider="NumPy NPZ",
+            provider=source_provider,
             name=args.name or "Imported matrix Hamiltonian",
             metadata=extra_metadata,
             overlap=overlap,
