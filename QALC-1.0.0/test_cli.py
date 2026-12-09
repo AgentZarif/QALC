@@ -145,7 +145,7 @@ class QALCCLITests(unittest.TestCase):
             atol=0.0,
         )
         np.testing.assert_allclose(
-            imported.hamiltonian.overlap,
+            imported.hamiltonian.overlap.toarray(),
             s_dense,
             atol=0.0,
         )
