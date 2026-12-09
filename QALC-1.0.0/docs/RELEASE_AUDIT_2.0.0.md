@@ -7,7 +7,7 @@
 
 This document records the present evidence for the QALC 2.0.0 engineering gates. A passing CI run does not by itself approve a release. The package remains version 1.0.0 until the remaining scientific, interoperability and distribution questions are closed and a final release decision is made.
 
-**Current validation:** all nine jobs passed in run 48329861781. Package version remains 1.0.0 and `.qalc` schema v2; this is a development checkpoint, not release approval.
+**Current validation:** all twelve jobs passed in run 48331891491, including Ubuntu, Windows and macOS package-portability checks. Package version remains 1.0.0 and `.qalc` schema v2; this is a development checkpoint, not release approval.
 
 ## Executive result
 
@@ -97,7 +97,7 @@ The `.qalc` v2 ZIP format stores a sparse CSR Hamiltonian, optional overlap matr
 
 ### Command line
 
-The installed `qalc` command exposes `models`, `run`, `serve`, `import` and `inspect). The importer supports one selected Wannier90 Bloch matrix, one PythTB matrix, one finalized Kwant matrix, or a dense NumPy `.npz` containing `H` and optional `S`. Generic NPZ inputs are preflighted before NumPy loads the arrays: only `H.npy` and optional `S.npy` are accepted, duplicate/unexpected members are rejected, and expanded size is limited to 256 MiB by default.
+The installed `qalc` command exposes `models`, `run`, `serve`, `import`, `inspect` and `evaluate`. The importer supports one selected Wannier90 Bloch matrix, one PythTB matrix, one finalized Kwant matrix, or a dense NumPy `.npz` containing `H` and optional `S`. `evaluate` solves the stored finite/generalized matrix or evaluates reconstructable Wannier90/PythTB source models at a new k-point. Generic NPZ inputs are preflighted before NumPy loads the arrays: only `H.npy` and optional `S.npy` are accepted, duplicate/unexpected members are rejected, and expanded size is limited to 256 MiB by default.
 
 ## Wannier90 overlap interpretation
 
@@ -108,7 +108,7 @@ The official Wannier90 methodology forms Wannier functions from Bloch states usi
 1. **Broader external reference coverage.** Two pinned Wannier90 HR band references (silicon and LaCoO3/WSVEC) pass. The combined-TB Fe model now also passes an independent WannierBerri reader/interpolation/eigenspectrum cross-check at 37 points. This validates adapter agreement on the same input, not agreement with a separate DFT or experimental dataset; broader material and provider coverage remains desirable.
 2. **Provider-specific overlap imports, only where applicable.** The standard Wannier90 `seedname_hr.dat` is in the orthonormal Wannier-function basis and does not require a separate generalized-eigenproblem `S` matrix. Wannier90's `.mmn` contains neighboring-k Bloch overlaps used for Wannierization, and `.r.dat` contains position-operator elements; neither is `S`. The current Kwant/PythTB tight-binding adapters likewise do not expose a separate non-orthogonal `S` through their present contracts. The generic QALC H/S importer and bundle already support a genuine overlap matrix when an upstream provider supplies one in the same basis. Future provider-specific overlap support should be added only for a verified non-orthogonal source format/API.
 3. **Source-model reconstruction.** Numeric Wannier90 HR/combined-TB models, WSVEC interpolation data and position operators are now serialized and reconstructable at new k-points; the original Wannierization input deck and full upstream workflow artifacts are not cloned. Numeric PythTB onsite/hopping data and unit-cell geometry can be reconstructed, but callable definitions, user code and separately attached position-operator/observable matrices are not preserved. Kwant finite-region graph Hamiltonians and public site positions can be reconstructed, but original site-family identity, lattice primitive vectors, translational symmetries and attached leads are not restored.
-4. **Platform coverage.** The current hosted matrix and packaging smoke test run on Ubuntu. Windows and macOS installation/build compatibility has not been established by this workflow.
+4. **Platform coverage.** The expanded workflow passes package build, install, CLI help, module-import and `.qalc` import/evaluate round-trip checks on Ubuntu, Windows and macOS. Run [48331891491](https://github.com/AgentZarif/QALC/actions/runs/48331891491) passed all three platform jobs.
 5. **Release engineering review.** A final compatibility audit, version/metadata review, release notes, source/wheel provenance and explicit approval remain necessary.
 
 ## Distribution notes
@@ -127,4 +127,4 @@ python -m build --sdist --wheel
 python test_qalc.py
 ```
 
-The latest hosted CI record for the PythTB snapshot changes is [QALC 2.0 interoperability run 48068403648](https://github.com/AgentZarif/QALC/actions/runs/48068403648). See [TESTED_ENVIRONMENT.md](../TESTED_ENVIRONMENT.md), [ROADMAP_2.0.md](ROADMAP_2.0.md), [EXTERNAL_INTEGRATIONS.md](EXTERNAL_INTEGRATIONS.md), [MODEL_BUNDLE.md](MODEL_BUNDLE.md) and [CLI.md](CLI.md) for protocols and user-facing limitations.
+The latest complete cross-platform validation is [QALC 2.0 interoperability run 48331891491](https://github.com/AgentZarif/QALC/actions/runs/48331891491), with all twelve jobs successful. See [TESTED_ENVIRONMENT.md](../TESTED_ENVIRONMENT.md), [ROADMAP_2.0.md](ROADMAP_2.0.md), [EXTERNAL_INTEGRATIONS.md](EXTERNAL_INTEGRATIONS.md), [MODEL_BUNDLE.md](MODEL_BUNDLE.md) and [CLI.md](CLI.md) for protocols and user-facing limitations.
