@@ -1,3 +1,10 @@
+## 2.0.0 development — SciPy sparse NPZ matrix import (2026-12-09)
+
+- Add `--matrix-format scipy_sparse_npz` for importing SciPy CSR/CSC Hamiltonian files through the generic matrix provider.
+- Add optional `--overlap-input` to import a separate sparse CSR/CSC overlap matrix S; dense NumPy H/S NPZ remains the default and unchanged.
+- Preflight sparse NPZ ZIP members before SciPy loads the archive: require exactly `format.npy`, `shape.npy`, `data.npy`, `indices.npy` and `indptr.npy`, reject duplicate/extra members, and enforce the configured expanded-size budget on each H/S archive.
+- Add tests for CSR H + CSC S generalized-eigenproblem import, sparse archive member rejection and expanded-size rejection.
+- In run [48335403482](https://github.com/AgentZarif/QALC/actions/runs/48335403482), all four Python versions passed 377 tests (15 optional skips); live Kwant/PythTB/Wannier90/WannierBerri, package-build, and Ubuntu/Windows portability jobs passed. The macOS portability job was still queued when this record was written.
 ## 2.0.0 development — cross-platform packaging validation (2026-12-09)
 
 - Add a dedicated package-portability matrix on `ubuntu-latest`, `windows-latest` and `macos-latest`.
