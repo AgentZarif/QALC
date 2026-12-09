@@ -6,6 +6,7 @@ qalc models
 qalc run --model periodic_chain --n-sites 16 --steps 100 --dt 0.05
 qalc run --request examples/periodic_chain_request.json --output outputs/run.json
 qalc serve
+qalc evaluate silicon-Gamma.qalc --k-point 0.25,0,0 --eigenpairs 8
 """
 
 from __future__ import annotations
