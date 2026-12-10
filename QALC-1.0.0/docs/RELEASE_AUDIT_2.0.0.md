@@ -97,7 +97,7 @@ The `.qalc` v2 ZIP format stores a sparse CSR Hamiltonian, optional overlap matr
 
 ### Command line
 
-The installed `qalc` command exposes `models`, `run`, `serve`, `import`, `inspect` and `evaluate`. The importer supports Wannier90, PythTB, Kwant, dense NumPy `H`/optional `S` NPZ files, and separate SciPy CSR/CSC NPZ files for sparse `H` and optional `S`. `evaluate` solves the stored finite/generalized matrix or evaluates reconstructable Wannier90/PythTB source models at a new k-point. Dense NPZ inputs are preflighted before NumPy loads arrays; sparse SciPy NPZ inputs are checked for exact CSR/CSC members, duplicates and unexpected entries before loading. The default expanded-size limit is 256 MiB per archive.
+The installed `qalc` command exposes `models`, `run`, `serve`, `import`, `inspect` and `evaluate`. The importer supports Wannier90, PythTB, Kwant, dense NumPy `H`/optional `S` NPZ files, separate SciPy CSR/CSC NPZ files, and Matrix Market coordinate files for sparse `H` and optional `S`. `evaluate` solves the stored finite/generalized matrix or evaluates reconstructable Wannier90/PythTB source models at a new k-point. Dense NPZ inputs are preflighted before NumPy loads arrays; sparse SciPy NPZ inputs are checked for exact CSR/CSC members, duplicates and unexpected entries; Matrix Market inputs are checked for coordinate format, square dimensions, file size and declared entry budget before parsing. The default archive/file limit is 256 MiB per input.
 
 ## Wannier90 overlap interpretation
 
