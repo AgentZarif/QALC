@@ -130,7 +130,7 @@ The CLI checks the ZIP member list and total expanded array size before NumPy lo
 
 The optional metadata file must contain a JSON object. The optional `--params` argument supplies scalar parameter metadata. When `S` is present, the bundle preserves the generalized eigenproblem `H c = E S c`.
 
-For larger sparse models, QALC accepts SciPy CSR/CSC `save_npz` files. The runnable example creates a generalized two-orbital input with `H` stored as CSR and `S` stored as CSC:
+For larger sparse models, QALC accepts SciPy CSR/CSC `save_npz` files and Matrix Market coordinate `.mtx` files. The runnable SciPy example creates a generalized two-orbital input with `H` stored as CSR and `S` stored as CSC:
 
 ```bash
 python examples/scipy_sparse_matrix_cli_quickstart.py
@@ -152,6 +152,15 @@ qalc import --provider matrix --matrix-format scipy_sparse_npz --input sparse-ha
 ```
 
 The `--overlap-input` argument is optional. The existing dense `H`/`S` NPZ format remains the default and unchanged. Sparse archives must contain exactly the five CSR/CSC members emitted by SciPy (`format`, `shape`, `data`, `indices`, `indptr`); duplicate or extra members are rejected. `--max-uncompressed-bytes` is applied separately to each sparse archive before SciPy loads it.
+
+Matrix Market coordinate files are the plain-text alternative. The runnable example writes H and S as separate `.mtx` files:
+
+```bash
+python examples/matrix_market_cli_quickstart.py
+qalc import --provider matrix --matrix-format matrix_market --input matrix-market-hamiltonian.mtx --overlap-input matrix-market-overlap.mtx --metadata matrix-market-metadata.json --output matrix-market-model.qalc
+```
+
+Only square coordinate-format matrices are accepted; dense Matrix Market array files are rejected. The declared coordinate count is checked against a conservative limit derived from `--max-uncompressed-bytes` before SciPy parses the file. The byte limit is applied separately to H and S files. QALC then validates that each matrix is finite, correctly shaped and Hermitian (with positive-definite S checks where applicable).
 
 ### Inspect and evaluate a saved bundle
 
