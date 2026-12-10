@@ -154,6 +154,33 @@ class QALCCLITests(unittest.TestCase):
         self.assertTrue(np.all(np.isfinite(eigenpairs.residuals)))
         self.assertLess(float(np.max(eigenpairs.residuals)), 1e-12)
 
+    def test_sparse_matrix_import_without_overlap_is_orthonormal(self) -> None:
+        from scipy import sparse as scipy_sparse
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "hamiltonian.npz"
+            bundle_path = root / "sparse.qalc"
+            h_dense = np.asarray([[1.0, -0.15], [-0.15, 2.0]], dtype=np.float64)
+            scipy_sparse.save_npz(source, scipy_sparse.csr_matrix(h_dense))
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = qalc_cli.main([
+                    "import", "--provider", "matrix",
+                    "--matrix-format", "scipy_sparse_npz",
+                    "--input", str(source),
+                    "--output", str(bundle_path),
+                ])
+            self.assertEqual(code, 0)
+            imported = load_model_bundle(bundle_path)
+
+        self.assertEqual(imported.metadata["provider"], "SciPy sparse NPZ")
+        self.assertFalse(imported.hamiltonian.generalized)
+        np.testing.assert_allclose(
+            imported.hamiltonian.assemble(format="dense"),
+            h_dense,
+            atol=0.0,
+        )
+
     def test_sparse_matrix_import_rejects_unexpected_members_before_loading(self) -> None:
         from scipy import sparse as scipy_sparse
 
