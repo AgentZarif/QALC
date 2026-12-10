@@ -51,6 +51,7 @@ jobs:
               "examples/pythtb_cli_factory.py",
               "examples/kwant_cli_factory.py",
               "examples/numpy_matrix_cli_quickstart.py",
+              "examples/scipy_sparse_matrix_cli_quickstart.py",
           }
           with tarfile.open(source_archives[0], "r:gz") as archive:
               members = {
