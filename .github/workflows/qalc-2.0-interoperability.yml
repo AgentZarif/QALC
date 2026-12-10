@@ -156,6 +156,10 @@ jobs:
           qalc import --provider matrix --input portable-smoke.npz --output portable-smoke.qalc
           qalc evaluate portable-smoke.qalc --eigenpairs 2 --output portable-smoke.json
           python -c "import json; p=json.load(open('portable-smoke.json', encoding='utf-8')); assert p['status']=='evaluated' and p['dimension']==2 and len(p['eigensolver']['eigenvalues'])==2; print('Wheel bundle import/evaluate round trip passed')"
+          python -c "from scipy import sparse; sparse.save_npz('portable-sparse-h.npz', sparse.csr_matrix([[2.0, 0.2], [0.2, 3.0]])); sparse.save_npz('portable-sparse-s.npz', sparse.csc_matrix([[1.0, 0.03], [0.03, 1.1]]))"
+          qalc import --provider matrix --matrix-format scipy_sparse_npz --input portable-sparse-h.npz --overlap-input portable-sparse-s.npz --output portable-sparse.qalc
+          qalc evaluate portable-sparse.qalc --eigenpairs 2 --output portable-sparse.json
+          python -c "import json; p=json.load(open('portable-sparse.json', encoding='utf-8')); assert p['status']=='evaluated' and p['generalized_eigenproblem'] is True and len(p['eigensolver']['eigenvalues'])==2; print('Wheel sparse H/S import/evaluate round trip passed')"
       - name: Install the source distribution
         run: |
           python -c "import glob, subprocess, sys; sdists=glob.glob('dist/*.tar.gz'); assert len(sdists)==1; subprocess.check_call([sys.executable, '-m', 'pip', 'install', '--force-reinstall', '--no-deps', sdists[0]])"
@@ -165,6 +169,8 @@ jobs:
           qalc --version
           qalc evaluate portable-smoke.qalc --eigenpairs 2 --output portable-smoke-sdist.json
           python -c "import json; p=json.load(open('portable-smoke-sdist.json', encoding='utf-8')); assert p['status']=='evaluated' and len(p['eigensolver']['eigenvalues'])==2; print('Source-distribution CLI round trip passed')"
+          qalc evaluate portable-sparse.qalc --eigenpairs 2 --output portable-sparse-sdist.json
+          python -c "import json; p=json.load(open('portable-sparse-sdist.json', encoding='utf-8')); assert p['status']=='evaluated' and p['generalized_eigenproblem'] is True and len(p['eigensolver']['eigenvalues'])==2; print('Source-distribution sparse H/S round trip passed')"
 
   live-pythtb:
     runs-on: ubuntu-latest
