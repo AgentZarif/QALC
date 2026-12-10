@@ -130,7 +130,13 @@ The CLI checks the ZIP member list and total expanded array size before NumPy lo
 
 The optional metadata file must contain a JSON object. The optional `--params` argument supplies scalar parameter metadata. When `S` is present, the bundle preserves the generalized eigenproblem `H c = E S c`.
 
-For larger sparse models, QALC accepts SciPy CSR/CSC `save_npz` files. Store `H` and optional `S` in separate files:
+For larger sparse models, QALC accepts SciPy CSR/CSC `save_npz` files. The runnable example creates a generalized two-orbital input with `H` stored as CSR and `S` stored as CSC:
+
+```bash
+python examples/scipy_sparse_matrix_cli_quickstart.py
+```
+
+Store `H` and optional `S` in separate files:
 
 ```python
 from scipy import sparse
@@ -142,7 +148,7 @@ sparse.save_npz("overlap.npz", sparse.csc_matrix(S))
 Import them with:
 
 ```bash
-qalc import --provider matrix --matrix-format scipy_sparse_npz --input hamiltonian.npz --overlap-input overlap.npz --output sparse-model.qalc
+qalc import --provider matrix --matrix-format scipy_sparse_npz --input sparse-hamiltonian.npz --overlap-input sparse-overlap.npz --metadata sparse-metadata.json --output sparse-model.qalc
 ```
 
 The `--overlap-input` argument is optional. The existing dense `H`/`S` NPZ format remains the default and unchanged. Sparse archives must contain exactly the five CSR/CSC members emitted by SciPy (`format`, `shape`, `data`, `indices`, `indptr`); duplicate or extra members are rejected. `--max-uncompressed-bytes` is applied separately to each sparse archive before SciPy loads it.
