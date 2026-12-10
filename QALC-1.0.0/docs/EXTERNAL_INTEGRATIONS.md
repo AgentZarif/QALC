@@ -230,6 +230,10 @@ The provider is mandatory. QALC supplies explicit “not supplied” metadata fo
 
 The generic matrix interface also supports SciPy CSR/CSC NPZ files in the CLI. Use `--matrix-format scipy_sparse_npz` with a sparse Hamiltonian `--input` and optional separate `--overlap-input`. The loader accepts only the five standard CSR/CSC archive members, rejects duplicate or unexpected entries, and checks expanded archive size before SciPy loads it. The existing dense NumPy H/S NPZ format remains the default.
 
+## Matrix Market sparse matrix imports
+
+The CLI also accepts square Matrix Market coordinate files for sparse H and optional S. Set `--matrix-format matrix_market`, pass H through `--input`, and optionally pass S through `--overlap-input`. Dense Matrix Market array-format files are intentionally rejected. The loader validates the banner, field/symmetry declaration, square dimensions, file-byte limit and a conservative coordinate-entry limit before calling SciPy's parser; QALC then performs its normal matrix/Hermiticity and overlap checks.
+
 ## Common import result
 
 All three import paths return an ImportedHamiltonian with:
