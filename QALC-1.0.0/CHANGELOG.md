@@ -1,3 +1,12 @@
+## 2.0.0 development — Matrix Market and sparse matrix interchange (2026-12-10)
+
+- Add `--matrix-format scipy_sparse_npz` for SciPy CSR/CSC Hamiltonian files and an optional separate overlap file through `--overlap-input`. Preflight exact archive members, duplicate/unexpected entries and expanded-size limits before SciPy loads the data.
+- Add `--matrix-format matrix_market` for square coordinate-format H and optional S files. Preflight the Matrix Market banner, field/symmetry declaration, square dimensions, per-file byte cap and conservative declared-entry budget before parsing; dense array-format files are rejected.
+- Preserve the dense NumPy H/S NPZ path as the default. All import formats use the same QALC matrix validation, Hermiticity checks and generalized-eigenproblem representation.
+- Add runnable SciPy sparse NPZ and Matrix Market H/S quickstarts, plus regression tests for generalized and H-only sparse imports, archive/file-size guards, unsupported Matrix Market array format and end-to-end import/evaluate bundles.
+- Extend each Ubuntu, Windows and macOS package-portability job to build/install both wheel and source distributions and round-trip dense NPZ, SciPy sparse NPZ and Matrix Market H/S through `qalc import` and `qalc evaluate`.
+- All twelve jobs passed in [GitHub Actions run 48473088743](https://github.com/AgentZarif/QALC/actions/runs/48473088743): Python 3.10–3.13 each passed 383 tests (15 optional skips), all live provider/reference checks, Linux package build, and all three platform portability jobs.
+- Package version remains 1.0.0 and `.qalc` schema remains version 2; this is a QALC 2.0 development milestone, not a 2.0 release.
 ## 2.0.0 development — SciPy sparse NPZ matrix import (2026-12-09)
 
 - Add `--matrix-format scipy_sparse_npz` for importing SciPy CSR/CSC Hamiltonian files through the generic matrix provider.
