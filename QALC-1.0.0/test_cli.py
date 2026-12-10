@@ -348,6 +348,54 @@ class QALCCLITests(unittest.TestCase):
             self.assertIn("H.npy and optional S.npy only", errors.getvalue())
             self.assertFalse(output.exists())
 
+    def test_matrix_market_cli_example_creates_importable_bundle(self) -> None:
+        example = (
+            Path(__file__).resolve().parent
+            / "examples"
+            / "matrix_market_cli_quickstart.py"
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            completed = subprocess.run(
+                [sys.executable, str(example)],
+                cwd=root,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(completed.returncode, 0, completed.stderr)
+            h_path = root / "matrix-market-hamiltonian.mtx"
+            s_path = root / "matrix-market-overlap.mtx"
+            metadata_path = root / "matrix-market-metadata.json"
+            bundle_path = root / "matrix-market-model.qalc"
+            self.assertTrue(h_path.is_file())
+            self.assertTrue(s_path.is_file())
+            self.assertTrue(metadata_path.is_file())
+            with contextlib.redirect_stdout(io.StringIO()):
+                import_code = qalc_cli.main([
+                    "import", "--provider", "matrix",
+                    "--matrix-format", "matrix_market",
+                    "--input", str(h_path),
+                    "--overlap-input", str(s_path),
+                    "--metadata", str(metadata_path),
+                    "--output", str(bundle_path),
+                ])
+            self.assertEqual(import_code, 0)
+            imported = load_model_bundle(bundle_path)
+            self.assertTrue(imported.hamiltonian.generalized)
+            self.assertEqual(imported.metadata["energy_unit"], "eV")
+            self.assertEqual(imported.metadata["basis_order"], ["orbital-0", "orbital-1"])
+            evaluation_output = io.StringIO()
+            with contextlib.redirect_stdout(evaluation_output):
+                evaluate_code = qalc_cli.main([
+                    "evaluate", str(bundle_path), "--eigenpairs", "2",
+                ])
+        self.assertEqual(evaluate_code, 0)
+        evaluation = json.loads(evaluation_output.getvalue())
+        self.assertTrue(evaluation["generalized_eigenproblem"])
+        self.assertEqual(evaluation["eigensolver"]["eigenpairs_returned"], 2)
+        self.assertLess(max(evaluation["eigensolver"]["residuals"]), 1e-12)
+
     def test_sparse_matrix_cli_example_creates_importable_bundle(self) -> None:
         example = (
             Path(__file__).resolve().parent
