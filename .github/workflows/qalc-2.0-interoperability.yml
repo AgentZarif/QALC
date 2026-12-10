@@ -162,6 +162,10 @@ jobs:
           qalc import --provider matrix --matrix-format scipy_sparse_npz --input portable-sparse-h.npz --overlap-input portable-sparse-s.npz --output portable-sparse.qalc
           qalc evaluate portable-sparse.qalc --eigenpairs 2 --output portable-sparse.json
           python -c "import json; p=json.load(open('portable-sparse.json', encoding='utf-8')); assert p['status']=='evaluated' and p['generalized_eigenproblem'] is True and len(p['eigensolver']['eigenvalues'])==2; print('Wheel sparse H/S import/evaluate round trip passed')"
+          python -c "import numpy as np; from scipy import sparse; from scipy.io import mmwrite; mmwrite('portable-mtx-h.mtx', sparse.coo_matrix(np.asarray([[2.0, 0.2], [0.2, 3.0]]))); mmwrite('portable-mtx-s.mtx', sparse.coo_matrix(np.asarray([[1.0, 0.03], [0.03, 1.1]])))"
+          qalc import --provider matrix --matrix-format matrix_market --input portable-mtx-h.mtx --overlap-input portable-mtx-s.mtx --output portable-mtx.qalc
+          qalc evaluate portable-mtx.qalc --eigenpairs 2 --output portable-mtx.json
+          python -c "import json; p=json.load(open('portable-mtx.json', encoding='utf-8')); assert p['status']=='evaluated' and p['generalized_eigenproblem'] is True and len(p['eigensolver']['eigenvalues'])==2; print('Wheel Matrix Market H/S round trip passed')"
       - name: Install the source distribution
         run: |
           python -c "import glob, subprocess, sys; sdists=glob.glob('dist/*.tar.gz'); assert len(sdists)==1; subprocess.check_call([sys.executable, '-m', 'pip', 'install', '--force-reinstall', '--no-deps', sdists[0]])"
@@ -173,6 +177,8 @@ jobs:
           python -c "import json; p=json.load(open('portable-smoke-sdist.json', encoding='utf-8')); assert p['status']=='evaluated' and len(p['eigensolver']['eigenvalues'])==2; print('Source-distribution CLI round trip passed')"
           qalc evaluate portable-sparse.qalc --eigenpairs 2 --output portable-sparse-sdist.json
           python -c "import json; p=json.load(open('portable-sparse-sdist.json', encoding='utf-8')); assert p['status']=='evaluated' and p['generalized_eigenproblem'] is True and len(p['eigensolver']['eigenvalues'])==2; print('Source-distribution sparse H/S round trip passed')"
+          qalc evaluate portable-mtx.qalc --eigenpairs 2 --output portable-mtx-sdist.json
+          python -c "import json; p=json.load(open('portable-mtx-sdist.json', encoding='utf-8')); assert p['status']=='evaluated' and p['generalized_eigenproblem'] is True and len(p['eigensolver']['eigenvalues'])==2; print('Source-distribution Matrix Market round trip passed')"
 
   live-pythtb:
     runs-on: ubuntu-latest
