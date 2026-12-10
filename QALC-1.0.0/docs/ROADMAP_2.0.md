@@ -61,7 +61,7 @@ This is an interoperability release, not a self-consistent ab-initio release. QA
 **2.0-C — User workflow**
 
 - The versioned portable `.qalc` model-bundle format is implemented. It stores the assembled sparse Hamiltonian, optional overlap matrix, metadata, source validation record and checksums; see docs/MODEL_BUNDLE.md.
-- The installed `qalc` CLI exposes `import`, `inspect` and `evaluate` in addition to the existing simulation commands. Import supports Wannier90, PythTB, Kwant and dense NumPy H/S inputs; inspect reloads, checks the bundle schema and hashes, reconstructs matrices and reruns validation; evaluate solves stored matrices or evaluates reconstructable Bloch source models at new k-points.
+- The installed `qalc` CLI exposes `import`, `inspect` and `evaluate` in addition to the existing simulation commands. Import supports Wannier90, PythTB, Kwant, dense NumPy H/S NPZ, separate SciPy CSR/CSC NPZ files, and Matrix Market coordinate H/optional-S files; inspect reloads, checks the bundle schema and hashes, reconstructs matrices and reruns validation; evaluate solves stored matrices or evaluates reconstructable Bloch source models at new k-points.
 - Import summaries report provider, dimension, overlap presence and validation; inspect reports matrix sparsity, Hermiticity residual, source metadata and explicit omissions.
 - CLI regression tests cover matrix H/S and Wannier90 imports, factory loading, bundle inspection and failure handling. Dedicated live tests exercise PythTB and Kwant factory imports against real upstream packages; CI smoke-tests the installed command and its help interfaces.
 
