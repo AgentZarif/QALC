@@ -223,3 +223,14 @@ This establishes build/install/CLI portability for the hosted runner images and 
 The generic matrix CLI now supports SciPy CSR/CSC `.npz` files with `--matrix-format scipy_sparse_npz`. The Hamiltonian is supplied with `--input`; an optional generalized-eigenproblem overlap matrix is supplied as a separate file with `--overlap-input`. Dense NumPy `H`/optional `S` NPZ remains the default. Before SciPy loads a sparse archive, QALC requires the exact CSR/CSC member set (`format.npy`, `shape.npy`, `data.npy`, `indices.npy`, `indptr.npy`), rejects duplicate or unexpected members, and applies `--max-uncompressed-bytes` to each archive.
 
 Regression coverage includes CSR H with CSC S, preservation of generalized `H c = E S c`, rejected unexpected archive entries, and rejected archives over the expanded-size limit. All four Python 3.10–3.13 jobs passed **377 tests, 15 optional skips** in [run 48335403482](https://github.com/AgentZarif/QALC/actions/runs/48335403482). Live Kwant/PythTB/Wannier90/WannierBerri and package-build passed; Ubuntu and Windows package portability passed. The macOS portability job was still queued at the time of this record.
+
+
+## QALC 2.0 sparse NPZ and Matrix Market import — 2026-12-10
+
+The generic matrix CLI now accepts three formats: dense NumPy NPZ with H and optional S (existing default); separate SciPy CSR/CSC NPZ files for sparse H and optional S; and Matrix Market coordinate `.mtx` files for H and optional S. Sparse NPZ archives are preflighted for their exact five standard CSR/CSC members, duplicate/unexpected members and expanded-size limits. Matrix Market files are checked for the coordinate banner, allowed field/symmetry, square dimensions, file-size limit and a conservative declared-entry budget before SciPy parses them. Dense Matrix Market array format is intentionally rejected. Every accepted H/S pair is then passed to the same QALC matrix validation and generalized-eigenproblem path.
+
+Runnable examples `examples/scipy_sparse_matrix_cli_quickstart.py` and `examples/matrix_market_cli_quickstart.py` create H/S input files and metadata. End-to-end tests generate the files, import a `.qalc` bundle, reload it and evaluate the generalized eigenpairs. Additional tests cover sparse H without S, malformed/oversized inputs, and unsupported Matrix Market array format.
+
+All twelve jobs passed in [GitHub Actions run 48473088743](https://github.com/AgentZarif/QALC/actions/runs/48473088743). Python 3.10–3.13 each ran **383 tests, OK (skipped=15)**. The live Kwant, PythTB, Wannier90 and WannierBerri checks passed. Ubuntu, Windows and macOS each built and installed the wheel and source distribution and completed dense NPZ, sparse CSR/CSC NPZ and Matrix Market H/S CLI import/evaluate round trips.
+
+Package version remains 1.0.0 and `.qalc` schema remains version 2.
