@@ -29,6 +29,7 @@ The Kitaev–Anderson transfer-matrix mapping and generic weak-disorder Born coe
 - `examples/pythtb_cli_factory.py`, `examples/kwant_cli_factory.py` — model factories for the external-import CLI.
 - `examples/numpy_matrix_cli_quickstart.py` — create a dense H/S NPZ file for CLI import and inspection.
 - `examples/scipy_sparse_matrix_cli_quickstart.py` — create sparse CSR/CSC H/S inputs for CLI import, bundle inspection and eigenpair evaluation.
+- `examples/matrix_market_cli_quickstart.py` — create plain-text Matrix Market coordinate H/S inputs for CLI import and evaluation.
 - `qalc_basis.py` — explicit site-major basis ordering, orbital/spin internal states, and spin-1/2 operators.
 - `qalc_bdg.py` — explicit particle-first Nambu basis, generic BdG assembly, spinless Kitaev-chain benchmarks, and basis-aware onsite/bond spin-singlet and bond spin-triplet pairing with particle-hole and time-reversal diagnostics.
 - `qalc_superconducting_topology.py` — square-lattice spinless chiral p-wave BdG model, Bloch Chern and finite-torus Bott diagnostics, open-flake BdG local Chern marker, edge-weight analysis, seeded scalar disorder, and periodic boundary twists.
