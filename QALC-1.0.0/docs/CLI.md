@@ -162,6 +162,32 @@ qalc import --provider matrix --matrix-format matrix_market --input matrix-marke
 
 Only square coordinate-format matrices are accepted; dense Matrix Market array files are rejected. The declared coordinate count is checked against a conservative limit derived from `--max-uncompressed-bytes` before SciPy parses the file. The byte limit is applied separately to H and S files. QALC then validates that each matrix is finite, correctly shaped and Hermitian (with positive-definite S checks where applicable).
 
+### Export standard matrix formats
+
+Export a validated bundle back to a standard H/S matrix format:
+
+```bash
+qalc export external-model.qalc --matrix-format scipy_sparse_npz \
+  --output hamiltonian.npz --overlap-output overlap.npz \
+  --metadata-output provenance.json
+```
+
+The available formats are:
+
+- `scipy_sparse_npz` (default): writes H and optional S as separate SciPy CSR NPZ files. For a generalized problem, `--overlap-output` is required.
+- `matrix_market`: writes H and optional S as separate coordinate-format `.mtx` files. For a generalized problem, `--overlap-output` is required.
+- `dense_npz`: writes H and optional S together in one NumPy `.npz` file. Use `--max-dense-bytes` to cap the estimated dense allocation before conversion.
+
+QALC refuses to export a generalized problem in a separate-file format unless the S destination is explicitly supplied. This prevents accidental loss of the overlap matrix. Existing destinations are not replaced unless `--overwrite` is supplied. Bundle loading remains subject to `--max-uncompressed-bytes`.
+
+The optional JSON sidecar retains the bundle's JSON provenance and lists auxiliary arrays that are not included in generic matrix files. Matrix export does **not** serialize Wannier90/PythTB/Kwant source snapshots, geometry or auxiliary observables; keep the original `.qalc` bundle when those are needed. The sidecar can be passed back to `qalc import --metadata` to preserve the provenance record:
+
+```bash
+qalc import --provider matrix --matrix-format scipy_sparse_npz \
+  --input hamiltonian.npz --overlap-input overlap.npz \
+  --metadata provenance.json --output reimported.qalc
+```
+
 ### Inspect and evaluate a saved bundle
 
 ```bash
