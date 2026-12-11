@@ -1062,8 +1062,14 @@ def build_model():
             exported = root / "exported.npz"
             metadata = root / "exported-metadata.json"
             round_trip = root / "round-trip.qalc"
-            h_dense = np.asarray([[2.0, 0.2], [0.2, 3.0]], dtype=np.float64)
-            s_dense = np.asarray([[1.0, 0.03], [0.03, 1.1]], dtype=np.float64)
+            h_dense = np.asarray(
+                [[1.5, 0.2 + 0.3j], [0.2 - 0.3j, 2.5]],
+                dtype=np.complex128,
+            )
+            s_dense = np.asarray(
+                [[1.0, 0.01 + 0.02j], [0.01 - 0.02j, 1.05]],
+                dtype=np.complex128,
+            )
             np.savez(source, H=h_dense, S=s_dense)
             with contextlib.redirect_stdout(io.StringIO()):
                 import_code = qalc_cli.main([
