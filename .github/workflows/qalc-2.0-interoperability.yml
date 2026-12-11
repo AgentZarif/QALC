@@ -46,6 +46,7 @@ jobs:
               "qalc_integrations.py",
               "qalc_bundle.py",
               "test_cli.py",
+              "test_tbmodels_live.py",
               "docs/CLI.md",
               "docs/ROADMAP_2.0.md",
               "examples/pythtb_cli_factory.py",
@@ -328,6 +329,52 @@ jobs:
           QALC_WANNIER90_TB_WSVEC_FILE: /tmp/example_tb.dat
           QALC_WANNIER90_TB_WSVEC_MAP_FILE: /tmp/example_wsvec.dat
         run: python -m unittest test_wannier90_wsvec_live -v
+
+  live-tbmodels:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: QALC-1.0.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install QALC and pinned TBmodels
+        run: |
+          python -m pip install --upgrade pip
+          # TBmodels 1.4.3 predates NumPy 2; keep this isolated compatibility
+          # job on NumPy 1.x rather than imposing that constraint on QALC.
+          python -m pip install "numpy>=1.26,<2"
+          python -m pip install -e .
+          python -m pip install "tbmodels==1.4.3"
+      - name: Fetch pinned official silicon and CrI3 Wannier90 files
+        run: |
+          set -euo pipefail
+          silicon_base="https://raw.githubusercontent.com/wannier-developers/wannier-tutorials/1ea0739ca792092de14d492fe035a7f251c5f8d6/2022_05_Trieste/DAY4_PM_1_PythTB/A/example_a"
+          fetch_and_verify() {
+            local url="$1"
+            local name="$2"
+            local expected_blob="$3"
+            local destination="/tmp/$name"
+            curl --fail --location --retry 3 --silent --show-error "$url" -o "$destination"
+            actual_blob="$(git hash-object "$destination")"
+            if [ "$actual_blob" != "$expected_blob" ]; then
+              echo "Git blob hash mismatch for $name: $actual_blob" >&2
+              exit 1
+            fi
+          }
+          fetch_and_verify "$silicon_base/silicon_hr.dat" "silicon_hr.dat" "1a4b2b6711490551f1993cf4388e9c8ddc0d3ce8"
+          cri3_base="https://raw.githubusercontent.com/mailhexu/TB2J_test_data/f063aaa10f06ea28915a2e5b5796d1566e1685c4/inputs/3_CrI3_wannier_SOC/data/z"
+          fetch_and_verify "$cri3_base/wannier90_hr.dat" "cri3_wannier90_hr.dat" "2c53ff3a9791c702b2ffe5a39507360ade3c6a77"
+          fetch_and_verify "$cri3_base/wannier90_wsvec.dat" "cri3_wannier90_wsvec.dat" "5e2d24b9d87bce15d87440bdf0b32bb011cd1822"
+      - name: Cross-check QALC against TBmodels 1.4.3
+        env:
+          QALC_WANNIER90_HR_FILE: /tmp/silicon_hr.dat
+          QALC_WANNIER90_CRI3_HR_FILE: /tmp/cri3_wannier90_hr.dat
+          QALC_WANNIER90_CRI3_WSVEC_FILE: /tmp/cri3_wannier90_wsvec.dat
+        run: python -m unittest test_tbmodels_live -v
 
   live-wannierberri:
     runs-on: ubuntu-latest
