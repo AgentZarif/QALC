@@ -234,3 +234,12 @@ Runnable examples `examples/scipy_sparse_matrix_cli_quickstart.py` and `examples
 All twelve jobs passed in [GitHub Actions run 48473088743](https://github.com/AgentZarif/QALC/actions/runs/48473088743). Python 3.10–3.13 each ran **383 tests, OK (skipped=15)**. The live Kwant, PythTB, Wannier90 and WannierBerri checks passed. Ubuntu, Windows and macOS each built and installed the wheel and source distribution and completed dense NPZ, sparse CSR/CSC NPZ and Matrix Market H/S CLI import/evaluate round trips.
 
 Package version remains 1.0.0 and `.qalc` schema remains version 2.
+## QALC 2.0 matrix export and complex-matrix interoperability — 2026-12-11
+
+The installed CLI now exports validated `.qalc` bundles as dense NumPy H/S NPZ, separate SciPy CSR NPZ H/optional-S files, or Matrix Market coordinate H/optional-S files. Generalized bundles cannot be exported through separate-file formats without an explicit `--overlap-output`; this prevents accidental loss of the overlap matrix. Dense exports use a configurable pre-allocation byte budget. An optional JSON sidecar retains source metadata and identifies auxiliary arrays that remain in the original bundle.
+
+Round-trip tests cover dense, sparse and Matrix Market H/S export followed by re-import, metadata-sidecar preservation, overlap-loss prevention and dense-memory guards. Complex Hermitian Hamiltonians and positive-definite complex overlap matrices are covered by Matrix Market import and sparse NPZ/Matrix Market export tests. All twelve jobs passed in [run 48806533267](https://github.com/AgentZarif/QALC/actions/runs/48806533267): each Python 3.10–3.13 job ran **386 tests, OK (skipped=15)**; live Kwant, PythTB, Wannier90 and WannierBerri checks passed; package build and Ubuntu/Windows/macOS wheel/source-distribution export round trips passed.
+
+A follow-up test-only commit added a complex-valued dense NPZ round trip. All four Python-version suites passed in [run 48806593046](https://github.com/AgentZarif/QALC/actions/runs/48806593046); its macOS portability job is still queued. That commit changes only the test fixture, not the production implementation already validated across all three operating systems.
+
+Generic matrix export does not retain provider-specific source snapshots, geometry or auxiliary observables. Keep the original `.qalc` bundle when those features are required. Package version remains 1.0.0 and `.qalc` schema version remains 2.
