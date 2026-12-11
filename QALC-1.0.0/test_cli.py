@@ -122,8 +122,14 @@ class QALCCLITests(unittest.TestCase):
             h_path = root / "hamiltonian.mtx"
             s_path = root / "overlap.mtx"
             bundle_path = root / "matrix-market.qalc"
-            h_dense = np.asarray([[2.0, 0.2], [0.2, 3.0]], dtype=np.float64)
-            s_dense = np.asarray([[1.0, 0.03], [0.03, 1.1]], dtype=np.float64)
+            h_dense = np.asarray(
+                [[1.5, 0.2 + 0.3j], [0.2 - 0.3j, 2.5]],
+                dtype=np.complex128,
+            )
+            s_dense = np.asarray(
+                [[1.0, 0.01 + 0.02j], [0.01 - 0.02j, 1.05]],
+                dtype=np.complex128,
+            )
             scipy_io.mmwrite(h_path, scipy_sparse.coo_matrix(h_dense))
             scipy_io.mmwrite(s_path, scipy_sparse.coo_matrix(s_dense))
 
@@ -1104,12 +1110,20 @@ def build_model():
             source = root / "source.npz"
             bundle = root / "source.qalc"
             h_dense = np.asarray(
-                [[2.0, 0.2, 0.0], [0.2, 3.0, -0.1], [0.0, -0.1, 4.0]],
-                dtype=np.float64,
+                [
+                    [2.0, 0.2 + 0.1j, 0.0],
+                    [0.2 - 0.1j, 3.0, -0.1 + 0.05j],
+                    [0.0, -0.1 - 0.05j, 4.0],
+                ],
+                dtype=np.complex128,
             )
             s_dense = np.asarray(
-                [[1.0, 0.03, 0.0], [0.03, 1.1, 0.02], [0.0, 0.02, 1.2]],
-                dtype=np.float64,
+                [
+                    [1.0, 0.03 + 0.01j, 0.0],
+                    [0.03 - 0.01j, 1.1, 0.02 - 0.005j],
+                    [0.0, 0.02 + 0.005j, 1.2],
+                ],
+                dtype=np.complex128,
             )
             np.savez(source, H=h_dense, S=s_dense)
             with contextlib.redirect_stdout(io.StringIO()):
@@ -1150,10 +1164,16 @@ def build_model():
                     self.assertEqual(import_code, 0)
                     result = load_model_bundle(imported_bundle)
                     np.testing.assert_allclose(
-                        result.hamiltonian.assemble(format="dense"), h_dense, atol=0.0
+                        result.hamiltonian.assemble(format="dense"),
+                        h_dense,
+                        rtol=0.0,
+                        atol=1e-14,
                     )
                     np.testing.assert_allclose(
-                        result.hamiltonian.overlap.toarray(), s_dense, atol=0.0
+                        result.hamiltonian.overlap.toarray(),
+                        s_dense,
+                        rtol=0.0,
+                        atol=1e-14,
                     )
 
     def test_export_guards_against_losing_overlap_and_dense_memory_overrun(self) -> None:
