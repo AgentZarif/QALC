@@ -3,7 +3,8 @@
 - Add `qalc export` for dense NumPy H/S NPZ, SciPy CSR sparse NPZ H/optional-S files, and Matrix Market coordinate H/optional-S files.
 - Keep generalized eigenproblems intact: separate-file formats require an explicit S output path rather than silently discarding the overlap matrix. Dense export uses a configurable pre-allocation byte budget.
 - Add optional JSON provenance sidecars that retain source metadata and explicitly enumerate auxiliary arrays not included in generic matrix export. Source-model snapshots and observables remain in the original `.qalc` bundle.
-- Add round-trip tests for dense, sparse and Matrix Market H/S export/re-import, provenance sidecars, overlap-loss prevention and dense-memory guards. Cross-platform CI validation is pending.
+- Add round-trip tests for dense, sparse and Matrix Market H/S export/re-import, provenance sidecars, overlap-loss prevention and dense-memory guards. Complex Hermitian H and positive-definite S are tested for dense NPZ, sparse NPZ and Matrix Market paths.
+- All twelve jobs passed in [GitHub Actions run 48806533267](https://github.com/AgentZarif/QALC/actions/runs/48806533267): 386 tests on each Python 3.10–3.13 job, live upstream provider checks, package build, and Ubuntu/Windows/macOS export portability round trips. The follow-up dense-complex test-only commit passes all four Python suites in [run 48806593046](https://github.com/AgentZarif/QALC/actions/runs/48806593046); its additional macOS job remains queued. No production code changed after the 12/12 cross-platform run.
 
 ## 2.0.0 development — Matrix Market and sparse matrix interchange (2026-12-10)
 
