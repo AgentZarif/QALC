@@ -1031,11 +1031,11 @@ def _export_command(args: argparse.Namespace) -> int:
     hamiltonian = imported.hamiltonian.assemble(format="csr")
 
     expected_suffix = ".mtx" if matrix_format == "matrix_market" else ".npz"
-    if output.suffix.lower() != expected_suffix:
+    if output.suffix != expected_suffix:
         raise ValueError(
             f"{matrix_format} export requires an output filename ending in {expected_suffix}"
         )
-    if metadata_output is not None and metadata_output.suffix.lower() != ".json":
+    if metadata_output is not None and metadata_output.suffix != ".json":
         raise ValueError("--metadata-output must end in .json")
 
     if matrix_format == "dense_npz":
@@ -1050,7 +1050,7 @@ def _export_command(args: argparse.Namespace) -> int:
             )
         if overlap is None and overlap_output is not None:
             raise ValueError("--overlap-output was supplied, but the bundle has no overlap matrix")
-        if overlap_output is not None and overlap_output.suffix.lower() != expected_suffix:
+        if overlap_output is not None and overlap_output.suffix != expected_suffix:
             raise ValueError(
                 f"{matrix_format} overlap output must end in {expected_suffix}"
             )
