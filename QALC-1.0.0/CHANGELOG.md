@@ -1,3 +1,10 @@
+## 2.0.0 development — standard matrix export (2026-12-11)
+
+- Add `qalc export` for dense NumPy H/S NPZ, SciPy CSR sparse NPZ H/optional-S files, and Matrix Market coordinate H/optional-S files.
+- Keep generalized eigenproblems intact: separate-file formats require an explicit S output path rather than silently discarding the overlap matrix. Dense export uses a configurable pre-allocation byte budget.
+- Add optional JSON provenance sidecars that retain source metadata and explicitly enumerate auxiliary arrays not included in generic matrix export. Source-model snapshots and observables remain in the original `.qalc` bundle.
+- Add round-trip tests for dense, sparse and Matrix Market H/S export/re-import, provenance sidecars, overlap-loss prevention and dense-memory guards. Cross-platform CI validation is pending.
+
 ## 2.0.0 development — Matrix Market and sparse matrix interchange (2026-12-10)
 
 - Add `--matrix-format scipy_sparse_npz` for SciPy CSR/CSC Hamiltonian files and an optional separate overlap file through `--overlap-input`. Preflight exact archive members, duplicate/unexpected entries and expanded-size limits before SciPy loads the data.
