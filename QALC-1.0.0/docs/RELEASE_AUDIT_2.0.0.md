@@ -114,6 +114,14 @@ For separate-file formats, a generalized bundle cannot be exported unless `--ove
 
 The draft adds three CLI regression-test methods covering dense H/S and metadata-sidecar round trips, sparse NPZ/Matrix Market H/S round trips, overlap-loss prevention and dense allocation limits. Complex Hermitian H and positive-definite complex S are included in dense NPZ, sparse NPZ and Matrix Market tests. The full current branch is validated by the 12/12 successful run 48807700564.
 
+## Independent TBmodels cross-reader validation
+
+A separate optional CI job installs TBmodels 1.4.3 and compares its Wannier90 reader and Bloch-Hamiltonian evaluator against QALC on two Git-blob-pinned datasets. The silicon HR model (8 Wannier orbitals) and CrI3 HR+WSVEC model (56 spinor Wannier functions) are checked at six generic k-points each. Full complex H(k) matrices and eigenvalue spectra agree to near floating-point roundoff: silicon maximum absolute matrix/spectrum differences are 4.4409e-15/7.1054e-15 eV; CrI3 maximum absolute matrix/spectrum differences are 3.5527e-15/1.2434e-14 eV.
+
+TBmodels remains test-only, not a runtime dependency or a supported QALC input-provider adapter. Its test job uses Python 3.11 and NumPy 1.x as a compatibility environment for the pinned external package. The cross-reader check verifies parser/interpolation agreement on the same Wannier90 data; it does not validate the accuracy of the underlying DFT/Wannier model against independent physical measurements.
+
+The dedicated `live-tbmodels` job passed both tests in [run 48816973391](https://github.com/AgentZarif/QALC/actions/runs/48816973391). In that expanded 13-job workflow, every completed job is successful; the macOS portability job was queued when this audit entry was prepared.
+
 ## Remaining release blockers and limitations
 
 1. **Broader external reference coverage.** Two pinned Wannier90 HR band references (silicon and LaCoO3/WSVEC) pass. The combined-TB Fe model now also passes an independent WannierBerri reader/interpolation/eigenspectrum cross-check at 37 points. This validates adapter agreement on the same input, not agreement with a separate DFT or experimental dataset; broader material and provider coverage remains desirable.

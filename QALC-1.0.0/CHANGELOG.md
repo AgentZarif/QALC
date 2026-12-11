@@ -1,3 +1,10 @@
+## 2.0.0 development — independent TBmodels cross-reader validation (2026-12-11)
+
+- Add `test_tbmodels_live.py` and a dedicated CI job pinned to TBmodels 1.4.3. TBmodels remains an optional test dependency and is not added to QALC runtime requirements or the stable package extras.
+- Compare QALC and TBmodels complex Bloch Hamiltonians and eigenvalues at six generic k-points for each of two Git-blob-pinned Wannier90 inputs: an 8-orbital silicon HR model and a 56-Wannier-function spin-orbit-coupled CrI3 HR+WSVEC model.
+- Silicon maximum absolute matrix and eigenvalue differences are `4.4409111567e-15` eV and `7.1054273576e-15` eV. CrI3 maximum absolute matrix and eigenvalue differences are `3.55271370824e-15` eV and `1.24344978758e-14` eV. Both independent-reader tests passed.
+- The TBmodels-only job uses Python 3.11 and NumPy 1.x as a compatibility environment for this pinned third-party release; it does not constrain QALC's supported NumPy range.
+- These are cross-reader consistency tests on the same Wannier90 source files, not independent DFT or experimental accuracy benchmarks.
 ## 2.0.0 development — standard matrix export (2026-12-11)
 
 - Add `qalc export` for dense NumPy H/S NPZ, SciPy CSR sparse NPZ H/optional-S files, and Matrix Market coordinate H/optional-S files.

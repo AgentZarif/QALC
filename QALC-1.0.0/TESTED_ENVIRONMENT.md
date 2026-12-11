@@ -243,3 +243,12 @@ Round-trip tests cover dense, sparse and Matrix Market H/S export followed by re
 The latest branch-head [run 48807700564](https://github.com/AgentZarif/QALC/actions/runs/48807700564) passed all twelve jobs, including the complex-valued dense NPZ round trip: all four Python-version suites ran 386 tests (15 optional skips), the live upstream provider checks passed, and wheel/source-distribution export checks passed on Ubuntu, Windows and macOS.
 
 Generic matrix export does not retain provider-specific source snapshots, geometry or auxiliary observables. Keep the original `.qalc` bundle when those features are required. Package version remains 1.0.0 and `.qalc` schema version remains 2.
+## QALC 2.0 independent TBmodels cross-reader validation — 2026-12-11
+
+A dedicated optional job installs TBmodels 1.4.3 and compares it with QALC using two Git-blob-pinned Wannier90 datasets. TBmodels is used only by this live test; it is not a QALC runtime dependency. The test calls TBmodels' `Model.from_wannier_files` with the silicon HR file and with the CrI3 HR+WSVEC pair, then compares both full complex `H(k)` matrices and eigenvalue spectra against QALC at six generic reduced-coordinate k-points per dataset. The comparison uses the Wannier-gauge Hamiltonian convention selected explicitly in TBmodels.
+
+Results:
+- Silicon, 8 Wannier orbitals: maximum absolute matrix difference `4.4409111567e-15` eV; maximum eigenvalue difference `7.1054273576e-15` eV; maximum relative Hermiticity residual `2.17e-16`.
+- CrI3, 56 spinor Wannier functions with WSVEC: maximum absolute matrix difference `3.55271370824e-15` eV; maximum eigenvalue difference `1.24344978758e-14` eV; maximum relative Hermiticity residual `2.46e-16`.
+
+Both tests passed in the dedicated `live-tbmodels` job of [run 48816973391](https://github.com/AgentZarif/QALC/actions/runs/48816973391). The separate test environment uses Python 3.11 and NumPy 1.x for compatibility with the pinned external package; this does not restrict QALC's normal NumPy support. This is a cross-reader regression using the same Wannier90 files, not an independent DFT or experimental validation of either material.

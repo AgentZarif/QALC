@@ -105,6 +105,18 @@ The dedicated CI job downloads the official Wannier-tutorials silicon example at
 
 The tutorial data is not copied into the QALC repository. The pinned source is [the official Wannier-tutorials example directory](https://github.com/wannier-developers/wannier-tutorials/tree/1ea0739ca792092de14d492fe035a7f251c5f8d6/2022_05_Trieste/DAY4_PM_1_PythTB/A/example_a). The reference-format documentation is maintained by the [Wannier90 project](https://wannier90.readthedocs.io/en/latest/user_guide/wannier90/files/).
 
+## Independent Wannier90 cross-reader validation with TBmodels
+
+QALC's live validation suite also compares its Wannier90 HR interpolation with [TBmodels](https://tbmodels.greschd.ch/en/latest/), an independent tight-binding model reader/evaluator. This is a test-time cross-check, not a TBmodels adapter: TBmodels is not imported by QALC at runtime and is not required for normal installation.
+
+The dedicated CI job pins TBmodels 1.4.3 and uses its documented [`Model.from_wannier_files`](https://tbmodels.greschd.ch/en/latest/reference.html) loader with `hr_file` and, where applicable, `wsvec_file`. It evaluates `hamilton(k, convention=2)` and `eigenval(k)` so QALC's complex Bloch matrices and spectra can be compared directly in the Wannier gauge. The fixtures are the same Git-blob-pinned Wannier90 files used by the QALC reference workflow.
+
+Six generic reduced-coordinate k-points are checked for each model:
+- Official tutorial silicon HR model: 8 Wannier orbitals; maximum absolute matrix difference `4.4409111567e-15` eV and maximum eigenvalue difference `7.1054273576e-15` eV.
+- Spin-orbit-coupled CrI3 HR+WSVEC model: 56 spinor Wannier functions and 83 R vectors; maximum absolute matrix difference `3.55271370824e-15` eV and maximum eigenvalue difference `1.24344978758e-14` eV.
+
+These results establish close agreement between two software implementations on identical input data. They do not establish independent DFT or experimental accuracy, and they do not make TBmodels a supported QALC runtime integration.
+
 ## Kwant finite systems
 
 The adapter follows the [Kwant 1.5.0 FiniteSystem matrix API](https://kwant-project.org/doc/1/reference/generated/kwant.builder.FiniteSystem). Kwant is optional and is not imported by QALC itself. On Linux, the reproducible conda-forge environment for the live integration test is `conda env create -f QALC-1.0.0/environment-kwant.yml` (from the repository root), followed by `conda activate qalc-kwant`. Build and finalize a finite Kwant system with the upstream package, then pass that object to the adapter:
