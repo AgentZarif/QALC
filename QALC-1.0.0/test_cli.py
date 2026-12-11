@@ -1048,5 +1048,154 @@ def build_model():
         self.assertIn("unexpected", errors.getvalue())
 
 
+    def test_export_dense_npz_round_trip_preserves_h_s_and_metadata_sidecar(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "source.npz"
+            bundle = root / "source.qalc"
+            exported = root / "exported.npz"
+            metadata = root / "exported-metadata.json"
+            round_trip = root / "round-trip.qalc"
+            h_dense = np.asarray([[2.0, 0.2], [0.2, 3.0]], dtype=np.float64)
+            s_dense = np.asarray([[1.0, 0.03], [0.03, 1.1]], dtype=np.float64)
+            np.savez(source, H=h_dense, S=s_dense)
+            with contextlib.redirect_stdout(io.StringIO()):
+                import_code = qalc_cli.main([
+                    "import", "--provider", "matrix",
+                    "--input", str(source), "--output", str(bundle),
+                ])
+                export_code = qalc_cli.main([
+                    "export", str(bundle), "--matrix-format", "dense_npz",
+                    "--output", str(exported), "--metadata-output", str(metadata),
+                ])
+            self.assertEqual(import_code, 0)
+            self.assertEqual(export_code, 0)
+            with np.load(exported, allow_pickle=False) as arrays:
+                np.testing.assert_array_equal(arrays["H"], h_dense)
+                np.testing.assert_array_equal(arrays["S"], s_dense)
+            sidecar = json.loads(metadata.read_text(encoding="utf-8"))
+            self.assertEqual(
+                sidecar["qalc_export"]["source_bundle_metadata"]["provider"],
+                "NumPy NPZ",
+            )
+            self.assertEqual(sidecar["qalc_export"]["source_auxiliary_arrays_not_exported"], {})
+            with contextlib.redirect_stdout(io.StringIO()):
+                round_trip_code = qalc_cli.main([
+                    "import", "--provider", "matrix",
+                    "--input", str(exported), "--metadata", str(metadata),
+                    "--output", str(round_trip),
+                ])
+            self.assertEqual(round_trip_code, 0)
+            imported = load_model_bundle(round_trip)
+            np.testing.assert_allclose(
+                imported.hamiltonian.assemble(format="dense"), h_dense, atol=0.0
+            )
+            np.testing.assert_allclose(
+                imported.hamiltonian.overlap.toarray(), s_dense, atol=0.0
+            )
+            self.assertEqual(
+                imported.metadata["qalc_export"]["source_bundle_metadata"]["provider"],
+                "NumPy NPZ",
+            )
+
+    def test_export_sparse_npz_and_matrix_market_round_trip_h_and_s(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "source.npz"
+            bundle = root / "source.qalc"
+            h_dense = np.asarray(
+                [[2.0, 0.2, 0.0], [0.2, 3.0, -0.1], [0.0, -0.1, 4.0]],
+                dtype=np.float64,
+            )
+            s_dense = np.asarray(
+                [[1.0, 0.03, 0.0], [0.03, 1.1, 0.02], [0.0, 0.02, 1.2]],
+                dtype=np.float64,
+            )
+            np.savez(source, H=h_dense, S=s_dense)
+            with contextlib.redirect_stdout(io.StringIO()):
+                import_code = qalc_cli.main([
+                    "import", "--provider", "matrix",
+                    "--input", str(source), "--output", str(bundle),
+                ])
+            self.assertEqual(import_code, 0)
+
+            from scipy import sparse as scipy_sparse
+
+            for matrix_format, suffix in (
+                ("scipy_sparse_npz", ".npz"),
+                ("matrix_market", ".mtx"),
+            ):
+                with self.subTest(matrix_format=matrix_format):
+                    h_path = root / f"{matrix_format}-H{suffix}"
+                    s_path = root / f"{matrix_format}-S{suffix}"
+                    imported_bundle = root / f"{matrix_format}-round-trip.qalc"
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        export_code = qalc_cli.main([
+                            "export", str(bundle),
+                            "--matrix-format", matrix_format,
+                            "--output", str(h_path),
+                            "--overlap-output", str(s_path),
+                        ])
+                    self.assertEqual(export_code, 0)
+                    self.assertTrue(h_path.exists())
+                    self.assertTrue(s_path.exists())
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        import_code = qalc_cli.main([
+                            "import", "--provider", "matrix",
+                            "--matrix-format", matrix_format,
+                            "--input", str(h_path),
+                            "--overlap-input", str(s_path),
+                            "--output", str(imported_bundle),
+                        ])
+                    self.assertEqual(import_code, 0)
+                    result = load_model_bundle(imported_bundle)
+                    np.testing.assert_allclose(
+                        result.hamiltonian.assemble(format="dense"), h_dense, atol=0.0
+                    )
+                    np.testing.assert_allclose(
+                        result.hamiltonian.overlap.toarray(), s_dense, atol=0.0
+                    )
+
+    def test_export_guards_against_losing_overlap_and_dense_memory_overrun(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "source.npz"
+            bundle = root / "source.qalc"
+            sparse_output = root / "sparse-H.npz"
+            dense_output = root / "dense.npz"
+            np.savez(
+                source,
+                H=np.asarray([[1.0, 0.1], [0.1, 2.0]]),
+                S=np.asarray([[1.0, 0.02], [0.02, 1.0]]),
+            )
+            with contextlib.redirect_stdout(io.StringIO()):
+                import_code = qalc_cli.main([
+                    "import", "--provider", "matrix",
+                    "--input", str(source), "--output", str(bundle),
+                ])
+            self.assertEqual(import_code, 0)
+
+            errors = io.StringIO()
+            with contextlib.redirect_stderr(errors):
+                missing_overlap_code = qalc_cli.main([
+                    "export", str(bundle),
+                    "--matrix-format", "scipy_sparse_npz",
+                    "--output", str(sparse_output),
+                ])
+            self.assertEqual(missing_overlap_code, 2)
+            self.assertIn("--overlap-output", errors.getvalue())
+            self.assertFalse(sparse_output.exists())
+
+            errors = io.StringIO()
+            with contextlib.redirect_stderr(errors):
+                dense_code = qalc_cli.main([
+                    "export", str(bundle), "--matrix-format", "dense_npz",
+                    "--output", str(dense_output), "--max-dense-bytes", "1",
+                ])
+            self.assertEqual(dense_code, 2)
+            self.assertIn("exceeding --max-dense-bytes", errors.getvalue())
+            self.assertFalse(dense_output.exists())
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
