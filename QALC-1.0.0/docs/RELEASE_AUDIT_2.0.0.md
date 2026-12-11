@@ -7,11 +7,11 @@
 
 This document records the present evidence for the QALC 2.0.0 engineering gates. A passing CI run does not by itself approve a release. The package remains version 1.0.0 until the remaining scientific, interoperability and distribution questions are closed and a final release decision is made.
 
-**Current validation:** all twelve jobs passed in run 48473088743, including Ubuntu, Windows and macOS package-portability checks for dense NPZ, sparse SciPy NPZ and Matrix Market imports. Package version remains 1.0.0 and `.qalc` schema v2; this is a development checkpoint, not release approval.
+**Previously validated baseline:** all twelve jobs passed in run 48474431802 before the current matrix-export change. The current PR adds `qalc export` and three export regression-test methods; their CI validation is tracked separately and must pass before this audit is updated. Package version remains 1.0.0 and `.qalc` schema v2; this is a development checkpoint, not release approval.
 
 ## Executive result
 
-The QALC 2.0 interoperability layer includes Wannier90 HR/WSVEC and combined-TB, Kwant, PythTB 2.x, generic H/S matrices, a CLI, and portable model bundles with typed auxiliary arrays. Numeric Wannier90 HR/combined-TB, PythTB and finite Kwant source snapshots are reconstructable with matrix checks. The installed CLI now exposes `evaluate`: it solves stored finite/generalized matrices or reconstructs Wannier90/PythTB source models to evaluate new k-points, and reports unit/basis context plus eigenpair residual diagnostics. All nine jobs passed in [run 48329861781](https://github.com/AgentZarif/QALC/actions/runs/48329861781), including the Python 3.10–3.13 matrix, live Kwant/PythTB/Wannier90/WannierBerri and source/wheel packaging.
+The QALC 2.0 interoperability layer includes Wannier90 HR/WSVEC and combined-TB, Kwant, PythTB 2.x, generic H/S matrices, a CLI, and portable model bundles with typed auxiliary arrays. Numeric Wannier90 HR/combined-TB, PythTB and finite Kwant source snapshots are reconstructable with matrix checks. The installed CLI exposes `evaluate` and `export`: evaluate solves stored finite/generalized matrices or reconstructs Wannier90/PythTB source models at new k-points; export writes validated H/S matrices to dense NumPy NPZ, SciPy CSR NPZ, or Matrix Market coordinate files, with explicit overlap-output requirements for separate-file formats and an optional provenance sidecar. All nine jobs passed in [run 48329861781](https://github.com/AgentZarif/QALC/actions/runs/48329861781), including the Python 3.10–3.13 matrix, live Kwant/PythTB/Wannier90/WannierBerri and source/wheel packaging.
 
 The Python 3.13 regression log reports **383 tests run, 15 skipped**. Those optional upstream-specific checks are executed in dedicated live jobs; the Kwant job runs four methods, including reconstruction of a finite graph with nonuniform site orbital counts. The PythTB job runs seven methods, including reconstruction for periodic, finite, mixed-geometry, spinful, parameterized, CLI-bundle and position-assumption cases. The WannierBerri job adds Fe/Te spectral and position-operator comparisons plus the real Te bundle round trip. The package-build job installs both source and wheel distributions in isolated environments and smoke-tests the installed `qalc` command outside the source tree.
 
@@ -102,6 +102,17 @@ The installed `qalc` command exposes `models`, `run`, `serve`, `import`, `inspec
 ## Wannier90 overlap interpretation
 
 The official Wannier90 methodology forms Wannier functions from Bloch states using a unitary `U(k)` transformation. The standard `seedname_hr.dat` therefore supplies Hamiltonian matrix elements in the Wannier-function basis; the QALC importer treats it as an ordinary Hermitian eigenproblem and does not attach a separate overlap matrix. The documented `seedname.mmn` contains overlaps between cell-periodic Bloch states at neighboring k-points for the Wannierization procedure, while `seedname.r.dat` contains position-operator matrix elements. Neither is a generalized-eigenproblem `S(k)` matrix, and the official file-format reference does not document a `seedname_sr.dat` output. See [Wannier90 methodology](https://wannier90.readthedocs.io/en/latest/user_guide/wannier90/methodology/), [files](https://wannier90.readthedocs.io/en/latest/user_guide/wannier90/files/) and [post-processing](https://wannier90.readthedocs.io/en/latest/user_guide/wannier90/postproc/). The unit-level and live silicon-reference tests also assert that the imported HR Hamiltonian carries no separate overlap matrix; all eight jobs passed in [run 47773260966](https://github.com/AgentZarif/QALC/actions/runs/47773260966), with 337 Python 3.13 tests (8 optional skips) and the reference residuals unchanged.
+
+## Matrix export development status
+
+The current draft adds `qalc export bundle.qalc` for:
+- Dense NumPy NPZ with H and optional S together in one file.
+- SciPy sparse CSR NPZ H and optional S as separate files.
+- Matrix Market coordinate H and optional S as separate files.
+
+For separate-file formats, a generalized bundle cannot be exported unless `--overlap-output` is provided. Dense conversion has a pre-allocation byte budget. Output files are staged before replacement, and existing files require `--overwrite`. An optional JSON sidecar retains source metadata and reports auxiliary arrays that are not exported. Generic matrix files do not retain source-model snapshots, geometry or provider-specific observables; the original `.qalc` bundle remains the authoritative artifact.
+
+The draft adds three CLI regression-test methods covering dense H/S and metadata-sidecar round trips, sparse NPZ/Matrix Market H/S round trips, overlap-loss prevention and dense allocation limits. These changes remain subject to the latest GitHub Actions result and are not yet release-validated.
 
 ## Remaining release blockers and limitations
 
