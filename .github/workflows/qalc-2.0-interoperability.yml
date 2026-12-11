@@ -153,6 +153,7 @@ jobs:
           qalc import --help
           qalc inspect --help
           qalc evaluate --help
+          qalc export --help
           python -c "import qalc_bundle, qalc_cli, qalc_hamiltonian, qalc_integrations; print('Installed wheel imports passed')"
           python -c "import numpy as np; np.savez('portable-smoke.npz', H=np.asarray([[1.0, 0.25], [0.25, 2.0]], dtype=np.float64))"
           qalc import --provider matrix --input portable-smoke.npz --output portable-smoke.qalc
@@ -166,6 +167,18 @@ jobs:
           qalc import --provider matrix --matrix-format matrix_market --input portable-mtx-h.mtx --overlap-input portable-mtx-s.mtx --output portable-mtx.qalc
           qalc evaluate portable-mtx.qalc --eigenpairs 2 --output portable-mtx.json
           python -c "import json; p=json.load(open('portable-mtx.json', encoding='utf-8')); assert p['status']=='evaluated' and p['generalized_eigenproblem'] is True and len(p['eigensolver']['eigenvalues'])==2; print('Wheel Matrix Market H/S round trip passed')"
+          qalc export portable-smoke.qalc --matrix-format dense_npz --output portable-export-dense.npz
+          qalc import --provider matrix --input portable-export-dense.npz --output portable-export-dense.qalc
+          qalc evaluate portable-export-dense.qalc --eigenpairs 2 --output portable-export-dense.json
+          python -c "import json; p=json.load(open('portable-export-dense.json', encoding='utf-8')); assert p['status']=='evaluated' and p['dimension']==2; print('Wheel dense export/re-import passed')"
+          qalc export portable-sparse.qalc --matrix-format scipy_sparse_npz --output portable-export-sparse-h.npz --overlap-output portable-export-sparse-s.npz --metadata-output portable-export-provenance.json
+          qalc import --provider matrix --matrix-format scipy_sparse_npz --input portable-export-sparse-h.npz --overlap-input portable-export-sparse-s.npz --metadata portable-export-provenance.json --output portable-export-sparse.qalc
+          qalc evaluate portable-export-sparse.qalc --eigenpairs 2 --output portable-export-sparse.json
+          python -c "import json; p=json.load(open('portable-export-sparse.json', encoding='utf-8')); assert p['status']=='evaluated' and p['generalized_eigenproblem'] is True; print('Wheel sparse H/S export/re-import passed')"
+          qalc export portable-mtx.qalc --matrix-format matrix_market --output portable-export-mtx-h.mtx --overlap-output portable-export-mtx-s.mtx
+          qalc import --provider matrix --matrix-format matrix_market --input portable-export-mtx-h.mtx --overlap-input portable-export-mtx-s.mtx --output portable-export-mtx.qalc
+          qalc evaluate portable-export-mtx.qalc --eigenpairs 2 --output portable-export-mtx.json
+          python -c "import json; p=json.load(open('portable-export-mtx.json', encoding='utf-8')); assert p['status']=='evaluated' and p['generalized_eigenproblem'] is True; print('Wheel Matrix Market H/S export/re-import passed')"
       - name: Install the source distribution
         run: |
           python -c "import glob, subprocess, sys; sdists=glob.glob('dist/*.tar.gz'); assert len(sdists)==1; subprocess.check_call([sys.executable, '-m', 'pip', 'install', '--force-reinstall', '--no-deps', sdists[0]])"
@@ -179,6 +192,10 @@ jobs:
           python -c "import json; p=json.load(open('portable-sparse-sdist.json', encoding='utf-8')); assert p['status']=='evaluated' and p['generalized_eigenproblem'] is True and len(p['eigensolver']['eigenvalues'])==2; print('Source-distribution sparse H/S round trip passed')"
           qalc evaluate portable-mtx.qalc --eigenpairs 2 --output portable-mtx-sdist.json
           python -c "import json; p=json.load(open('portable-mtx-sdist.json', encoding='utf-8')); assert p['status']=='evaluated' and p['generalized_eigenproblem'] is True and len(p['eigensolver']['eigenvalues'])==2; print('Source-distribution Matrix Market round trip passed')"
+          qalc export portable-sparse.qalc --matrix-format scipy_sparse_npz --output portable-sdist-export-h.npz --overlap-output portable-sdist-export-s.npz
+          qalc import --provider matrix --matrix-format scipy_sparse_npz --input portable-sdist-export-h.npz --overlap-input portable-sdist-export-s.npz --output portable-sdist-export.qalc
+          qalc evaluate portable-sdist-export.qalc --eigenpairs 2 --output portable-sdist-export.json
+          python -c "import json; p=json.load(open('portable-sdist-export.json', encoding='utf-8')); assert p['status']=='evaluated' and p['generalized_eigenproblem'] is True; print('Source-distribution sparse export/re-import passed')"
 
   live-pythtb:
     runs-on: ubuntu-latest
