@@ -229,6 +229,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="optional JSON provenance sidecar (auxiliary arrays remain in the .qalc bundle)",
     )
     export.add_argument(
+        "--max-uncompressed-bytes",
+        type=int,
+        default=256 * 1024 * 1024,
+        help="maximum expanded archive size accepted when loading the bundle",
+    )
+    export.add_argument(
         "--max-dense-bytes",
         type=int,
         default=512 * 1024 * 1024,
