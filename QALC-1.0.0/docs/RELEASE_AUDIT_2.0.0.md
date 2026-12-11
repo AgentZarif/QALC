@@ -7,7 +7,7 @@
 
 This document records the present evidence for the QALC 2.0.0 engineering gates. A passing CI run does not by itself approve a release. The package remains version 1.0.0 until the remaining scientific, interoperability and distribution questions are closed and a final release decision is made.
 
-**Current development validation:** all twelve jobs passed in [run 48806533267](https://github.com/AgentZarif/QALC/actions/runs/48806533267), including 386 tests on each Python 3.10–3.13 job, live upstream providers, package build, and matrix import/export portability checks on Ubuntu, Windows and macOS. Complex sparse NPZ and Matrix Market H/S import/export fixtures passed. A follow-up test-only commit adds complex dense-NPZ export coverage; all four Python suites and 10 additional jobs have passed in [run 48806593046](https://github.com/AgentZarif/QALC/actions/runs/48806593046), while its macOS job remains queued. The preceding successful cross-platform run validates the unchanged production code. Package version remains 1.0.0 and `.qalc` schema v2; this is a development checkpoint, not release approval.
+**Current development validation:** all twelve jobs passed on the latest branch head in [run 48807700564](https://github.com/AgentZarif/QALC/actions/runs/48807700564). Each Python 3.10–3.13 suite ran 386 tests (15 optional upstream skips); all live provider checks passed; and package build plus Ubuntu, Windows and macOS export portability checks passed. Complex Hermitian H and positive-definite complex S are covered in dense NPZ, sparse NPZ and Matrix Market round trips. Package version remains 1.0.0 and `.qalc` schema v2; this is a development checkpoint, not release approval.
 
 ## Executive result
 
@@ -112,7 +112,7 @@ The current draft adds `qalc export bundle.qalc` for:
 
 For separate-file formats, a generalized bundle cannot be exported unless `--overlap-output` is provided. Dense conversion has a pre-allocation byte budget. Output files are staged before replacement, and existing files require `--overwrite`. An optional JSON sidecar retains source metadata and reports auxiliary arrays that are not exported. Generic matrix files do not retain source-model snapshots, geometry or provider-specific observables; the original `.qalc` bundle remains the authoritative artifact.
 
-The draft adds three CLI regression-test methods covering dense H/S and metadata-sidecar round trips, sparse NPZ/Matrix Market H/S round trips, overlap-loss prevention and dense allocation limits. Complex Hermitian H and positive-definite complex S are included in the Matrix Market import and sparse NPZ/Matrix Market export tests; a complex dense-NPZ fixture was added separately. Full 12/12 cross-platform validation is recorded in run 48806533267. The subsequent dense-complex-only test update passes all four Python suites in run 48806593046; its macOS portability job remains queued.
+The draft adds three CLI regression-test methods covering dense H/S and metadata-sidecar round trips, sparse NPZ/Matrix Market H/S round trips, overlap-loss prevention and dense allocation limits. Complex Hermitian H and positive-definite complex S are included in dense NPZ, sparse NPZ and Matrix Market tests. The full current branch is validated by the 12/12 successful run 48807700564.
 
 ## Remaining release blockers and limitations
 
