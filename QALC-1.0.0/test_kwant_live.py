@@ -17,7 +17,7 @@ import numpy as np
 
 import qalc_cli
 from qalc_bundle import load_model_bundle
-from qalc_integrations import from_kwant
+from qalc_integrations import from_kwant, reconstruct_kwant_system
 
 
 KWANT_AVAILABLE = importlib.util.find_spec("kwant") is not None
@@ -48,9 +48,14 @@ class LiveKwantIntegrationTests(unittest.TestCase):
         self.assertTrue(imported.validation.valid)
         self.assertEqual(imported.metadata["provider"], "Kwant")
         self.assertEqual(imported.metadata["orbitals_per_site"], [1, 1])
+        self.assertEqual(imported.metadata["source_model_snapshot"]["status"], "serialized")
         np.testing.assert_allclose(actual_matrix, expected_matrix, atol=1e-13)
         np.testing.assert_allclose(actual_spectrum, expected_spectrum, atol=1e-12)
         self.assertEqual(imported.hamiltonian.dimension, 2)
+
+        reconstructed = reconstruct_kwant_system(imported)
+        rebuilt_matrix = reconstructed.hamiltonian_submatrix(sparse=True).toarray()
+        np.testing.assert_allclose(rebuilt_matrix, expected_matrix, atol=1e-13)
 
     def test_cli_imports_real_finalized_system_from_factory(self) -> None:
         import kwant
@@ -78,12 +83,46 @@ class LiveKwantIntegrationTests(unittest.TestCase):
 
         self.assertEqual(imported.metadata["provider"], "Kwant")
         self.assertEqual(imported.metadata["orbitals_per_site"], [1, 1])
+        self.assertEqual(imported.metadata["source_model_snapshot"]["status"], "serialized")
+        rebuilt = reconstruct_kwant_system(imported)
+        rebuilt_matrix = rebuilt.hamiltonian_submatrix(sparse=True).toarray()
         np.testing.assert_allclose(
             imported.hamiltonian.assemble(format="dense"),
             expected,
             atol=1e-13,
         )
+        np.testing.assert_allclose(rebuilt_matrix, expected, atol=1e-13)
 
+
+    def test_reconstructs_nonuniform_orbital_counts_and_site_geometry(self) -> None:
+        import kwant
+
+        lattice = kwant.lattice.general(
+            [[1.0]],
+            [[0.0], [0.4]],
+            norbs=[1, 2],
+        )
+        left, right = lattice.sublattices
+        builder = kwant.Builder()
+        builder[left(0)] = np.asarray([[0.15]])
+        builder[right(0)] = np.asarray(
+            [[0.2, 0.05j], [-0.05j, -0.1]],
+            dtype=np.complex128,
+        )
+        builder[left(0), right(0)] = np.asarray(
+            [[-0.6, 0.25j]],
+            dtype=np.complex128,
+        )
+        finalized = builder.finalized()
+
+        imported = from_kwant(finalized)
+        self.assertTrue(imported.validation.valid)
+        self.assertEqual(imported.metadata["orbitals_per_site"], [1, 2])
+        self.assertEqual(imported.metadata["source_model_snapshot"]["status"], "serialized")
+        reconstructed = reconstruct_kwant_system(imported)
+        expected = imported.hamiltonian.assemble(format="dense")
+        actual = reconstructed.hamiltonian_submatrix(sparse=True).toarray()
+        np.testing.assert_allclose(actual, expected, atol=1e-13)
 
     def test_real_kwant_multi_orbital_site_layout_is_retained(self) -> None:
         import kwant
@@ -106,6 +145,16 @@ class LiveKwantIntegrationTests(unittest.TestCase):
         self.assertEqual(
             imported.hamiltonian.assemble().shape,
             (4, 4),
+        )
+        reconstructed = reconstruct_kwant_system(imported)
+        self.assertEqual(
+            reconstructed.hamiltonian_submatrix(sparse=True).shape,
+            (4, 4),
+        )
+        np.testing.assert_allclose(
+            reconstructed.hamiltonian_submatrix(sparse=True).toarray(),
+            imported.hamiltonian.assemble(format="dense"),
+            atol=1e-13,
         )
 
 

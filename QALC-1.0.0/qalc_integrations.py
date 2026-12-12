@@ -312,10 +312,48 @@ class Wannier90HR:
         matrix = self.bloch_hamiltonian(k_point)
         k = np.asarray(k_point, dtype=np.float64)
         model_name = name or "Wannier90 Bloch Hamiltonian"
+        source_snapshot = {
+            "format": "qalc-wannier90-hr",
+            "version": 1,
+            "status": "serialized",
+            "num_wann": self.num_wann,
+            "nrpts": self.nrpts,
+            "r_vectors_array": "wannier90_hr_r_vectors",
+            "degeneracies_array": "wannier90_hr_degeneracies",
+            "hopping_matrices_array": "wannier90_hr_hopping_matrices",
+            "wsvec_shift_vectors_array": (
+                "wannier90_hr_wsvec_shift_vectors"
+                if self._wsvec_shift_array is not None else None
+            ),
+            "wsvec_shift_counts_array": (
+                "wannier90_hr_wsvec_shift_counts"
+                if self._wsvec_shift_counts is not None else None
+            ),
+            "ws_distance_enabled": self.ws_distance_enabled,
+            "wsvec_already_applied": self.wsvec_already_applied,
+            "wsvec_file_supplied": self.wsvec_supplied,
+            "wsvec_source_path": self.wsvec_source_path,
+            "source_path": self.source_path,
+            "fourier_convention": (
+                "per-(R,m,n) average over exp(+2 pi i k.(R+T)) / "
+                "(ndegen(R) * number_of_WS_shifts)" if self.wsvec_shifts is not None
+                else "sum_R exp(+2 pi i k.R) H(R) / ndegen(R)"
+            ),
+        }
+        source_arrays = {
+            "wannier90_hr_r_vectors": self.r_vectors,
+            "wannier90_hr_degeneracies": self.degeneracies,
+            "wannier90_hr_hopping_matrices": self.hopping_matrices,
+        }
+        if self._wsvec_shift_array is not None and self._wsvec_shift_counts is not None:
+            source_arrays["wannier90_hr_wsvec_shift_vectors"] = self._wsvec_shift_array
+            source_arrays["wannier90_hr_wsvec_shift_counts"] = self._wsvec_shift_counts
+
         metadata = {
             "provider": "Wannier90",
             "source_path": self.source_path,
             "source_format": "seedname_hr.dat",
+            "source_model_snapshot": source_snapshot,
             "num_wann": self.num_wann,
             "nrpts": self.nrpts,
             "k_point_reduced": [float(x) for x in k],
@@ -339,6 +377,7 @@ class Wannier90HR:
             name=model_name,
             metadata=metadata,
             tolerance=float(hermiticity_tolerance),
+            auxiliary_arrays=source_arrays,
         )
 
 
@@ -547,6 +586,7 @@ def _wrap_external_matrix(
     metadata: Mapping[str, Any],
     tolerance: float,
     overlap: Any = None,
+    auxiliary_arrays: Mapping[str, Any] | None = None,
 ) -> ImportedHamiltonian:
     """Convert a dense/sparse matrix to QALC and require a valid Hermitian model."""
     try:
@@ -572,6 +612,7 @@ def _wrap_external_matrix(
         hamiltonian=model,
         metadata=clean_metadata,
         validation=report,
+        auxiliary_arrays={} if auxiliary_arrays is None else dict(auxiliary_arrays),
     )
 
 
@@ -1477,6 +1518,638 @@ def _extract_pythtb_geometry(model: Any) -> dict[str, Any]:
     return geometry
 
 
+def reconstruct_wannier90_hr(
+    imported: ImportedHamiltonian,
+    *,
+    tolerance: float = 1.0e-10,
+) -> Wannier90HR:
+    """Reconstruct a real-space Wannier90 HR model from a QALC import bundle.
+
+    The restored model can evaluate H(k) at new reduced-coordinate k-points.
+    The returned object uses the saved real-space matrix elements and, when
+    present, their per-element WSVEC translation data.
+    """
+    if not isinstance(imported, ImportedHamiltonian):
+        raise TypeError("imported must be an ImportedHamiltonian")
+    if imported.metadata.get("provider") != "Wannier90":
+        raise IntegrationError("imported model provider must be Wannier90")
+    try:
+        threshold = float(tolerance)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise IntegrationError("tolerance must be finite and non-negative") from exc
+    if not math.isfinite(threshold) or threshold < 0.0:
+        raise IntegrationError("tolerance must be finite and non-negative")
+
+    snapshot = imported.metadata.get("source_model_snapshot")
+    if (
+        not isinstance(snapshot, Mapping)
+        or snapshot.get("format") != "qalc-wannier90-hr"
+        or snapshot.get("version") != 1
+        or snapshot.get("status") != "serialized"
+    ):
+        raise IntegrationError(
+            "this Wannier90 import does not contain a complete real-space HR snapshot"
+        )
+    try:
+        num_wann = snapshot["num_wann"]
+        nrpts = snapshot["nrpts"]
+        if (
+            isinstance(num_wann, bool)
+            or not isinstance(num_wann, int)
+            or num_wann < 1
+            or isinstance(nrpts, bool)
+            or not isinstance(nrpts, int)
+            or nrpts < 1
+        ):
+            raise IntegrationError("Wannier90 snapshot dimensions must be positive integers")
+
+        def required_array(key: str, *, ndim: int, shape: tuple[int, ...] | None = None):
+            name = snapshot.get(key)
+            if not isinstance(name, str) or name not in imported.auxiliary_arrays:
+                raise IntegrationError(f"Wannier90 snapshot array {key!r} is missing")
+            array = np.asarray(imported.auxiliary_arrays[name])
+            if array.ndim != ndim or (shape is not None and array.shape != shape):
+                raise IntegrationError(f"Wannier90 snapshot array {key!r} has an invalid shape")
+            return array
+
+        r_vectors = required_array(
+            "r_vectors_array", ndim=2, shape=(nrpts, 3)
+        )
+        degeneracies = required_array(
+            "degeneracies_array", ndim=1, shape=(nrpts,)
+        )
+        hopping_matrices = required_array(
+            "hopping_matrices_array",
+            ndim=3,
+            shape=(nrpts, num_wann, num_wann),
+        )
+        if not np.issubdtype(r_vectors.dtype, np.integer):
+            raise IntegrationError("Wannier90 snapshot R vectors must be integers")
+        if not np.issubdtype(degeneracies.dtype, np.integer):
+            raise IntegrationError("Wannier90 snapshot degeneracies must be integers")
+        if not np.all(np.isfinite(hopping_matrices.real)) or not np.all(
+            np.isfinite(hopping_matrices.imag)
+        ):
+            raise IntegrationError("Wannier90 snapshot hopping data must be finite")
+
+        shift_vectors_key = snapshot.get("wsvec_shift_vectors_array")
+        shift_counts_key = snapshot.get("wsvec_shift_counts_array")
+        if (shift_vectors_key is None) != (shift_counts_key is None):
+            raise IntegrationError("Wannier90 snapshot WSVEC vector/count arrays must be paired")
+        wsvec_shifts = None
+        if shift_vectors_key is not None:
+            if not isinstance(shift_vectors_key, str) or not isinstance(
+                shift_counts_key, str
+            ):
+                raise IntegrationError("Wannier90 snapshot WSVEC array names are invalid")
+            if (
+                shift_vectors_key not in imported.auxiliary_arrays
+                or shift_counts_key not in imported.auxiliary_arrays
+            ):
+                raise IntegrationError("Wannier90 snapshot WSVEC arrays are missing")
+            shift_vectors = np.asarray(imported.auxiliary_arrays[shift_vectors_key])
+            shift_counts = np.asarray(imported.auxiliary_arrays[shift_counts_key])
+            if (
+                shift_vectors.ndim != 5
+                or shift_vectors.shape[:3] != (nrpts, num_wann, num_wann)
+                or shift_vectors.shape[4] != 3
+                or shift_vectors.shape[3] < 1
+                or shift_vectors.shape[3] > 8
+                or shift_counts.shape != (nrpts, num_wann, num_wann)
+                or not np.issubdtype(shift_vectors.dtype, np.integer)
+                or not np.issubdtype(shift_counts.dtype, np.integer)
+                or np.any(shift_counts < 1)
+                or np.any(shift_counts > 8)
+                or np.any(shift_counts > shift_vectors.shape[3])
+            ):
+                raise IntegrationError("Wannier90 snapshot WSVEC arrays have invalid shapes or counts")
+            if sum(int(value) for value in shift_counts.flat) > 1_000_000:
+                raise IntegrationError(
+                    "Wannier90 snapshot WSVEC total shift count exceeds 1000000"
+                )
+            groups: list[tuple[tuple[int, int, int], ...]] = []
+            for ir in range(nrpts):
+                for m in range(num_wann):
+                    for n in range(num_wann):
+                        count = int(shift_counts[ir, m, n])
+                        group = tuple(
+                            tuple(int(value) for value in shift_vectors[ir, m, n, ishift])
+                            for ishift in range(count)
+                        )
+                        groups.append(group)
+            wsvec_shifts = tuple(groups)
+
+        already_applied = snapshot.get("wsvec_already_applied", False)
+        wsvec_supplied = snapshot.get("wsvec_file_supplied", False)
+        ws_distance_enabled = snapshot.get("ws_distance_enabled")
+        if not isinstance(already_applied, bool) or not isinstance(wsvec_supplied, bool):
+            raise IntegrationError("Wannier90 WSVEC snapshot flags must be boolean")
+        if ws_distance_enabled is not None and not isinstance(ws_distance_enabled, bool):
+            raise IntegrationError("Wannier90 WS-distance snapshot flag must be boolean or None")
+        if already_applied and wsvec_shifts is not None:
+            raise IntegrationError("pre-applied Wannier90 WSVEC data must not include shift arrays")
+
+        restored = Wannier90HR(
+            num_wann=num_wann,
+            r_vectors=r_vectors,
+            degeneracies=degeneracies,
+            hopping_matrices=hopping_matrices,
+            source_path=snapshot.get("source_path"),
+            wsvec_shifts=wsvec_shifts,
+            ws_distance_enabled=ws_distance_enabled,
+            wsvec_already_applied=already_applied,
+            wsvec_source_path=snapshot.get("wsvec_source_path"),
+            wsvec_supplied=wsvec_supplied,
+        )
+    except IntegrationError:
+        raise
+    except (KeyError, TypeError, ValueError, OverflowError) as exc:
+        raise IntegrationError(f"invalid Wannier90 real-space snapshot: {exc}") from exc
+
+    k_point = imported.metadata.get("k_point_reduced")
+    try:
+        if k_point is None:
+            raise IntegrationError("Wannier90 import metadata does not record its selected k-point")
+        reconstructed_matrix = restored.bloch_hamiltonian(k_point)
+        stored_matrix = imported.hamiltonian.assemble(format="dense")
+    except IntegrationError:
+        raise
+    except Exception as exc:
+        raise IntegrationError(f"could not verify reconstructed Wannier90 HR model: {exc}") from exc
+    if reconstructed_matrix.shape != stored_matrix.shape or not np.allclose(
+        reconstructed_matrix,
+        stored_matrix,
+        rtol=threshold,
+        atol=threshold,
+    ):
+        difference = (
+            float(np.max(np.abs(reconstructed_matrix - stored_matrix)))
+            if reconstructed_matrix.shape == stored_matrix.shape
+            else math.inf
+        )
+        raise IntegrationError(
+            "reconstructed Wannier90 HR model does not reproduce the imported matrix "
+            f"(max_abs_difference={difference})"
+        )
+    return restored
+
+
+def reconstruct_wannier90_tb(
+    imported: ImportedHamiltonian,
+    *,
+    tolerance: float = 1.0e-10,
+) -> Wannier90TB:
+    """Reconstruct a combined Wannier90 TB model, including position operators."""
+    if not isinstance(imported, ImportedHamiltonian):
+        raise TypeError("imported must be an ImportedHamiltonian")
+    if imported.metadata.get("source_format") != "seedname_tb.dat":
+        raise IntegrationError("imported model source_format must be seedname_tb.dat")
+    hamiltonian = reconstruct_wannier90_hr(imported, tolerance=tolerance)
+    try:
+        lattice_raw = imported.metadata["lattice_vectors_cartesian_angstrom"]
+        lattice = np.asarray(lattice_raw, dtype=np.float64)
+        positions = np.asarray(
+            imported.auxiliary_arrays["position_operator_real_space_angstrom"],
+            dtype=np.complex128,
+        )
+        position_r = np.asarray(
+            imported.auxiliary_arrays["position_operator_r_vectors"]
+        )
+    except (KeyError, TypeError, ValueError, OverflowError) as exc:
+        raise IntegrationError(f"Wannier90 TB position/lattice snapshot is incomplete: {exc}") from exc
+
+    if (
+        lattice.shape != (3, 3)
+        or not np.all(np.isfinite(lattice))
+        or np.linalg.matrix_rank(lattice) != 3
+    ):
+        raise IntegrationError("Wannier90 TB lattice snapshot must be finite and invertible")
+    if (
+        not np.issubdtype(position_r.dtype, np.integer)
+        or position_r.shape != hamiltonian.r_vectors.shape
+        or not np.array_equal(position_r, hamiltonian.r_vectors)
+    ):
+        raise IntegrationError("Wannier90 TB position R vectors do not match the HR snapshot")
+    expected_position_shape = (
+        hamiltonian.nrpts, 3, hamiltonian.num_wann, hamiltonian.num_wann
+    )
+    if positions.shape != expected_position_shape or not (
+        np.all(np.isfinite(positions.real)) and np.all(np.isfinite(positions.imag))
+    ):
+        raise IntegrationError(
+            f"Wannier90 TB position array must have shape {expected_position_shape} and finite values"
+        )
+
+    if hamiltonian.wsvec_shifts is not None:
+        try:
+            saved_shifts = np.asarray(
+                imported.auxiliary_arrays["position_operator_wsvec_shifts"],
+                dtype=np.int64,
+            )
+            saved_counts = np.asarray(
+                imported.auxiliary_arrays["position_operator_wsvec_shift_counts"],
+                dtype=np.int64,
+            )
+        except (KeyError, TypeError, ValueError, OverflowError) as exc:
+            raise IntegrationError(f"Wannier90 TB position WSVEC arrays are missing: {exc}") from exc
+        if (
+            saved_shifts.shape != hamiltonian._wsvec_shift_array.shape
+            or saved_counts.shape != hamiltonian._wsvec_shift_counts.shape
+            or not np.array_equal(saved_shifts, hamiltonian._wsvec_shift_array)
+            or not np.array_equal(saved_counts, hamiltonian._wsvec_shift_counts)
+        ):
+            raise IntegrationError("Wannier90 TB position WSVEC arrays do not match the HR snapshot")
+    elif (
+        "position_operator_wsvec_shifts" in imported.auxiliary_arrays
+        or "position_operator_wsvec_shift_counts" in imported.auxiliary_arrays
+    ):
+        raise IntegrationError(
+            "Wannier90 TB position WSVEC arrays are present without HR WSVEC translation data"
+        )
+
+    return Wannier90TB(
+        hamiltonian=hamiltonian,
+        lattice_vectors_angstrom=lattice,
+        position_matrices_angstrom=positions,
+        source_path=imported.metadata.get("source_path"),
+    )
+
+
+def _pythtb_parameter_descriptors(value: Any) -> list[dict[str, Any]]:
+    """Return a JSON-safe summary of unresolved PythTB parameter providers."""
+    if value is None:
+        return []
+    try:
+        providers = list(value)
+    except TypeError:
+        return []
+    summaries: list[dict[str, Any]] = []
+    for provider in providers:
+        if not isinstance(provider, Mapping):
+            continue
+        item: dict[str, Any] = {}
+        for key in ("kind", "orbitals", "R", "names"):
+            if key not in provider:
+                continue
+            raw = provider[key]
+            if key == "names":
+                try:
+                    item[key] = [str(name) for name in raw]
+                except TypeError:
+                    item[key] = []
+            elif key == "orbitals":
+                if isinstance(raw, (tuple, list, np.ndarray)):
+                    item[key] = [int(x) for x in raw]
+                elif raw is not None:
+                    item[key] = int(raw)
+            elif key == "R":
+                item[key] = [int(x) for x in raw]
+            elif raw is not None:
+                item[key] = str(raw)
+        summaries.append(item)
+    return summaries
+
+
+def _snapshot_pythtb_source_model(
+    model: Any,
+    *,
+    parameters: Mapping[str, float],
+    geometry: Mapping[str, Any],
+) -> tuple[dict[str, Any], dict[str, NDArray[Any]]]:
+    """Capture numeric PythTB onsite/hopping data without serializing callables."""
+    def unavailable(reason: str, **extra: Any):
+        descriptor = {
+            "format": "qalc-pythtb-tbmodel",
+            "version": 1,
+            "status": "matrix_only",
+            "reason": reason,
+        }
+        descriptor.update(extra)
+        return descriptor, {}
+
+    try:
+        providers = getattr(model, "parameters")
+    except Exception:
+        return unavailable("PythTB parameter-provider metadata is not exposed")
+
+    source_model = model
+    provider_summary = _pythtb_parameter_descriptors(providers)
+    if provider_summary:
+        materializer = getattr(model, "with_parameters", None)
+        if not callable(materializer):
+            return unavailable(
+                "parameterized source model does not expose with_parameters",
+                unresolved_parameters=provider_summary,
+            )
+        try:
+            source_model = materializer(**dict(parameters))
+            remaining = getattr(source_model, "parameters")
+        except Exception as exc:
+            return unavailable(
+                f"could not materialize numeric source parameters: {exc}",
+                unresolved_parameters=provider_summary,
+            )
+        unresolved = _pythtb_parameter_descriptors(remaining)
+        if unresolved:
+            return unavailable(
+                "source model still has unresolved parameter providers",
+                unresolved_parameters=unresolved,
+            )
+
+    try:
+        onsite_raw = getattr(source_model, "onsite")
+        hoppings_raw = getattr(source_model, "hoppings")
+    except Exception as exc:
+        return unavailable(f"numeric onsite/hopping data are not accessible: {exc}")
+
+    position_diagonal = None
+    try:
+        position_diagonal = getattr(source_model, "assume_position_operator_diagonal")
+    except AttributeError:
+        pass
+    except Exception as exc:
+        return unavailable(f"could not read PythTB position-operator assumption: {exc}")
+    if position_diagonal is not None and not isinstance(position_diagonal, (bool, np.bool_)):
+        return unavailable("PythTB assume_position_operator_diagonal must be boolean")
+
+    spinful = geometry.get("spinful")
+    if spinful is None:
+        spin_components = geometry.get("spin_components")
+        if spin_components not in (1, 2):
+            return unavailable("PythTB spin layout is not exposed")
+        spinful = spin_components == 2
+    if not isinstance(spinful, (bool, np.bool_)):
+        return unavailable("PythTB spinful metadata is invalid")
+
+    orbital_positions = geometry.get("orbital_positions_reduced")
+    lattice_vectors = geometry.get("lattice_vectors_cartesian")
+    periodic_dirs = geometry.get("periodic_directions")
+    if orbital_positions is None or lattice_vectors is None or periodic_dirs is None:
+        return unavailable("PythTB lattice, orbital positions, or periodic directions are missing")
+
+    try:
+        orbitals = np.asarray(orbital_positions, dtype=np.float64)
+        lattice = np.asarray(lattice_vectors, dtype=np.float64)
+        periodic = [int(value) for value in periodic_dirs]
+        onsite = np.asarray(onsite_raw, dtype=np.complex128)
+    except (TypeError, ValueError, OverflowError) as exc:
+        return unavailable(f"PythTB source geometry or onsite data are not numeric: {exc}")
+
+    if (
+        orbitals.ndim != 2
+        or lattice.ndim != 2
+        or lattice.shape[0] != lattice.shape[1]
+        or orbitals.shape[1] != lattice.shape[0]
+        or not np.all(np.isfinite(orbitals))
+        or not np.all(np.isfinite(lattice))
+    ):
+        return unavailable("PythTB source geometry has inconsistent dimensions")
+    norb = int(orbitals.shape[0])
+    dim_r = int(lattice.shape[0])
+    dim_k = len(periodic)
+    if any(axis < 0 or axis >= dim_r for axis in periodic) or len(set(periodic)) != dim_k:
+        return unavailable("PythTB periodic-direction metadata is invalid")
+    expected_onsite_shape = (norb, 2, 2) if spinful else (norb,)
+    if onsite.shape != expected_onsite_shape or not (
+        np.all(np.isfinite(onsite.real)) and np.all(np.isfinite(onsite.imag))
+    ):
+        return unavailable(
+            f"PythTB onsite data have shape {onsite.shape}; expected {expected_onsite_shape}"
+        )
+
+    if not isinstance(hoppings_raw, (tuple, list)):
+        return unavailable("PythTB hoppings property is not a sequence")
+    amplitudes: list[Any] = []
+    orbital_pairs: list[tuple[int, int]] = []
+    lattice_vectors: list[list[int]] = []
+    for index, hopping in enumerate(hoppings_raw):
+        if not isinstance(hopping, Mapping):
+            return unavailable(f"PythTB hopping {index} is not a mapping")
+        try:
+            i_raw = hopping["from_orbital"]
+            j_raw = hopping["to_orbital"]
+            amplitude_raw = hopping["amplitude"]
+        except KeyError as exc:
+            return unavailable(f"PythTB hopping {index} is missing {exc.args[0]}")
+        if any(
+            isinstance(value, (bool, np.bool_))
+            or not isinstance(value, (int, np.integer))
+            for value in (i_raw, j_raw)
+        ):
+            return unavailable(f"PythTB hopping {index} has non-integer orbital indices")
+        i, j = int(i_raw), int(j_raw)
+        if not (0 <= i < norb and 0 <= j < norb):
+            return unavailable(f"PythTB hopping {index} has an out-of-range orbital index")
+        try:
+            amplitude = np.asarray(amplitude_raw, dtype=np.complex128)
+        except (TypeError, ValueError, OverflowError) as exc:
+            return unavailable(f"PythTB hopping {index} amplitude is not numeric: {exc}")
+        expected_amplitude_shape = (2, 2) if spinful else ()
+        if amplitude.shape != expected_amplitude_shape or not (
+            np.all(np.isfinite(amplitude.real)) and np.all(np.isfinite(amplitude.imag))
+        ):
+            return unavailable(
+                f"PythTB hopping {index} has unsupported amplitude shape {amplitude.shape}"
+            )
+        raw_vector = hopping.get("lattice_vector")
+        if raw_vector is None:
+            raw_vector = [0] * dim_r
+        try:
+            vector = np.asarray(raw_vector)
+        except (TypeError, ValueError, OverflowError):
+            return unavailable(f"PythTB hopping {index} has an invalid lattice vector")
+        if (
+            vector.shape != (dim_r,)
+            or not np.issubdtype(vector.dtype, np.integer)
+            or np.issubdtype(vector.dtype, np.bool_)
+        ):
+            return unavailable(
+                f"PythTB hopping {index} lattice vector must contain {dim_r} integers"
+            )
+        open_directions = [axis for axis in range(dim_r) if axis not in periodic]
+        if any(int(vector[axis]) != 0 for axis in open_directions):
+            return unavailable(
+                f"PythTB hopping {index} has a nonzero displacement along an open direction"
+            )
+        lattice_vectors.append([int(value) for value in vector])
+        amplitudes.append(amplitude if spinful else complex(amplitude.item()))
+        orbital_pairs.append((i, j))
+
+    arrays: dict[str, NDArray[Any]] = {
+        "pythtb_onsite_energies": np.asarray(onsite, dtype=np.complex128),
+    }
+    snapshot: dict[str, Any] = {
+        "format": "qalc-pythtb-tbmodel",
+        "version": 1,
+        "status": "serialized",
+        "spinful": bool(spinful),
+        "orbital_count": norb,
+        "periodic_dimension": dim_k,
+        "real_space_dimension": dim_r,
+        "hopping_count": len(orbital_pairs),
+        "onsite_array": "pythtb_onsite_energies",
+        "assume_position_operator_diagonal": position_diagonal,
+        "parameter_materialization": (
+            "numeric model after supplied scalar parameters; original symbolic/callable "
+            "providers are not serialized"
+        ),
+    }
+    if orbital_pairs:
+        arrays["pythtb_hopping_amplitudes"] = np.stack(amplitudes).astype(
+            np.complex128, copy=False
+        )
+        arrays["pythtb_hopping_orbitals"] = np.asarray(orbital_pairs, dtype=np.int64)
+        snapshot["hopping_amplitudes_array"] = "pythtb_hopping_amplitudes"
+        snapshot["hopping_orbitals_array"] = "pythtb_hopping_orbitals"
+        arrays["pythtb_hopping_lattice_vectors"] = np.asarray(
+            lattice_vectors, dtype=np.int64
+        )
+        snapshot["hopping_lattice_vectors_array"] = "pythtb_hopping_lattice_vectors"
+    else:
+        snapshot["hopping_amplitudes_array"] = None
+        snapshot["hopping_orbitals_array"] = None
+        snapshot["hopping_lattice_vectors_array"] = None
+    return snapshot, arrays
+
+
+def reconstruct_pythtb_model(
+    imported: ImportedHamiltonian,
+    *,
+    tolerance: float = 1.0e-10,
+):
+    """Reconstruct and verify a numeric PythTB 2.x model from a QALC import.
+
+    PythTB is imported only when called. The reconstructed object contains the
+    materialized numeric model; source callables and symbolic expressions are
+    intentionally not restored.
+    """
+    if not isinstance(imported, ImportedHamiltonian):
+        raise TypeError("imported must be an ImportedHamiltonian")
+    try:
+        threshold = float(tolerance)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise IntegrationError("tolerance must be finite and non-negative") from exc
+    if not math.isfinite(threshold) or threshold < 0.0:
+        raise IntegrationError("tolerance must be finite and non-negative")
+
+    snapshot = imported.metadata.get("source_model_snapshot")
+    if (
+        not isinstance(snapshot, Mapping)
+        or snapshot.get("format") != "qalc-pythtb-tbmodel"
+        or snapshot.get("version") != 1
+        or snapshot.get("status") != "serialized"
+    ):
+        raise IntegrationError(
+            "this import does not contain a complete numeric PythTB source-model snapshot"
+        )
+    geometry = imported.metadata.get("source_geometry")
+    if not isinstance(geometry, Mapping):
+        raise IntegrationError("PythTB source geometry is missing from import metadata")
+    try:
+        from pythtb import Lattice, TBModel
+    except ImportError as exc:
+        raise IntegrationError(
+            "reconstructing a PythTB source model requires the optional pythtb package"
+        ) from exc
+
+    try:
+        lattice = Lattice(
+            lat_vecs=geometry["lattice_vectors_cartesian"],
+            orb_vecs=geometry["orbital_positions_reduced"],
+            periodic_dirs=geometry["periodic_directions"],
+        )
+        model = TBModel(lattice=lattice, spinful=bool(snapshot["spinful"]))
+        position_diagonal = snapshot.get("assume_position_operator_diagonal")
+        if position_diagonal is not None:
+            if not isinstance(position_diagonal, bool):
+                raise IntegrationError(
+                    "PythTB position-operator assumption flag must be boolean or None"
+                )
+            model.assume_position_operator_diagonal = position_diagonal
+        onsite = np.asarray(
+            imported.auxiliary_arrays[snapshot["onsite_array"]],
+            dtype=np.complex128,
+        )
+        model.set_onsite(onsite, mode="set")
+
+        hopping_count = int(snapshot["hopping_count"])
+        if hopping_count:
+            amplitudes = np.asarray(
+                imported.auxiliary_arrays[snapshot["hopping_amplitudes_array"]],
+                dtype=np.complex128,
+            )
+            orbital_pairs = np.asarray(
+                imported.auxiliary_arrays[snapshot["hopping_orbitals_array"]],
+                dtype=np.int64,
+            )
+            dim_k = int(snapshot["periodic_dimension"])
+            dim_r = int(snapshot["real_space_dimension"])
+            vectors = np.asarray(
+                imported.auxiliary_arrays[snapshot["hopping_lattice_vectors_array"]],
+                dtype=np.int64,
+            )
+            if orbital_pairs.shape != (hopping_count, 2):
+                raise IntegrationError("PythTB hopping-orbital array has an invalid shape")
+            expected_amplitude_shape = (
+                (hopping_count, 2, 2) if snapshot["spinful"] else (hopping_count,)
+            )
+            if amplitudes.shape != expected_amplitude_shape:
+                raise IntegrationError("PythTB hopping-amplitude array has an invalid shape")
+            if vectors.shape != (hopping_count, dim_r):
+                raise IntegrationError("PythTB hopping-vector array has an invalid shape")
+            for index in range(hopping_count):
+                displacement = None if dim_k == 0 else vectors[index].tolist()
+                model.set_hop(
+                    amplitudes[index],
+                    int(orbital_pairs[index, 0]),
+                    int(orbital_pairs[index, 1]),
+                    displacement,
+                    mode="set",
+                )
+    except IntegrationError:
+        raise
+    except Exception as exc:
+        raise IntegrationError(f"could not reconstruct PythTB model from QALC data: {exc}") from exc
+
+    k_point = imported.metadata.get("k_point_reduced")
+    try:
+        if k_point is None:
+            reconstructed_matrix = np.asarray(
+                model.hamiltonian(flatten_spin_axis=True),
+                dtype=np.complex128,
+            )
+        else:
+            k = np.asarray(k_point, dtype=np.float64)
+            reconstructed_matrix = np.asarray(
+                model.hamiltonian(
+                    k_pts=k.reshape(1, -1),
+                    flatten_spin_axis=True,
+                )[0],
+                dtype=np.complex128,
+            )
+        stored_matrix = imported.hamiltonian.assemble(format="dense")
+    except Exception as exc:
+        raise IntegrationError(
+            f"could not verify reconstructed PythTB Hamiltonian: {exc}"
+        ) from exc
+    if reconstructed_matrix.shape != stored_matrix.shape or not np.allclose(
+        reconstructed_matrix,
+        stored_matrix,
+        rtol=threshold,
+        atol=threshold,
+    ):
+        difference = (
+            float(np.max(np.abs(reconstructed_matrix - stored_matrix)))
+            if reconstructed_matrix.shape == stored_matrix.shape
+            else math.inf
+        )
+        raise IntegrationError(
+            "reconstructed PythTB model does not reproduce the imported matrix "
+            f"(max_abs_difference={difference})"
+        )
+    return model
+
+
 def from_pythtb(
     model: Any,
     *,
@@ -1580,10 +2253,16 @@ def from_pythtb(
         raise IntegrationError("PythTB Hamiltonian contains non-finite values")
 
     source_geometry = _extract_pythtb_geometry(model)
+    source_snapshot, source_arrays = _snapshot_pythtb_source_model(
+        model,
+        parameters=clean_params,
+        geometry=source_geometry,
+    )
     metadata = {
         "provider": "PythTB",
         "source_type": type(model).__name__,
         "source_api": "TBModel.hamiltonian (PythTB 2.x)",
+        "source_model_snapshot": source_snapshot,
         "energy_unit": "defined by the source model; not inferred or converted",
         "basis_order": "PythTB orbital order; spin flattened into orbital indices",
         "bloch_convention": (
@@ -1606,7 +2285,303 @@ def from_pythtb(
         name=name,
         metadata=metadata,
         tolerance=tolerance,
+        auxiliary_arrays=source_arrays,
     )
+
+
+def _snapshot_kwant_finite_geometry(
+    system: Any,
+    orbital_counts: NDArray[np.int64],
+) -> tuple[dict[str, Any], dict[str, NDArray[Any]]]:
+    """Capture public finite-site positions for a matrix-reconstructable Kwant graph."""
+    def unavailable(reason: str) -> tuple[dict[str, Any], dict[str, NDArray[Any]]]:
+        return {
+            "format": "qalc-kwant-finite-graph",
+            "version": 1,
+            "status": "matrix_only",
+            "reason": reason,
+            "site_count": int(orbital_counts.size),
+        }, {}
+
+    try:
+        raw_sites = getattr(system, "sites")
+        sites = list(raw_sites() if callable(raw_sites) else raw_sites)
+    except Exception as exc:
+        return unavailable(f"finalized Kwant site list is not available: {exc}")
+
+    if len(sites) != int(orbital_counts.size) or not sites:
+        return unavailable(
+            "Kwant site list length does not match the imported orbital-count array"
+        )
+
+    positions: list[NDArray[np.float64]] = []
+    dimensions: set[int] = set()
+    family_names: list[str] = []
+    site_tags: list[str] = []
+    for index, site in enumerate(sites):
+        try:
+            position = np.asarray(site.pos, dtype=np.float64)
+        except Exception as exc:
+            return unavailable(f"Kwant site {index} has no readable numeric position: {exc}")
+        if (
+            position.ndim != 1
+            or position.size < 1
+            or not np.all(np.isfinite(position))
+        ):
+            return unavailable(f"Kwant site {index} position must be a finite non-empty vector")
+        dimensions.add(int(position.size))
+        positions.append(position)
+
+        try:
+            family = getattr(site, "family")
+            family_name = getattr(family, "name", None)
+            family_names.append(
+                str(family_name) if family_name is not None else type(family).__name__
+            )
+        except Exception:
+            family_names.append("unavailable")
+        try:
+            site_tags.append(repr(getattr(site, "tag")))
+        except Exception:
+            site_tags.append("unavailable")
+
+    if len(dimensions) != 1:
+        return unavailable("Kwant site positions have inconsistent real-space dimensions")
+    position_matrix = np.stack(positions, axis=0)
+    if not np.all(np.isfinite(position_matrix)):
+        return unavailable("Kwant site-position array contains non-finite values")
+
+    try:
+        leads = getattr(system, "leads")
+        lead_count = len(leads)
+    except AttributeError:
+        lead_count = None
+    except Exception:
+        lead_count = None
+
+    snapshot = {
+        "format": "qalc-kwant-finite-graph",
+        "version": 1,
+        "status": "serialized",
+        "site_count": len(sites),
+        "real_space_dimension": int(position_matrix.shape[1]),
+        "site_positions_array": "kwant_site_positions",
+        "source_site_family_names": family_names,
+        "source_site_tags_repr": site_tags,
+        "lead_count": lead_count,
+        "reconstruction_scope": (
+            "finite-region single-particle Hamiltonian and Cartesian site positions; "
+            "original site families, lattice generators, translational symmetries and "
+            "attached leads are not reconstructed"
+        ),
+        "position_unit": "defined by the source model; not inferred or converted",
+    }
+    return snapshot, {
+        "kwant_site_positions": np.asarray(position_matrix, dtype=np.float64),
+    }
+
+
+def reconstruct_kwant_system(
+    imported: ImportedHamiltonian,
+    *,
+    tolerance: float = 1.0e-10,
+):
+    """Rebuild a generic finite Kwant graph Hamiltonian from a QALC bundle.
+
+    This reconstructs the finite region's numeric onsite and hopping blocks and
+    public site positions. It does not recreate original site-family identity,
+    lattice generators, symmetry, attached leads, or executable model code.
+    """
+    if not isinstance(imported, ImportedHamiltonian):
+        raise TypeError("imported must be an ImportedHamiltonian")
+    if imported.metadata.get("provider") != "Kwant":
+        raise IntegrationError("imported model provider must be Kwant")
+    try:
+        threshold = float(tolerance)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise IntegrationError("tolerance must be finite and non-negative") from exc
+    if not math.isfinite(threshold) or threshold < 0.0:
+        raise IntegrationError("tolerance must be finite and non-negative")
+
+    snapshot = imported.metadata.get("source_model_snapshot")
+    if (
+        not isinstance(snapshot, Mapping)
+        or snapshot.get("format") != "qalc-kwant-finite-graph"
+        or snapshot.get("version") != 1
+        or snapshot.get("status") != "serialized"
+    ):
+        raise IntegrationError(
+            "this Kwant import does not contain a complete finite-site geometry snapshot"
+        )
+
+    array_name = snapshot.get("site_positions_array")
+    if not isinstance(array_name, str) or array_name not in imported.auxiliary_arrays:
+        raise IntegrationError("Kwant site-position auxiliary array is missing")
+    try:
+        positions = np.asarray(imported.auxiliary_arrays[array_name], dtype=np.float64)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise IntegrationError("Kwant site positions must be a numeric array") from exc
+
+    raw_counts = imported.metadata.get("orbitals_per_site")
+    if not isinstance(raw_counts, (tuple, list)) or not raw_counts:
+        raise IntegrationError("Kwant per-site orbital counts are missing")
+    if any(
+        isinstance(value, (bool, np.bool_))
+        or not isinstance(value, (int, np.integer))
+        or int(value) < 1
+        for value in raw_counts
+    ):
+        raise IntegrationError("Kwant per-site orbital counts must be positive integers")
+    counts = np.asarray(raw_counts, dtype=np.int64)
+    site_count = int(counts.size)
+    if (
+        positions.ndim != 2
+        or positions.shape[0] != site_count
+        or positions.shape[1] < 1
+        or not np.all(np.isfinite(positions))
+    ):
+        raise IntegrationError("Kwant site-position array has an invalid shape or values")
+    if snapshot.get("site_count") != site_count:
+        raise IntegrationError("Kwant snapshot site count conflicts with orbital metadata")
+
+    matrix = imported.hamiltonian.assemble(format="csr")
+    dimension = int(np.sum(counts))
+    if matrix.shape != (dimension, dimension):
+        raise IntegrationError("Kwant Hamiltonian dimension conflicts with site-orbital metadata")
+
+    try:
+        import kwant
+    except ImportError as exc:
+        raise IntegrationError(
+            "reconstructing a Kwant finite graph requires the optional kwant package"
+        ) from exc
+
+    real_space_dimension = int(positions.shape[1])
+    try:
+        lattice = kwant.lattice.general(
+            np.eye(real_space_dimension, dtype=np.float64),
+            positions,
+            norbs=counts.tolist() if site_count > 1 else int(counts[0]),
+            name="qalc_snapshot",
+        )
+        families = (
+            list(lattice.sublattices)
+            if hasattr(lattice, "sublattices")
+            else [lattice]
+        )
+        if len(families) != site_count:
+            raise IntegrationError("Kwant generated an unexpected number of site families")
+        sites = [
+            family(*([0] * real_space_dimension))
+            for family in families
+        ]
+        builder = kwant.Builder()
+        offsets = np.concatenate(([0], np.cumsum(counts, dtype=np.int64)))
+
+        for site_index, site in enumerate(sites):
+            start = int(offsets[site_index])
+            stop = int(offsets[site_index + 1])
+            onsite = matrix[start:stop, start:stop].toarray()
+            builder[site] = onsite
+
+        coordinate_to_site = np.repeat(
+            np.arange(site_count, dtype=np.int64),
+            counts,
+        )
+        coo = matrix.tocoo()
+        source_site = coordinate_to_site[coo.row]
+        target_site = coordinate_to_site[coo.col]
+        forward = source_site < target_site
+        pair_codes = np.unique(
+            source_site[forward] * site_count + target_site[forward]
+        )
+        for code in pair_codes:
+            left_site = int(code // site_count)
+            right_site = int(code % site_count)
+            selected = (
+                forward
+                & (source_site == left_site)
+                & (target_site == right_site)
+            )
+            block = np.zeros(
+                (int(counts[left_site]), int(counts[right_site])),
+                dtype=np.complex128,
+            )
+            block[
+                coo.row[selected] - int(offsets[left_site]),
+                coo.col[selected] - int(offsets[right_site]),
+            ] = coo.data[selected]
+            if np.any(block):
+                builder[sites[left_site], sites[right_site]] = block
+
+        finalized = builder.finalized()
+        rebuilt_matrix, rebuilt_to_norb, rebuilt_from_norb = (
+            finalized.hamiltonian_submatrix(sparse=True, return_norb=True)
+        )
+    except IntegrationError:
+        raise
+    except Exception as exc:
+        raise IntegrationError(f"could not reconstruct finite Kwant graph: {exc}") from exc
+
+    rebuilt_to = np.asarray(rebuilt_to_norb)
+    rebuilt_from = np.asarray(rebuilt_from_norb)
+    if (
+        not np.issubdtype(rebuilt_to.dtype, np.integer)
+        or not np.issubdtype(rebuilt_from.dtype, np.integer)
+        or not np.array_equal(rebuilt_to, rebuilt_from)
+    ):
+        raise IntegrationError("reconstructed Kwant system returned an inconsistent orbital layout")
+    rebuilt_to = np.asarray(rebuilt_to, dtype=np.int64)
+    if rebuilt_to.shape != (site_count,) or not np.array_equal(
+        np.sort(rebuilt_to), np.sort(counts)
+    ):
+        raise IntegrationError("reconstructed Kwant orbital counts do not match the source model")
+
+    try:
+        site_to_rebuilt_index = {
+            site: index for index, site in enumerate(finalized.sites)
+        }
+        rebuilt_offsets = np.concatenate(
+            ([0], np.cumsum(rebuilt_to, dtype=np.int64))
+        )
+        permutation_parts: list[NDArray[np.int64]] = []
+        for original_index, site in enumerate(sites):
+            rebuilt_index = site_to_rebuilt_index[site]
+            if int(rebuilt_to[rebuilt_index]) != int(counts[original_index]):
+                raise IntegrationError(
+                    "reconstructed Kwant site ordering has incompatible orbital counts"
+                )
+            permutation_parts.append(
+                np.arange(
+                    int(rebuilt_offsets[rebuilt_index]),
+                    int(rebuilt_offsets[rebuilt_index + 1]),
+                    dtype=np.int64,
+                )
+            )
+        permutation = np.concatenate(permutation_parts)
+    except IntegrationError:
+        raise
+    except Exception as exc:
+        raise IntegrationError(f"could not map reconstructed Kwant basis ordering: {exc}") from exc
+
+    reordered = rebuilt_matrix.tocsr()[permutation, :][:, permutation]
+    difference = (reordered - matrix).tocsr()
+    difference.eliminate_zeros()
+    absolute_error = (
+        float(np.max(np.abs(difference.data)))
+        if difference.nnz
+        else 0.0
+    )
+    scale = max(
+        1.0,
+        float(np.max(np.abs(matrix.data))) if matrix.nnz else 0.0,
+    )
+    if absolute_error > threshold * scale:
+        raise IntegrationError(
+            "reconstructed Kwant graph does not reproduce the imported Hamiltonian "
+            f"(relative_max_abs_error={absolute_error / scale})"
+        )
+    return finalized
 
 
 def from_kwant(
@@ -1678,14 +2653,25 @@ def from_kwant(
             "Kwant matrix shape does not match the imported site-orbital layout"
         )
 
+    source_snapshot, source_arrays = _snapshot_kwant_finite_geometry(
+        system,
+        to_norb,
+    )
     metadata = {
         "provider": "Kwant",
         "source_type": type(system).__name__,
         "energy_unit": "defined by the source model; not inferred or converted",
         "basis_order": "Kwant finalized-system site order; per-site orbital counts recorded",
         "orbitals_per_site": to_norb.tolist(),
-        "geometry": "not serialized by this adapter",
-        "boundary_conditions": "not inferred; remain those of the imported finalized system",
+        "geometry": (
+            "Cartesian site positions and source site labels are recorded when the "
+            "finalized system exposes them"
+        ),
+        "boundary_conditions": (
+            "snapshot reconstruction creates the finite-region graph Hamiltonian; "
+            "original leads and translational symmetries are not restored"
+        ),
+        "source_model_snapshot": source_snapshot,
         "parameters": {} if params is None else dict(params),
     }
     return _wrap_external_matrix(
@@ -1693,6 +2679,7 @@ def from_kwant(
         name=name,
         metadata=metadata,
         tolerance=float(hermiticity_tolerance),
+        auxiliary_arrays=source_arrays,
     )
 
 
@@ -1710,4 +2697,8 @@ __all__ = [
     "read_wannier90_tb",
     "read_wannier90_wsvec",
     "from_pythtb",
+    "reconstruct_pythtb_model",
+    "reconstruct_kwant_system",
+    "reconstruct_wannier90_hr",
+    "reconstruct_wannier90_tb",
 ]

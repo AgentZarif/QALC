@@ -46,11 +46,14 @@ jobs:
               "qalc_integrations.py",
               "qalc_bundle.py",
               "test_cli.py",
+              "test_tbmodels_live.py",
               "docs/CLI.md",
               "docs/ROADMAP_2.0.md",
               "examples/pythtb_cli_factory.py",
               "examples/kwant_cli_factory.py",
               "examples/numpy_matrix_cli_quickstart.py",
+              "examples/scipy_sparse_matrix_cli_quickstart.py",
+              "examples/matrix_market_cli_quickstart.py",
           }
           with tarfile.open(source_archives[0], "r:gz") as archive:
               members = {
@@ -92,6 +95,7 @@ jobs:
           /tmp/qalc-wheel-smoke/bin/qalc models --json
           /tmp/qalc-wheel-smoke/bin/qalc import --help
           /tmp/qalc-wheel-smoke/bin/qalc inspect --help
+          /tmp/qalc-wheel-smoke/bin/qalc evaluate --help
           /tmp/qalc-wheel-smoke/bin/python - <<'PY'
           import qalc_bundle
           import qalc_cli
@@ -107,6 +111,7 @@ jobs:
           /tmp/qalc-wheel-smoke/bin/qalc models --json
           /tmp/qalc-wheel-smoke/bin/qalc import --help
           /tmp/qalc-wheel-smoke/bin/qalc inspect --help
+          /tmp/qalc-wheel-smoke/bin/qalc evaluate --help
           /tmp/qalc-wheel-smoke/bin/python - <<'PY'
           import qalc_bundle
           import qalc_cli
@@ -114,6 +119,84 @@ jobs:
           import qalc_integrations
           print("Installed-sdist imports passed")
           PY
+
+  package-platform-smoke:
+    name: Package portability (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - windows-latest
+          - macos-latest
+    defaults:
+      run:
+        working-directory: QALC-1.0.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build source and wheel distributions
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build --sdist --wheel
+      - name: Verify archives and install the wheel
+        run: |
+          python -c "import glob, subprocess, sys; wheels=glob.glob('dist/*.whl'); sdists=glob.glob('dist/*.tar.gz'); assert len(wheels)==1 and len(sdists)==1, (wheels, sdists); subprocess.check_call([sys.executable, '-m', 'pip', 'install', wheels[0]])"
+      - name: Exercise installed wheel outside the source tree
+        working-directory: ${{ runner.temp }}
+        run: |
+          qalc --version
+          qalc --help
+          qalc import --help
+          qalc inspect --help
+          qalc evaluate --help
+          qalc export --help
+          python -c "import qalc_bundle, qalc_cli, qalc_hamiltonian, qalc_integrations; print('Installed wheel imports passed')"
+          python -c "import numpy as np; np.savez('portable-smoke.npz', H=np.asarray([[1.0, 0.25], [0.25, 2.0]], dtype=np.float64))"
+          qalc import --provider matrix --input portable-smoke.npz --output portable-smoke.qalc
+          qalc evaluate portable-smoke.qalc --eigenpairs 2 --output portable-smoke.json
+          python -c "import json; p=json.load(open('portable-smoke.json', encoding='utf-8')); assert p['status']=='evaluated' and p['dimension']==2 and len(p['eigensolver']['eigenvalues'])==2; print('Wheel bundle import/evaluate round trip passed')"
+          python -c "from scipy import sparse; sparse.save_npz('portable-sparse-h.npz', sparse.csr_matrix([[2.0, 0.2], [0.2, 3.0]])); sparse.save_npz('portable-sparse-s.npz', sparse.csc_matrix([[1.0, 0.03], [0.03, 1.1]]))"
+          qalc import --provider matrix --matrix-format scipy_sparse_npz --input portable-sparse-h.npz --overlap-input portable-sparse-s.npz --output portable-sparse.qalc
+          qalc evaluate portable-sparse.qalc --eigenpairs 2 --output portable-sparse.json
+          python -c "import json; p=json.load(open('portable-sparse.json', encoding='utf-8')); assert p['status']=='evaluated' and p['generalized_eigenproblem'] is True and len(p['eigensolver']['eigenvalues'])==2; print('Wheel sparse H/S import/evaluate round trip passed')"
+          python -c "import numpy as np; from scipy import sparse; from scipy.io import mmwrite; mmwrite('portable-mtx-h.mtx', sparse.coo_matrix(np.asarray([[2.0, 0.2], [0.2, 3.0]]))); mmwrite('portable-mtx-s.mtx', sparse.coo_matrix(np.asarray([[1.0, 0.03], [0.03, 1.1]])))"
+          qalc import --provider matrix --matrix-format matrix_market --input portable-mtx-h.mtx --overlap-input portable-mtx-s.mtx --output portable-mtx.qalc
+          qalc evaluate portable-mtx.qalc --eigenpairs 2 --output portable-mtx.json
+          python -c "import json; p=json.load(open('portable-mtx.json', encoding='utf-8')); assert p['status']=='evaluated' and p['generalized_eigenproblem'] is True and len(p['eigensolver']['eigenvalues'])==2; print('Wheel Matrix Market H/S round trip passed')"
+          qalc export portable-smoke.qalc --matrix-format dense_npz --output portable-export-dense.npz
+          qalc import --provider matrix --input portable-export-dense.npz --output portable-export-dense.qalc
+          qalc evaluate portable-export-dense.qalc --eigenpairs 2 --output portable-export-dense.json
+          python -c "import json; p=json.load(open('portable-export-dense.json', encoding='utf-8')); assert p['status']=='evaluated' and p['dimension']==2; print('Wheel dense export/re-import passed')"
+          qalc export portable-sparse.qalc --matrix-format scipy_sparse_npz --output portable-export-sparse-h.npz --overlap-output portable-export-sparse-s.npz --metadata-output portable-export-provenance.json
+          qalc import --provider matrix --matrix-format scipy_sparse_npz --input portable-export-sparse-h.npz --overlap-input portable-export-sparse-s.npz --metadata portable-export-provenance.json --output portable-export-sparse.qalc
+          qalc evaluate portable-export-sparse.qalc --eigenpairs 2 --output portable-export-sparse.json
+          python -c "import json; p=json.load(open('portable-export-sparse.json', encoding='utf-8')); assert p['status']=='evaluated' and p['generalized_eigenproblem'] is True; print('Wheel sparse H/S export/re-import passed')"
+          qalc export portable-mtx.qalc --matrix-format matrix_market --output portable-export-mtx-h.mtx --overlap-output portable-export-mtx-s.mtx
+          qalc import --provider matrix --matrix-format matrix_market --input portable-export-mtx-h.mtx --overlap-input portable-export-mtx-s.mtx --output portable-export-mtx.qalc
+          qalc evaluate portable-export-mtx.qalc --eigenpairs 2 --output portable-export-mtx.json
+          python -c "import json; p=json.load(open('portable-export-mtx.json', encoding='utf-8')); assert p['status']=='evaluated' and p['generalized_eigenproblem'] is True; print('Wheel Matrix Market H/S export/re-import passed')"
+      - name: Install the source distribution
+        run: |
+          python -c "import glob, subprocess, sys; sdists=glob.glob('dist/*.tar.gz'); assert len(sdists)==1; subprocess.check_call([sys.executable, '-m', 'pip', 'install', '--force-reinstall', '--no-deps', sdists[0]])"
+      - name: Smoke-test installed source distribution outside the source tree
+        working-directory: ${{ runner.temp }}
+        run: |
+          qalc --version
+          qalc evaluate portable-smoke.qalc --eigenpairs 2 --output portable-smoke-sdist.json
+          python -c "import json; p=json.load(open('portable-smoke-sdist.json', encoding='utf-8')); assert p['status']=='evaluated' and len(p['eigensolver']['eigenvalues'])==2; print('Source-distribution CLI round trip passed')"
+          qalc evaluate portable-sparse.qalc --eigenpairs 2 --output portable-sparse-sdist.json
+          python -c "import json; p=json.load(open('portable-sparse-sdist.json', encoding='utf-8')); assert p['status']=='evaluated' and p['generalized_eigenproblem'] is True and len(p['eigensolver']['eigenvalues'])==2; print('Source-distribution sparse H/S round trip passed')"
+          qalc evaluate portable-mtx.qalc --eigenpairs 2 --output portable-mtx-sdist.json
+          python -c "import json; p=json.load(open('portable-mtx-sdist.json', encoding='utf-8')); assert p['status']=='evaluated' and p['generalized_eigenproblem'] is True and len(p['eigensolver']['eigenvalues'])==2; print('Source-distribution Matrix Market round trip passed')"
+          qalc export portable-sparse.qalc --matrix-format scipy_sparse_npz --output portable-sdist-export-h.npz --overlap-output portable-sdist-export-s.npz
+          qalc import --provider matrix --matrix-format scipy_sparse_npz --input portable-sdist-export-h.npz --overlap-input portable-sdist-export-s.npz --output portable-sdist-export.qalc
+          qalc evaluate portable-sdist-export.qalc --eigenpairs 2 --output portable-sdist-export.json
+          python -c "import json; p=json.load(open('portable-sdist-export.json', encoding='utf-8')); assert p['status']=='evaluated' and p['generalized_eigenproblem'] is True; print('Source-distribution sparse export/re-import passed')"
 
   live-pythtb:
     runs-on: ubuntu-latest
@@ -246,6 +329,52 @@ jobs:
           QALC_WANNIER90_TB_WSVEC_FILE: /tmp/example_tb.dat
           QALC_WANNIER90_TB_WSVEC_MAP_FILE: /tmp/example_wsvec.dat
         run: python -m unittest test_wannier90_wsvec_live -v
+
+  live-tbmodels:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: QALC-1.0.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install QALC and pinned TBmodels
+        run: |
+          python -m pip install --upgrade pip
+          # TBmodels 1.4.3 predates NumPy 2; keep this isolated compatibility
+          # job on NumPy 1.x rather than imposing that constraint on QALC.
+          python -m pip install "numpy>=1.26,<2"
+          python -m pip install -e .
+          python -m pip install "tbmodels==1.4.3"
+      - name: Fetch pinned official silicon and CrI3 Wannier90 files
+        run: |
+          set -euo pipefail
+          silicon_base="https://raw.githubusercontent.com/wannier-developers/wannier-tutorials/1ea0739ca792092de14d492fe035a7f251c5f8d6/2022_05_Trieste/DAY4_PM_1_PythTB/A/example_a"
+          fetch_and_verify() {
+            local url="$1"
+            local name="$2"
+            local expected_blob="$3"
+            local destination="/tmp/$name"
+            curl --fail --location --retry 3 --silent --show-error "$url" -o "$destination"
+            actual_blob="$(git hash-object "$destination")"
+            if [ "$actual_blob" != "$expected_blob" ]; then
+              echo "Git blob hash mismatch for $name: $actual_blob" >&2
+              exit 1
+            fi
+          }
+          fetch_and_verify "$silicon_base/silicon_hr.dat" "silicon_hr.dat" "1a4b2b6711490551f1993cf4388e9c8ddc0d3ce8"
+          cri3_base="https://raw.githubusercontent.com/mailhexu/TB2J_test_data/f063aaa10f06ea28915a2e5b5796d1566e1685c4/inputs/3_CrI3_wannier_SOC/data/z"
+          fetch_and_verify "$cri3_base/wannier90_hr.dat" "cri3_wannier90_hr.dat" "2c53ff3a9791c702b2ffe5a39507360ade3c6a77"
+          fetch_and_verify "$cri3_base/wannier90_wsvec.dat" "cri3_wannier90_wsvec.dat" "5e2d24b9d87bce15d87440bdf0b32bb011cd1822"
+      - name: Cross-check QALC against TBmodels 1.4.3
+        env:
+          QALC_WANNIER90_HR_FILE: /tmp/silicon_hr.dat
+          QALC_WANNIER90_CRI3_HR_FILE: /tmp/cri3_wannier90_hr.dat
+          QALC_WANNIER90_CRI3_WSVEC_FILE: /tmp/cri3_wannier90_wsvec.dat
+        run: python -m unittest test_tbmodels_live -v
 
   live-wannierberri:
     runs-on: ubuntu-latest

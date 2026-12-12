@@ -1,3 +1,72 @@
+## 2.0.0 development — independent TBmodels cross-reader validation (2026-12-11)
+
+- Add `test_tbmodels_live.py` and a dedicated CI job pinned to TBmodels 1.4.3. TBmodels remains an optional test dependency and is not added to QALC runtime requirements or the stable package extras.
+- Compare QALC and TBmodels complex Bloch Hamiltonians and eigenvalues at six generic k-points for each of two Git-blob-pinned Wannier90 inputs: an 8-orbital silicon HR model and a 56-Wannier-function spin-orbit-coupled CrI3 HR+WSVEC model.
+- Silicon maximum absolute matrix and eigenvalue differences are `4.4409111567e-15` eV and `7.1054273576e-15` eV. CrI3 maximum absolute matrix and eigenvalue differences are `3.55271370824e-15` eV and `1.24344978758e-14` eV. Both independent-reader tests passed.
+- The TBmodels-only job uses Python 3.11 and NumPy 1.x as a compatibility environment for this pinned third-party release; it does not constrain QALC's supported NumPy range.
+- These are cross-reader consistency tests on the same Wannier90 source files, not independent DFT or experimental accuracy benchmarks.
+## 2.0.0 development — standard matrix export (2026-12-11)
+
+- Add `qalc export` for dense NumPy H/S NPZ, SciPy CSR sparse NPZ H/optional-S files, and Matrix Market coordinate H/optional-S files.
+- Keep generalized eigenproblems intact: separate-file formats require an explicit S output path rather than silently discarding the overlap matrix. Dense export uses a configurable pre-allocation byte budget.
+- Add optional JSON provenance sidecars that retain source metadata and explicitly enumerate auxiliary arrays not included in generic matrix export. Source-model snapshots and observables remain in the original `.qalc` bundle.
+- Add round-trip tests for dense, sparse and Matrix Market H/S export/re-import, provenance sidecars, overlap-loss prevention and dense-memory guards. Complex Hermitian H and positive-definite S are tested for dense NPZ, sparse NPZ and Matrix Market paths.
+- All twelve jobs passed in the latest branch-head [GitHub Actions run 48807700564](https://github.com/AgentZarif/QALC/actions/runs/48807700564): 386 tests on each Python 3.10–3.13 job, all live upstream provider checks, package build, and Ubuntu/Windows/macOS export portability round trips. The regression fixtures cover complex Hermitian H and positive-definite complex S through dense NPZ, sparse NPZ and Matrix Market paths.
+
+## 2.0.0 development — Matrix Market and sparse matrix interchange (2026-12-10)
+
+- Add `--matrix-format scipy_sparse_npz` for SciPy CSR/CSC Hamiltonian files and an optional separate overlap file through `--overlap-input`. Preflight exact archive members, duplicate/unexpected entries and expanded-size limits before SciPy loads the data.
+- Add `--matrix-format matrix_market` for square coordinate-format H and optional S files. Preflight the Matrix Market banner, field/symmetry declaration, square dimensions, per-file byte cap and conservative declared-entry budget before parsing; dense array-format files are rejected.
+- Preserve the dense NumPy H/S NPZ path as the default. All import formats use the same QALC matrix validation, Hermiticity checks and generalized-eigenproblem representation.
+- Add runnable SciPy sparse NPZ and Matrix Market H/S quickstarts, plus regression tests for generalized and H-only sparse imports, archive/file-size guards, unsupported Matrix Market array format and end-to-end import/evaluate bundles.
+- Extend each Ubuntu, Windows and macOS package-portability job to build/install both wheel and source distributions and round-trip dense NPZ, SciPy sparse NPZ and Matrix Market H/S through `qalc import` and `qalc evaluate`.
+- All twelve jobs passed in [GitHub Actions run 48473088743](https://github.com/AgentZarif/QALC/actions/runs/48473088743): Python 3.10–3.13 each passed 383 tests (15 optional skips), all live provider/reference checks, Linux package build, and all three platform portability jobs.
+- Package version remains 1.0.0 and `.qalc` schema remains version 2; this is a QALC 2.0 development milestone, not a 2.0 release.
+## 2.0.0 development — SciPy sparse NPZ matrix import (2026-12-09)
+
+- Add `--matrix-format scipy_sparse_npz` for importing SciPy CSR/CSC Hamiltonian files through the generic matrix provider.
+- Add optional `--overlap-input` to import a separate sparse CSR/CSC overlap matrix S; dense NumPy H/S NPZ remains the default and unchanged.
+- Preflight sparse NPZ ZIP members before SciPy loads the archive: require exactly `format.npy`, `shape.npy`, `data.npy`, `indices.npy` and `indptr.npy`, reject duplicate/extra members, and enforce the configured expanded-size budget on each H/S archive.
+- Add tests for CSR H + CSC S generalized-eigenproblem import, sparse archive member rejection and expanded-size rejection.
+- In run [48335403482](https://github.com/AgentZarif/QALC/actions/runs/48335403482), all four Python versions passed 377 tests (15 optional skips); live Kwant/PythTB/Wannier90/WannierBerri, package-build, and Ubuntu/Windows portability jobs passed. The macOS portability job was still queued when this record was written.
+## 2.0.0 development — cross-platform packaging validation (2026-12-09)
+
+- Add a dedicated package-portability matrix on `ubuntu-latest`, `windows-latest` and `macos-latest`.
+- On each OS, build wheel and source distributions, install the wheel and source archive, check installed CLI/imports outside the source tree, and run an end-to-end dense-matrix `.npz` → `.qalc` → `qalc evaluate` round trip.
+- Extend the existing Linux package smoke test to include `qalc evaluate --help` for both wheel and source installs.
+- All twelve jobs passed in [GitHub Actions run 48331891491](https://github.com/AgentZarif/QALC/actions/runs/48331891491): the 374-test Python 3.10–3.13 matrix (15 optional skips), live Kwant/PythTB/Wannier90/WannierBerri integrations, existing Linux package-build check, and all three OS portability jobs.
+- Cross-platform package installation is now validated on the hosted runner matrix; this does not replace future tagged-release testing across independently selected environments. Package version remains 1.0.0 and `.qalc` schema version 2.
+## 2.0.0 development — CLI evaluation of saved external models (2026-12-09)
+
+- Add `qalc evaluate bundle.qalc` to compute selected eigenpairs from the stored finite matrix, including generalized H/S bundles.
+- Add `--k-point` evaluation for reconstructable Wannier90 HR/combined-TB and PythTB bundles; evaluate the source model at a new reduced-coordinate point instead of reusing the one matrix stored at import.
+- Report source unit declaration and basis order, matrix Hermiticity residual, eigensolver method, selected eigenvalues, eigenpair residuals and orthogonality residual. Combined-TB evaluation also reports the three Cartesian position-operator component norms.
+- Reject k-point requests for finite-only providers; retain matrix-only evaluation when no new k-point is requested. This keeps missing source-model capability explicit.
+- Regression tests cover a new Wannier90 k-point, combined-TB position operators after bundle load, PythTB live CLI evaluation, generalized H/S solving, and unsupported k-point rejection.
+- All nine jobs passed in [GitHub Actions run 48329861781](https://github.com/AgentZarif/QALC/actions/runs/48329861781): 374 tests on each Python version (15 optional skips), live Kwant, PythTB, Wannier90, WannierBerri and source/wheel packaging. Package version remains 1.0.0; `.qalc` schema remains version 2.
+## 2.0.0 development — Wannier90 real-space source reconstruction (2026-12-08)
+
+- Preserve numeric Wannier90 HR hopping blocks, R vectors and degeneracy weights in typed `.qalc` auxiliary arrays; preserve per-element WSVEC shift vectors/counts when active, and retain the already-applied-weight distinction.
+- Add `reconstruct_wannier90_hr(imported)` to restore a numeric HR source model and verify the originally imported Bloch matrix; the restored model can evaluate additional reduced-coordinate k-points.
+- Add `reconstruct_wannier90_tb(imported)` to restore combined HR/TB models, including lattice vectors and all three position-operator components, with consistency checks between Hamiltonian and position R/WSVEC data.
+- Enforce the existing WSVEC per-element (8) and total (1,000,000) shift budgets during reconstruction; reject orphan or inconsistent TB position WSVEC arrays.
+- Add regressions for HR reconstruction, active/pre-applied WSVEC, combined-TB reconstruction, new-k interpolation, and bundle round-trip reconstruction.
+- The latest workflow run [48074206706](https://github.com/AgentZarif/QALC/actions/runs/48074206706) has passed the Python 3.10–3.13 matrix (371 tests, 15 optional skips), live Kwant/PythTB/WannierBerri and package-build jobs; the pinned live Wannier90 job remains in progress at the time of this record. Package version remains 1.0.0 and `.qalc` schema remains version 2.
+## 2.0.0 development — finite Kwant graph reconstruction (2026-12-08)
+
+- Preserve public Cartesian positions for finalized Kwant sites in checksummed `.qalc` auxiliary arrays, alongside the imported Hamiltonian and per-site orbital counts.
+- Add `reconstruct_kwant_system(imported)` to rebuild a generic finite-region Kwant graph from numeric onsite/hopping matrix blocks and site positions, then verify its matrix against the saved QALC Hamiltonian.
+- Support nonuniform per-site orbital counts. Retain source family names, tag representations and lead count as provenance; do not claim to reconstruct original site families, lattice primitive vectors, translational symmetries, attached leads or user functions.
+- Keep matrix-only fallback when public site geometry is unavailable. Add live tests for finite chain, CLI bundle reconstruction, multi-orbital sites and a mixed 1/2-orbital model.
+- All nine jobs passed in [GitHub Actions run 48071498788](https://github.com/AgentZarif/QALC/actions/runs/48071498788): 368 tests on each Python version (15 optional skips on Python 3.13), four live Kwant tests, seven live PythTB tests, Wannier90, WannierBerri and package-build validation. Package version remains 1.0.0; `.qalc` schema remains version 2.
+## 2.0.0 development — PythTB numeric source-model snapshots (2026-12-08)
+
+- Preserve PythTB 2.x numeric onsite energies, hopping amplitudes, orbital pairs, full-dimensional lattice displacement vectors, and unit-cell lattice/basis metadata in checksummed `.qalc` auxiliary arrays and JSON metadata.
+- Materialize parameterized models through `TBModel.with_parameters(**params)` before snapshotting; callable definitions and Python source are intentionally not serialized.
+- Preserve the public `assume_position_operator_diagonal` flag so reconstruction does not silently switch the model's declared position-operator approximation.
+- Add `reconstruct_pythtb_model(imported)` to rebuild the numeric Hamiltonian model and verify the selected matrix against the stored QALC matrix; incomplete source APIs retain an explicit matrix-only fallback.
+- Add live regressions for periodic, finite, mixed open/periodic, spinful, parameterized, CLI-bundle and position-assumption reconstruction.
+- All nine jobs passed in [GitHub Actions run 48068403648](https://github.com/AgentZarif/QALC/actions/runs/48068403648); Python 3.13 ran 366 tests (14 optional skips), and the dedicated live PythTB job passed all seven methods. The package remains version 1.0.0 and the `.qalc` schema remains version 2.
 # Changelog
 
 ## 2.0.0 development — real combined-TB WSVEC position validation

@@ -21,13 +21,15 @@ The Kitaev–Anderson transfer-matrix mapping and generic weak-disorder Born coe
 - `qalc_core.py`, `symbolic_verifier.py` — immutable state snapshots, solver interface, SymPy residual verification, orchestrator, and fail-fast sentinels.
 - `solvers.py` — sparse tight-binding Hamiltonians, position operators, periodic-chain reference, and Cayley propagation.
 - `qalc_hamiltonian.py` — composable model-agnostic sparse Hamiltonians, structural validation, generalized eigenproblems, and guarded sparse/dense eigenpair solvers.
-- `qalc_integrations.py` — QALC 2.0 external-model adapters for Wannier90 HR/TB/WSVEC, Kwant, PythTB 2.x, and generic finite H/S matrices, preserving geometry, position-operator arrays and provider metadata where supplied.
+- `qalc_integrations.py` — QALC 2.0 external-model adapters for Wannier90 HR/TB/WSVEC, Kwant, PythTB 2.x, and generic finite H/S matrices. Numeric Wannier90 HR/combined-TB, PythTB and Kwant finite-region source models can be reconstructed from `.qalc` bundles and checked against their imported matrices.
 - `qalc_bundle.py` — portable, checksummed `.qalc` v2 bundles preserving sparse Hamiltonians, optional overlap matrices, typed auxiliary arrays, validation summaries and import provenance; v1 bundles remain readable.
 - `examples/pythtb_import_quickstart.py` — create periodic or finite PythTB models and import them through the Python API.
 - `examples/wannier90_import_quickstart.py` — import one Wannier90 Bloch Hamiltonian, optionally applying paired WSVEC translations.
 - `examples/wannier90_tb_import_quickstart.py` — import a combined Wannier90 TB file, including lattice vectors and position operators.
 - `examples/pythtb_cli_factory.py`, `examples/kwant_cli_factory.py` — model factories for the external-import CLI.
 - `examples/numpy_matrix_cli_quickstart.py` — create a dense H/S NPZ file for CLI import and inspection.
+- `examples/scipy_sparse_matrix_cli_quickstart.py` — create sparse CSR/CSC H/S inputs for CLI import, bundle inspection and eigenpair evaluation.
+- `examples/matrix_market_cli_quickstart.py` — create plain-text Matrix Market coordinate H/S inputs for CLI import and evaluation.
 - `qalc_basis.py` — explicit site-major basis ordering, orbital/spin internal states, and spin-1/2 operators.
 - `qalc_bdg.py` — explicit particle-first Nambu basis, generic BdG assembly, spinless Kitaev-chain benchmarks, and basis-aware onsite/bond spin-singlet and bond spin-triplet pairing with particle-hole and time-reversal diagnostics.
 - `qalc_superconducting_topology.py` — square-lattice spinless chiral p-wave BdG model, Bloch Chern and finite-torus Bott diagnostics, open-flake BdG local Chern marker, edge-weight analysis, seeded scalar disorder, and periodic boundary twists.
@@ -42,7 +44,7 @@ The Kitaev–Anderson transfer-matrix mapping and generic weak-disorder Born coe
 - `spinful.py` — Rashba, Kane–Mele, Haldane-type terms, symmetry checks, and spin-Bott diagnostics.
 - `clusters.py`, `stage6_sweep.py` — idealized Mackay icosahedra, Peierls-field model, and finite-cluster sweep.
 - `surface_topology.py`, `stage6_surface_sweep.py` — outer-surface triangulation and a discrete spinor-line-bundle Chern calculation.
-- `qalc_cli.py` — command-line simulation, external Hamiltonian import, and `.qalc` inspection commands.
+- `qalc_cli.py` — command-line simulation, external Hamiltonian import (dense and sparse H/S), `.qalc` inspection, and stored/new-k-point eigenvalue evaluation.
 - `main_api.py` — local FastAPI endpoints (`/health`, `/simulate`).
 - `stage7_figures.py` — generation of the four consolidated figures.
 - `stage11_statistical_audit.py` — auditable Stage 11 post-processing of disorder ensembles, finite-size crossings, uncertainty CSVs/JSON, and figures.
@@ -80,7 +82,7 @@ qalc models
 qalc --help
 ```
 
-See [the CLI guide](docs/CLI.md) for simulation, external import, and `.qalc` inspection commands.
+See [the CLI guide](docs/CLI.md) for simulation, external import, `.qalc` inspection, and eigenvalue evaluation.
 
 If you do not need editable installation, the source files can be run directly from the project directory after installing `requirements.txt`.
 
@@ -106,7 +108,7 @@ python test_qalc.py
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python test_qalc.py
 ```
 
-The QALC 1.0.0 release baseline contained 284 tests. QALC 2.0 development adds 33 integration/bundle tests plus six optional real-upstream test methods for Kwant, PythTB and Wannier90. The unified runner registers 322 tests; the Python 3.10–3.13 matrix and the three dedicated live-integration jobs passed in [GitHub Actions run 47759223513](https://github.com/AgentZarif/QALC/actions/runs/47759223513). The official silicon comparison covers eight Wannier bands at 190 k-points, with maximum absolute energy error 1.4522e-5 eV. See `TESTED_ENVIRONMENT.md` and `docs/ROADMAP_2.0.md` for exact protocols and CI records. QALC remains at package version 1.0.0 until the 2.0.0 release gates are complete. The optional `acceleration` extra installs Numba for the Stage 20 weak-disorder benchmark; the NumPy fallback remains available without it.
+The QALC 1.0.0 release baseline contained 284 tests. The current 2.0 interoperability development runner registers 386 tests. Python 3.10–3.13 reports 386 tests with 15 optional upstream checks skipped in the dependency-light matrix; all 12 jobs passed in the latest branch-head [GitHub Actions run 48807700564](https://github.com/AgentZarif/QALC/actions/runs/48807700564). Four live Kwant tests cover finite-region graph reconstruction, including nonuniform orbital counts; seven live PythTB tests cover periodic, finite, mixed-geometry, spinful, parameterized, position-assumption and CLI new-k evaluation. QALC imports and exports dense NumPy H/S, sparse SciPy CSR/CSC NPZ H/optional S, and Matrix Market coordinate H/optional S; guarded loaders reject malformed/unexpected archives, unsupported Matrix Market layouts, and inputs exceeding configured size/entry budgets. Complex Hermitian H and positive-definite S round trips are covered for Matrix Market and sparse NPZ, as well as dense NPZ. Runnable examples cover both sparse interchange formats. Wannier90 HR and combined-TB source snapshots preserve real-space H(R), degeneracy and optional WSVEC data, allowing reconstructed models to evaluate additional k-points; combined TB also restores the lattice and three position-operator components. `qalc evaluate` solves stored matrices or evaluates reconstructable Wannier90/PythTB models at a new k-point, reporting unit/basis context and eigensolver residuals. `qalc export` writes validated H and optional S matrices as dense NumPy NPZ, separate SciPy sparse NPZ, or Matrix Market coordinate files; generalized exports require an explicit overlap destination when the format uses separate files, and optional JSON sidecars preserve provenance. Wheel and source-distribution builds plus dense/sparse/Matrix Market CLI round trips passed on Ubuntu, Windows and macOS in the latest branch-head run 48807700564, which includes the dense-complex test update. The pinned silicon comparison covers eight Wannier bands at 190 k-points, with maximum absolute energy error 1.4522e-5 eV. A separate optional TBmodels 1.4.3 cross-reader job also compares QALC against an independent reader for six k-points each in the pinned silicon and CrI3 HR/WSVEC models; maximum matrix differences are below 4.5e-15 eV and maximum eigenvalue differences below 1.3e-14 eV. TBmodels is test-only and is not a QALC runtime dependency; the comparison validates agreement on the same input data, not independent physical accuracy. See `TESTED_ENVIRONMENT.md` and `docs/ROADMAP_2.0.md` for protocols and limitations. QALC remains at package version 1.0.0 until the 2.0.0 release gates are complete. The optional `acceleration` extra installs Numba for the Stage 20 weak-disorder benchmark; the NumPy fallback remains available without it.
 
 ### 3. Start the API
 

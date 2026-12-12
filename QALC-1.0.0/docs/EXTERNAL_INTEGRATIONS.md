@@ -105,6 +105,18 @@ The dedicated CI job downloads the official Wannier-tutorials silicon example at
 
 The tutorial data is not copied into the QALC repository. The pinned source is [the official Wannier-tutorials example directory](https://github.com/wannier-developers/wannier-tutorials/tree/1ea0739ca792092de14d492fe035a7f251c5f8d6/2022_05_Trieste/DAY4_PM_1_PythTB/A/example_a). The reference-format documentation is maintained by the [Wannier90 project](https://wannier90.readthedocs.io/en/latest/user_guide/wannier90/files/).
 
+## Independent Wannier90 cross-reader validation with TBmodels
+
+QALC's live validation suite also compares its Wannier90 HR interpolation with [TBmodels](https://tbmodels.greschd.ch/en/latest/), an independent tight-binding model reader/evaluator. This is a test-time cross-check, not a TBmodels adapter: TBmodels is not imported by QALC at runtime and is not required for normal installation.
+
+The dedicated CI job pins TBmodels 1.4.3 and uses its documented [`Model.from_wannier_files`](https://tbmodels.greschd.ch/en/latest/reference.html) loader with `hr_file` and, where applicable, `wsvec_file`. It evaluates `hamilton(k, convention=2)` and `eigenval(k)` so QALC's complex Bloch matrices and spectra can be compared directly in the Wannier gauge. The fixtures are the same Git-blob-pinned Wannier90 files used by the QALC reference workflow.
+
+Six generic reduced-coordinate k-points are checked for each model:
+- Official tutorial silicon HR model: 8 Wannier orbitals; maximum absolute matrix difference `4.4409111567e-15` eV and maximum eigenvalue difference `7.1054273576e-15` eV.
+- Spin-orbit-coupled CrI3 HR+WSVEC model: 56 spinor Wannier functions and 83 R vectors; maximum absolute matrix difference `3.55271370824e-15` eV and maximum eigenvalue difference `1.24344978758e-14` eV.
+
+These results establish close agreement between two software implementations on identical input data. They do not establish independent DFT or experimental accuracy, and they do not make TBmodels a supported QALC runtime integration.
+
 ## Kwant finite systems
 
 The adapter follows the [Kwant 1.5.0 FiniteSystem matrix API](https://kwant-project.org/doc/1/reference/generated/kwant.builder.FiniteSystem). Kwant is optional and is not imported by QALC itself. On Linux, the reproducible conda-forge environment for the live integration test is `conda env create -f QALC-1.0.0/environment-kwant.yml` (from the repository root), followed by `conda activate qalc-kwant`. Build and finalize a finite Kwant system with the upstream package, then pass that object to the adapter:
@@ -125,8 +137,37 @@ print(spectrum.eigenvalues)
 
 The adapter requests a sparse Hamiltonian matrix and the row/column orbital counts from the finalized system. It verifies that both orbital layouts agree and that their total dimension matches the matrix. The imported basis order is Kwant's finalized-system site order.
 
-Kwant model units are user-defined, so QALC does not assign an energy unit or perform unit conversion. Geometry is not serialized by this initial adapter; boundary conditions remain those of the source finalized system. The parameter values supplied to from_kwant are retained in the import metadata and must be JSON-compatible. The optional live test in `test_kwant_live.py` constructs real one- and two-orbital finite chains and compares the imported matrix and spectrum against an analytic reference.
+When the finalized system exposes its public `sites` sequence and each site's `pos`, QALC also stores Cartesian site positions as a checksummed auxiliary array. The numeric Hamiltonian and these positions can be reconstructed as a generic finite Kwant graph with `reconstruct_kwant_system(imported)`. Reconstruction is verified against the original imported matrix and preserves nonuniform orbital counts. It does not recreate the original lattice primitive vectors, site-family identity, tags as executable site objects, translational symmetry, attached lead objects, or user functions. Site family names and tag representations are retained as provenance; a system with leads reconstructs only its finite region. If public site geometry is unavailable or inconsistent, QALC explicitly marks the import as matrix-only.
 
+Kwant model units are user-defined, so QALC does not assign an energy unit or perform unit conversion. Parameter values supplied to `from_kwant` are retained in import metadata and must be JSON-compatible. The optional live tests in `test_kwant_live.py` construct real one- and multi-orbital finite models, including nonuniform site orbital counts, and compare reconstructed matrices against the imported Hamiltonian.
+
+A finite-region round trip can be performed as follows:
+
+```python
+from qalc_bundle import save_model_bundle, load_model_bundle
+from qalc_integrations import from_kwant, reconstruct_kwant_system
+
+# finalized is a Kwant finalized finite system created by trusted model code.
+imported = from_kwant(finalized, params={"gate": 0.25})
+save_model_bundle(imported, "finite-system.qalc")
+reopened = load_model_bundle("finite-system.qalc")
+rebuilt = reconstruct_kwant_system(reopened)
+
+# Confirm that the reconstructed graph has the saved finite Hamiltonian.
+import numpy as np
+np.testing.assert_allclose(
+    rebuilt.hamiltonian_submatrix(sparse=True).toarray(),
+    reopened.hamiltonian.assemble(format="dense"),
+    atol=1e-10,
+)
+```
+
+This round trip preserves the finite-region matrix and site positions, not the original lead objects or translational symmetry.
+
+
+## Reconstructing Wannier90 real-space models
+
+Wannier90 HR imports store real-space Hamiltonian blocks, R vectors, degeneracy weights and per-element WSVEC translation data (when present) in checksummed bundle arrays. After loading a `.qalc` file, call `reconstruct_wannier90_hr(imported)` to restore a `Wannier90HR` object that can evaluate H(k) at new reduced-coordinate k-points. Combined TB imports also preserve the lattice and all three Cartesian position-operator arrays; `reconstruct_wannier90_tb(imported)` restores that numeric Hamiltonian-plus-position model. These are numeric source snapshots, not preservation of the original input files or complete Wannierization workflow.
 
 ## PythTB 2.x tight-binding models
 
@@ -152,9 +193,27 @@ imported = from_pythtb(model, k_point=[0.25])
 print(imported.validation.to_dict())
 print(imported.metadata['bloch_convention'])
 print(imported.hamiltonian.eigenpairs(k=2).eigenvalues)
+
+# Save the complete numeric Hamiltonian snapshot in the .qalc bundle.
+from qalc_bundle import save_model_bundle, load_model_bundle
+from qalc_integrations import reconstruct_pythtb_model
+
+save_model_bundle(imported, "pythtb-model.qalc")
+reopened = load_model_bundle("pythtb-model.qalc")
+rebuilt_model = reconstruct_pythtb_model(reopened)
+
+# Check a second k-point, not only the matrix used for import.
+import numpy as np
+expected = model.hamiltonian(
+    k_pts=np.asarray([[0.431]]), flatten_spin_axis=True
+)[0]
+actual = rebuilt_model.hamiltonian(
+    k_pts=np.asarray([[0.431]]), flatten_spin_axis=True
+)[0]
+np.testing.assert_allclose(actual, expected, atol=1e-12)
 ```
 
-The adapter preserves PythTB's convention-I orbital-position phases. It also copies the public source-model descriptors `lat_vecs`, `orb_vecs`, `periodic_dirs`, `dim_r`, `dim_k`, `norb`, `spinful`, and `nspin` into the JSON-compatible `source_geometry` metadata when those properties are exposed. Lattice vectors are stored in Cartesian coordinates and orbital positions in reduced (fractional) coordinates, matching PythTB's definitions. The metadata describes the source unit cell; it does not serialize hopping terms, a finite supercell/cut, or the original PythTB object. For finite zero-dimensional PythTB models, omit `k_point`; the adapter calls `hamiltonian()` without a k-point axis. See the [PythTB TBModel documentation](https://pythtb.readthedocs.io/en/latest/generated/pythtb.TBModel.html) and [Lattice documentation](https://pythtb.readthedocs.io/en/latest/generated/pythtb.Lattice.html) for the property definitions.
+The adapter preserves PythTB's convention-I orbital-position phases. It also copies the public source-model descriptors `lat_vecs`, `orb_vecs`, `periodic_dirs`, `dim_r`, `dim_k`, `norb`, `spinful`, and `nspin` into the JSON-compatible `source_geometry` metadata when those properties are exposed. Lattice vectors are stored in Cartesian coordinates and orbital positions in reduced (fractional) coordinates, matching PythTB's definitions. For PythTB 2.x models exposing the documented numeric `onsite` and `hoppings` properties, QALC also stores onsite terms, hopping amplitudes, orbital pairs, and hopping displacement vectors as checksummed auxiliary arrays. Each displacement is stored in the full real-space dimension (`dim_r`); components along open directions are required to be zero. Parameterized models are copied through `with_parameters(**params)` and materialized into numeric terms; original Python callables are not stored. The snapshot can be reconstructed and matrix-checked with `reconstruct_pythtb_model` after installing PythTB. This snapshot represents the numeric single-particle Hamiltonian and unit-cell lattice/basis, not a byte-for-byte clone of the upstream object: it does not preserve callable definitions, user code, or independently attached position-operator/observable data. It also preserves the public `assume_position_operator_diagonal` flag so a reconstructed model does not silently revert to PythTB's default assumption, but the flag is not a substitute for the missing operator matrices. Models whose source API does not expose the required numeric data remain matrix-only and record why. For finite zero-dimensional PythTB models, omit `k_point`; the adapter calls `hamiltonian()` without a k-point axis. See the [PythTB TBModel documentation](https://pythtb.readthedocs.io/en/latest/generated/pythtb.TBModel.html) and [Lattice documentation](https://pythtb.readthedocs.io/en/latest/generated/pythtb.Lattice.html) for the property definitions.
 
 ## Generic external matrix import
 
@@ -179,6 +238,14 @@ spectrum = imported.hamiltonian.eigenpairs(k=8)
 
 The provider is mandatory. QALC supplies explicit “not supplied” metadata for units, basis ordering, geometry and boundary conditions unless the caller provides them. No automatic unit conversion or basis permutation occurs. For overlap matrices of dimension at most 256, QALC checks positive definiteness using a dense Hermitian eigensolve; for larger matrices the current Hamiltonian core reports that positive definiteness was not established rather than silently claiming it was proven.
 
+## Sparse finite-matrix NPZ imports
+
+The generic matrix interface also supports SciPy CSR/CSC NPZ files in the CLI. Use `--matrix-format scipy_sparse_npz` with a sparse Hamiltonian `--input` and optional separate `--overlap-input`. The loader accepts only the five standard CSR/CSC archive members, rejects duplicate or unexpected entries, and checks expanded archive size before SciPy loads it. The existing dense NumPy H/S NPZ format remains the default.
+
+## Matrix Market sparse matrix imports
+
+The CLI also accepts square Matrix Market coordinate files for sparse H and optional S. Set `--matrix-format matrix_market`, pass H through `--input`, and optionally pass S through `--overlap-input`. Dense Matrix Market array-format files are intentionally rejected. The loader validates the banner, field/symmetry declaration, square dimensions, file-byte limit and a conservative coordinate-entry limit before calling SciPy's parser; QALC then performs its normal matrix/Hermiticity and overlap checks.
+
 ## Common import result
 
 All three import paths return an ImportedHamiltonian with:
@@ -193,9 +260,9 @@ A successful Hermiticity audit is a matrix-consistency check. It does not prove 
 
 - Only Hermitian matrices are accepted by these initial wrappers.
 - The generic matrix adapter accepts an explicit non-orthogonal overlap matrix. The standard Wannier90 `seedname_hr.dat` is already in the orthonormal Wannier-function basis; `seedname.mmn` and `seedname.r.dat` have different meanings and are not substitutes for generalized-eigenproblem S. The Kwant and PythTB adapters import their documented tight-binding Hamiltonian matrices and do not expose a separate S matrix through the current adapter contracts.
-- The Wannier90 adapter currently imports one Bloch matrix at one k-point; it does not build a finite supercell or calculate Chern numbers.
+- Each Wannier90 import initially stores one selected Bloch matrix, but its `.qalc` source snapshot also preserves real-space HR/WSVEC data. `reconstruct_wannier90_hr` and `reconstruct_wannier90_tb` can therefore evaluate new k-points after import. This does not build finite supercells or calculate Chern numbers.
 - The Kwant adapter currently imports finite-system matrices; lead scattering data and translationally infinite systems are not converted into QALC models.
-- The PythTB adapter imports one periodic Bloch matrix or one finite zero-dimensional matrix per call; array-valued parameter sweeps and full model/hopping/finite-cut serialization are not implemented. Public unit-cell geometry and spin descriptors are retained in import metadata.
+- The PythTB adapter imports one selected matrix per call. Numeric PythTB 2.x onsite/hopping data and source geometry can additionally be retained and reconstructed from a bundle. Array-valued parameter sweeps, symbolic/callable source-code preservation, and serialization of a separately generated finite supercell/cut remain unsupported.
 - Non-Hermitian, energy-dependent and time-dependent external models need separate interfaces.
 
 See the [QALC 2.0.0 roadmap](ROADMAP_2.0.md) for the release plan.

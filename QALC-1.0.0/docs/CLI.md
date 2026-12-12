@@ -112,7 +112,7 @@ qalc import --provider pythtb --factory examples/pythtb_cli_factory.py:build_mod
 
 A factory is ordinary Python code executed in the current Python process. Only point QALC at model files and modules you trust. QALC does not sandbox user code. PythTB and Kwant remain optional dependencies.
 
-### Generic dense matrix import
+### Generic dense and sparse matrix import
 
 Create an `.npz` file containing a dense array named `H` and, optionally, a same-dimension overlap array named `S`:
 
@@ -130,7 +130,65 @@ The CLI checks the ZIP member list and total expanded array size before NumPy lo
 
 The optional metadata file must contain a JSON object. The optional `--params` argument supplies scalar parameter metadata. When `S` is present, the bundle preserves the generalized eigenproblem `H c = E S c`.
 
-### Inspect a saved bundle
+For larger sparse models, QALC accepts SciPy CSR/CSC `save_npz` files and Matrix Market coordinate `.mtx` files. The runnable SciPy example creates a generalized two-orbital input with `H` stored as CSR and `S` stored as CSC:
+
+```bash
+python examples/scipy_sparse_matrix_cli_quickstart.py
+```
+
+Store `H` and optional `S` in separate files:
+
+```python
+from scipy import sparse
+
+sparse.save_npz("hamiltonian.npz", sparse.csr_matrix(H))
+sparse.save_npz("overlap.npz", sparse.csc_matrix(S))
+```
+
+Import them with:
+
+```bash
+qalc import --provider matrix --matrix-format scipy_sparse_npz --input sparse-hamiltonian.npz --overlap-input sparse-overlap.npz --metadata sparse-metadata.json --output sparse-model.qalc
+```
+
+The `--overlap-input` argument is optional. The existing dense `H`/`S` NPZ format remains the default and unchanged. Sparse archives must contain exactly the five CSR/CSC members emitted by SciPy (`format`, `shape`, `data`, `indices`, `indptr`); duplicate or extra members are rejected. `--max-uncompressed-bytes` is applied separately to each sparse archive before SciPy loads it.
+
+Matrix Market coordinate files are the plain-text alternative. The runnable example writes H and S as separate `.mtx` files:
+
+```bash
+python examples/matrix_market_cli_quickstart.py
+qalc import --provider matrix --matrix-format matrix_market --input matrix-market-hamiltonian.mtx --overlap-input matrix-market-overlap.mtx --metadata matrix-market-metadata.json --output matrix-market-model.qalc
+```
+
+Only square coordinate-format matrices are accepted; dense Matrix Market array files are rejected. The declared coordinate count is checked against a conservative limit derived from `--max-uncompressed-bytes` before SciPy parses the file. The byte limit is applied separately to H and S files. QALC then validates that each matrix is finite, correctly shaped and Hermitian (with positive-definite S checks where applicable).
+
+### Export standard matrix formats
+
+Export a validated bundle back to a standard H/S matrix format:
+
+```bash
+qalc export external-model.qalc --matrix-format scipy_sparse_npz \
+  --output hamiltonian.npz --overlap-output overlap.npz \
+  --metadata-output provenance.json
+```
+
+The available formats are:
+
+- `scipy_sparse_npz` (default): writes H and optional S as separate SciPy CSR NPZ files. For a generalized problem, `--overlap-output` is required.
+- `matrix_market`: writes H and optional S as separate coordinate-format `.mtx` files. For a generalized problem, `--overlap-output` is required.
+- `dense_npz`: writes H and optional S together in one NumPy `.npz` file. Use `--max-dense-bytes` to cap the estimated dense allocation before conversion.
+
+QALC refuses to export a generalized problem in a separate-file format unless the S destination is explicitly supplied. This prevents accidental loss of the overlap matrix. Existing destinations are not replaced unless `--overwrite` is supplied. Bundle loading remains subject to `--max-uncompressed-bytes`.
+
+The optional JSON sidecar retains the bundle's JSON provenance and lists auxiliary arrays that are not included in generic matrix files. Matrix export does **not** serialize Wannier90/PythTB/Kwant source snapshots, geometry or auxiliary observables; keep the original `.qalc` bundle when those are needed. The sidecar can be passed back to `qalc import --metadata` to preserve the provenance record:
+
+```bash
+qalc import --provider matrix --matrix-format scipy_sparse_npz \
+  --input hamiltonian.npz --overlap-input overlap.npz \
+  --metadata provenance.json --output reimported.qalc
+```
+
+### Inspect and evaluate a saved bundle
 
 ```bash
 qalc inspect external-model.qalc
@@ -139,7 +197,24 @@ qalc inspect external-model.qalc --output inspection.json
 
 Inspection reloads the archive, checks its schema and hashes, reconstructs the matrices, and reruns the Hermiticity audit. The JSON report includes dimension, matrix sparsity, overlap presence, validation details, and retained import provenance.
 
-These are matrix-level workflows. They do not infer missing units, reorder bases, reconstruct source hopping models, or compute band topology automatically. See [external integrations](EXTERNAL_INTEGRATIONS.md) and [portable bundles](MODEL_BUNDLE.md) for provider-specific boundaries.
+Use `evaluate` to compute selected eigenpairs from a stored matrix, including generalized H/S problems:
+
+```bash
+qalc evaluate external-model.qalc --eigenpairs 8
+```
+
+For a reconstructable Bloch source model, supply a new reduced-coordinate k-point. This reevaluates the source model rather than reusing the single matrix saved at import:
+
+```bash
+qalc evaluate silicon-Gamma.qalc --k-point 0.25,0,0 --eigenpairs 8
+qalc evaluate pythtb-model.qalc --k-point 0.431 --eigenpairs 6
+```
+
+Combined-TB evaluation also reports the shape and Frobenius norms of the three Cartesian position-operator components at that k-point. The JSON report includes the source energy-unit statement, basis order, matrix Hermiticity residual, eigensolver method, eigenpair residuals and orthogonality residual. If units were not supplied by the source, QALC reports that they remain unspecified; it does not relabel them as eV.
+
+Without `--k-point`, the command evaluates the matrix already stored in the bundle. New k-point evaluation is available only for Wannier90 HR/combined-TB and reconstructable PythTB bundles; finite Kwant and generic matrix bundles remain finite-matrix evaluations.
+
+These workflows do not infer missing units, reorder bases, or compute band topology automatically. See [external integrations](EXTERNAL_INTEGRATIONS.md) and [portable bundles](MODEL_BUNDLE.md) for provider-specific boundaries.
 
 
 ## Command reference
@@ -150,6 +225,7 @@ Use the built-in help for the exact options available in the installed version:
 qalc --help
 qalc import --help
 qalc inspect --help
+qalc evaluate --help
 ```
 
 Import commands always validate the assembled matrix before writing the bundle. A failed import exits with status code 2 and does not report a successful bundle write. Inspection applies the same archive, checksum, matrix-shape and Hermiticity checks used by the Python bundle loader.

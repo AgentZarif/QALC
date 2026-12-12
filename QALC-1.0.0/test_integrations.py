@@ -15,6 +15,10 @@ from qalc_integrations import (
     from_external_matrix,
     from_kwant,
     from_pythtb,
+    reconstruct_pythtb_model,
+    reconstruct_kwant_system,
+    reconstruct_wannier90_hr,
+    reconstruct_wannier90_tb,
     parse_wannier90_hr,
     parse_wannier90_wsvec,
     parse_wannier90_tb,
@@ -134,6 +138,20 @@ class Wannier90ParserTests(unittest.TestCase):
         result = imported.hamiltonian.eigenpairs(k=1)
         self.assertAlmostEqual(result.eigenvalues[0], 2.0 - np.sqrt(2.0), places=10)
 
+    def test_reconstructs_real_space_hr_and_evaluates_new_k_points(self) -> None:
+        model = parse_wannier90_hr(_minimal_hr())
+        imported = model.to_qalc([0.125, 0.0, 0.0])
+        self.assertIn("wannier90_hr_hopping_matrices", imported.auxiliary_arrays)
+        self.assertEqual(imported.metadata["source_model_snapshot"]["status"], "serialized")
+
+        restored = reconstruct_wannier90_hr(imported)
+        for k_point in ([0.0, 0.0, 0.0], [0.125, 0.0, 0.0], [0.31, 0.0, 0.0]):
+            np.testing.assert_allclose(
+                restored.bloch_hamiltonian(k_point),
+                model.bloch_hamiltonian(k_point),
+                atol=1e-13,
+            )
+
     def test_read_file_records_source_path(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "seed_hr.dat"
@@ -223,6 +241,23 @@ class Wannier90ParserTests(unittest.TestCase):
         imported = model.to_qalc([0.0, 0.0, 0.0])
         self.assertTrue(imported.validation.valid)
         self.assertEqual(imported.metadata["source_format"], "seedname_tb.dat")
+        restored = reconstruct_wannier90_tb(imported)
+        self.assertEqual(restored.hamiltonian.num_wann, model.hamiltonian.num_wann)
+        np.testing.assert_allclose(
+            restored.hamiltonian.bloch_hamiltonian([0.0, 0.0, 0.0]),
+            model.hamiltonian.bloch_hamiltonian([0.0, 0.0, 0.0]),
+            atol=1e-13,
+        )
+        np.testing.assert_allclose(
+            restored.position_matrices_angstrom,
+            model.position_matrices_angstrom,
+            atol=1e-13,
+        )
+        np.testing.assert_allclose(
+            restored.position_operator_bloch([0.13, 0.0, 0.0]),
+            model.position_operator_bloch([0.13, 0.0, 0.0]),
+            atol=1e-13,
+        )
         np.testing.assert_allclose(
             imported.auxiliary_arrays["position_operator_real_space_angstrom"],
             model.position_matrices_angstrom,
@@ -231,6 +266,19 @@ class Wannier90ParserTests(unittest.TestCase):
             imported.auxiliary_arrays["position_operator_r_vectors"],
             model.hamiltonian.r_vectors,
         )
+
+    def test_wannier90_tb_reconstruction_rejects_orphan_position_wsvec_arrays(self) -> None:
+        imported = parse_wannier90_tb(self._tb_fixture()).to_qalc([0.0, 0.0, 0.0])
+        imported.auxiliary_arrays["position_operator_wsvec_shifts"] = np.zeros(
+            (1, 2, 2, 1, 3),
+            dtype=np.int64,
+        )
+        imported.auxiliary_arrays["position_operator_wsvec_shift_counts"] = np.ones(
+            (1, 2, 2),
+            dtype=np.int64,
+        )
+        with self.assertRaisesRegex(IntegrationError, "without HR WSVEC"):
+            reconstruct_wannier90_tb(imported)
 
     def test_wannier90_tb_position_bloch_defaults_to_hermitian_projection(self) -> None:
         parsed = parse_wannier90_tb(self._tb_fixture())
@@ -338,6 +386,18 @@ class Wannier90ParserTests(unittest.TestCase):
             "position_operator_wsvec_shift_counts",
             imported.auxiliary_arrays,
         )
+        restored = reconstruct_wannier90_tb(imported)
+        for k_point in ([0.25, 0.0, 0.0], [0.37, 0.0, 0.0]):
+            np.testing.assert_allclose(
+                restored.hamiltonian.bloch_hamiltonian(k_point),
+                model.hamiltonian.bloch_hamiltonian(k_point),
+                atol=1e-13,
+            )
+            np.testing.assert_allclose(
+                restored.position_operator_bloch(k_point),
+                model.position_operator_bloch(k_point),
+                atol=1e-13,
+            )
 
     def test_wannier90_tb_parser_rejects_mismatched_position_r_order(self) -> None:
         text = self._tb_fixture().replace(
@@ -405,6 +465,15 @@ class Wannier90ParserTests(unittest.TestCase):
         self.assertTrue(imported.metadata["wsvec_file_used"])
         self.assertIn("number_of_WS_shifts", imported.metadata["bloch_convention"])
 
+        restored = reconstruct_wannier90_hr(imported)
+        self.assertEqual(restored.wsvec_shifts, model.wsvec_shifts)
+        for k_point in ([0.0, 0.0, 0.0], [0.25, 0.0, 0.0], [0.41, 0.0, 0.0]):
+            np.testing.assert_allclose(
+                restored.bloch_hamiltonian(k_point),
+                model.bloch_hamiltonian(k_point),
+                atol=1e-13,
+            )
+
     def test_wsvec_write_ndegen_applied_is_not_applied_twice(self) -> None:
         hr_text = """Created for QALC expanded WS-vector test
 1
@@ -420,6 +489,38 @@ This informational WS-vector body does not match the expanded HR R list.
         self.assertTrue(model.wsvec_already_applied)
         self.assertIsNone(model.wsvec_shifts)
         self.assertAlmostEqual(model.bloch_hamiltonian([0.31, 0.2, 0.1])[0, 0].real, 2.0)
+        restored = reconstruct_wannier90_hr(model.to_qalc([0.31, 0.2, 0.1]))
+        self.assertTrue(restored.wsvec_already_applied)
+        self.assertIsNone(restored.wsvec_shifts)
+        np.testing.assert_allclose(
+            restored.bloch_hamiltonian([0.21, 0.1, 0.0]),
+            model.bloch_hamiltonian([0.21, 0.1, 0.0]),
+            atol=1e-14,
+        )
+
+    def test_wannier90_snapshot_rejects_invalid_wsvec_shift_budget(self) -> None:
+        hr_text = """Created for QALC snapshot WSVEC budget test
+1
+1
+1
+0 0 0 1 1 2.0 0.0
+"""
+        wsvec_text = """## written with use_ws_distance=.true.
+0 0 0 1 1
+1
+0 0 0
+"""
+        model = parse_wannier90_wsvec(
+            wsvec_text,
+            parse_wannier90_hr(hr_text),
+        )
+        imported = model.to_qalc([0.0, 0.0, 0.0])
+        imported.auxiliary_arrays["wannier90_hr_wsvec_shift_counts"] = np.asarray(
+            [[[9]]],
+            dtype=np.int64,
+        )
+        with self.assertRaisesRegex(IntegrationError, "WSVEC arrays"):
+            reconstruct_wannier90_hr(imported)
 
     def test_wsvec_rejects_total_shift_allocation_above_limit(self) -> None:
         hr = parse_wannier90_hr("""Created for QALC WS-vector size test
@@ -582,6 +683,8 @@ class PythTBAdapterTests(unittest.TestCase):
         self.assertEqual(imported.metadata["source_geometry"]["periodic_directions"], [0])
         self.assertFalse(imported.metadata["source_geometry"]["spinful"])
         self.assertEqual(model.received_kwargs["flatten_spin_axis"], True)
+        self.assertEqual(imported.metadata["source_model_snapshot"]["status"], "matrix_only")
+        self.assertEqual(imported.auxiliary_arrays, {})
         np.testing.assert_allclose(
             imported.hamiltonian.assemble(format="dense"),
             matrix,
@@ -602,6 +705,12 @@ class PythTBAdapterTests(unittest.TestCase):
             matrix,
             atol=1e-14,
         )
+
+    def test_reconstruction_rejects_matrix_only_fake_provider(self) -> None:
+        model = self.FakePythTB(np.eye(2))
+        imported = from_pythtb(model, k_point=[0.1])
+        with self.assertRaisesRegex(IntegrationError, "does not contain"):
+            reconstruct_pythtb_model(imported)
 
     def test_rejects_parameter_sweeps_for_single_matrix_import(self) -> None:
         model = self.FakePythTB(np.eye(2))
@@ -656,6 +765,42 @@ class KwantAdapterTests(unittest.TestCase):
         self.assertIn("not inferred", imported.metadata["energy_unit"])
         self.assertEqual(system.received_kwargs["sparse"], True)
         self.assertEqual(system.received_kwargs["params"], {"gate": 0.25})
+        self.assertEqual(imported.metadata["source_model_snapshot"]["status"], "matrix_only")
+        self.assertEqual(imported.auxiliary_arrays, {})
+
+    def test_kwant_snapshot_captures_public_site_positions_and_labels(self) -> None:
+        from types import SimpleNamespace
+
+        system = self.FakeKwantSystem(
+            np.asarray([[1.0, -0.4], [-0.4, 2.0]]),
+            orbitals=(1, 1),
+        )
+        system.sites = [
+            SimpleNamespace(
+                pos=(0.0, 0.0),
+                family=SimpleNamespace(name="left"),
+                tag=(0, 0),
+            ),
+            SimpleNamespace(
+                pos=(1.0, 0.5),
+                family=SimpleNamespace(name="right"),
+                tag=(1, 0),
+            ),
+        ]
+        system.leads = []
+
+        imported = from_kwant(system)
+        snapshot = imported.metadata["source_model_snapshot"]
+
+        self.assertEqual(snapshot["status"], "serialized")
+        self.assertEqual(snapshot["site_count"], 2)
+        self.assertEqual(snapshot["real_space_dimension"], 2)
+        self.assertEqual(snapshot["lead_count"], 0)
+        self.assertEqual(snapshot["source_site_family_names"], ["left", "right"])
+        np.testing.assert_allclose(
+            imported.auxiliary_arrays["kwant_site_positions"],
+            np.asarray([[0.0, 0.0], [1.0, 0.5]]),
+        )
 
     def test_rejects_non_hermitian_external_matrix(self) -> None:
         system = self.FakeKwantSystem(np.asarray([[0.0, 1.0], [0.0, 0.0]]), orbitals=(1, 1))

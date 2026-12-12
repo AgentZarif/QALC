@@ -6,6 +6,7 @@ qalc models
 qalc run --model periodic_chain --n-sites 16 --steps 100 --dt 0.05
 qalc run --request examples/periodic_chain_request.json --output outputs/run.json
 qalc serve
+qalc evaluate silicon-Gamma.qalc --k-point 0.25,0,0 --eigenpairs 8
 """
 
 from __future__ import annotations
@@ -13,7 +14,9 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import sys
+import tempfile
 import zipfile
 
 import numpy as np
@@ -100,7 +103,18 @@ def build_parser() -> argparse.ArgumentParser:
         choices=("wannier90", "wannier90_tb", "pythtb", "kwant", "matrix"),
         required=True,
     )
-    imported.add_argument("--input", type=Path, help="source file (.hr.dat, .tb.dat, or dense H/S .npz)")
+    imported.add_argument("--input", type=Path, help="source file (.hr.dat, .tb.dat, or matrix .npz)")
+    imported.add_argument(
+        "--matrix-format",
+        choices=("dense_npz", "scipy_sparse_npz", "matrix_market"),
+        default="dense_npz",
+        help="matrix file format: dense NPZ, SciPy CSR/CSC NPZ, or Matrix Market coordinate",
+    )
+    imported.add_argument(
+        "--overlap-input",
+        type=Path,
+        help="separate sparse overlap S file (SciPy NPZ or Matrix Market, matching --matrix-format)",
+    )
     imported.add_argument(
         "--wsvec",
         type=Path,
@@ -132,7 +146,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--max-uncompressed-bytes",
         type=int,
         default=256 * 1024 * 1024,
-        help="maximum expanded size for a matrix .npz input (default: 256 MiB)",
+        help="maximum expanded bytes per NPZ archive or bytes per Matrix Market file (default: 256 MiB)",
     )
 
     inspect = commands.add_parser(
@@ -152,6 +166,81 @@ def build_parser() -> argparse.ArgumentParser:
         default=256 * 1024 * 1024,
         help="maximum expanded archive size accepted when loading",
     )
+
+    evaluate = commands.add_parser(
+        "evaluate",
+        help="evaluate a saved external model and compute selected eigenpairs",
+    )
+    evaluate.add_argument("bundle", type=Path, help="path to a validated .qalc bundle")
+    evaluate.add_argument(
+        "--k-point",
+        help="new reduced-coordinate k-point (Wannier90/PythTB); omit to use the saved matrix",
+    )
+    evaluate.add_argument(
+        "--eigenpairs",
+        type=int,
+        default=None,
+        help="number of eigenpairs to compute (default: min(6, dimension))",
+    )
+    evaluate.add_argument(
+        "--which",
+        choices=("SA", "LA", "SM", "LM"),
+        default="SA",
+        help="eigenvalue selection: smallest/largest algebraic or magnitude",
+    )
+    evaluate.add_argument(
+        "--sigma",
+        type=float,
+        help="optional shift for shift-invert eigenvalue selection",
+    )
+    evaluate.add_argument(
+        "--output",
+        type=Path,
+        default=Path("-"),
+        help="write the JSON report to this path; '-' writes to stdout",
+    )
+    evaluate.add_argument(
+        "--max-uncompressed-bytes",
+        type=int,
+        default=256 * 1024 * 1024,
+        help="maximum expanded archive size accepted when loading",
+    )
+
+    export = commands.add_parser(
+        "export",
+        help="export a validated .qalc bundle to a standard matrix format",
+    )
+    export.add_argument("bundle", type=Path, help="path to a validated .qalc bundle")
+    export.add_argument(
+        "--matrix-format",
+        choices=("scipy_sparse_npz", "matrix_market", "dense_npz"),
+        default="scipy_sparse_npz",
+        help="output format (default: SciPy CSR sparse NPZ)",
+    )
+    export.add_argument("--output", type=Path, required=True, help="Hamiltonian output file")
+    export.add_argument(
+        "--overlap-output",
+        type=Path,
+        help="separate overlap S output for sparse NPZ or Matrix Market",
+    )
+    export.add_argument(
+        "--metadata-output",
+        type=Path,
+        help="optional JSON provenance sidecar (auxiliary arrays remain in the .qalc bundle)",
+    )
+    export.add_argument(
+        "--max-uncompressed-bytes",
+        type=int,
+        default=256 * 1024 * 1024,
+        help="maximum expanded archive size accepted when loading the bundle",
+    )
+    export.add_argument(
+        "--max-dense-bytes",
+        type=int,
+        default=512 * 1024 * 1024,
+        help="maximum estimated H/S bytes before dense allocation (default: 512 MiB)",
+    )
+    export.add_argument("--overwrite", action="store_true", help="replace existing output files")
 
     serve = commands.add_parser("serve", help="start the local FastAPI service")
     serve.add_argument("--host", default="127.0.0.1", help="bind address (default: 127.0.0.1)")
@@ -379,6 +468,157 @@ def _load_dense_matrix_npz(
     return hamiltonian, overlap
 
 
+def _load_scipy_sparse_npz(
+    path: Path,
+    *,
+    max_uncompressed_bytes: int,
+):
+    """Load a SciPy CSR/CSC NPZ matrix after strict ZIP envelope validation."""
+    if (
+        isinstance(max_uncompressed_bytes, bool)
+        or not isinstance(max_uncompressed_bytes, int)
+        or max_uncompressed_bytes < 1
+    ):
+        raise ValueError("--max-uncompressed-bytes must be a positive integer")
+
+    expected_members = {
+        "format.npy",
+        "shape.npy",
+        "data.npy",
+        "indices.npy",
+        "indptr.npy",
+    }
+    try:
+        with zipfile.ZipFile(path, mode="r") as archive:
+            infos = archive.infolist()
+            names = [info.filename for info in infos]
+            if len(names) != len(set(names)):
+                raise ValueError("SciPy sparse .npz contains duplicate archive entries")
+            if set(names) != expected_members:
+                unexpected = sorted(set(names) - expected_members)
+                missing = sorted(expected_members - set(names))
+                raise ValueError(
+                    "SciPy sparse .npz must contain exactly format.npy, shape.npy, "
+                    f"data.npy, indices.npy and indptr.npy (unexpected={unexpected}, missing={missing})"
+                )
+            total_size = sum(info.file_size for info in infos)
+            if total_size > max_uncompressed_bytes:
+                raise ValueError(
+                    f"SciPy sparse .npz expands to {total_size} bytes, exceeding "
+                    f"--max-uncompressed-bytes={max_uncompressed_bytes}"
+                )
+    except (OSError, zipfile.BadZipFile) as exc:
+        raise ValueError(f"SciPy sparse matrix input is not a valid .npz archive: {exc}") from exc
+
+    try:
+        from scipy import sparse as scipy_sparse
+        matrix = scipy_sparse.load_npz(path)
+    except (OSError, ValueError, TypeError, KeyError, zipfile.BadZipFile) as exc:
+        raise ValueError(f"could not read SciPy sparse matrix .npz input {path}: {exc}") from exc
+
+    if not (
+        scipy_sparse.isspmatrix_csr(matrix)
+        or scipy_sparse.isspmatrix_csc(matrix)
+    ):
+        raise ValueError("SciPy sparse .npz input must store a CSR or CSC matrix")
+    if matrix.dtype.hasobject:
+        raise ValueError("SciPy sparse .npz object data are not supported")
+    return matrix
+
+
+def _load_matrix_market_file(
+    path: Path,
+    *,
+    max_file_bytes: int,
+):
+    """Load a square Matrix Market coordinate matrix after header preflight."""
+    if (
+        isinstance(max_file_bytes, bool)
+        or not isinstance(max_file_bytes, int)
+        or max_file_bytes < 1
+    ):
+        raise ValueError("--max-uncompressed-bytes must be a positive integer")
+
+    try:
+        file_bytes = path.stat().st_size
+    except OSError as exc:
+        raise ValueError(f"could not stat Matrix Market input {path}: {exc}") from exc
+    if file_bytes < 1:
+        raise ValueError("Matrix Market input must not be empty")
+    if file_bytes > max_file_bytes:
+        raise ValueError(
+            f"Matrix Market input is {file_bytes} bytes, exceeding "
+            f"--max-uncompressed-bytes={max_file_bytes}"
+        )
+
+    try:
+        with path.open("r", encoding="ascii") as stream:
+            banner = stream.readline().strip().lower().split()
+            if (
+                len(banner) != 5
+                or banner[:3] != ["%%matrixmarket", "matrix", "coordinate"]
+                or banner[3] not in {"real", "complex", "integer", "pattern"}
+                or banner[4] not in {"general", "symmetric", "hermitian", "skew-symmetric"}
+            ):
+                raise ValueError(
+                    "Matrix Market input must use coordinate format with a supported "
+                    "real/complex/integer/pattern field and symmetry declaration"
+                )
+
+            dimensions = None
+            for line in stream:
+                stripped = line.strip()
+                if not stripped or stripped.startswith("%"):
+                    continue
+                dimensions = stripped.split()
+                break
+            if dimensions is None or len(dimensions) != 3:
+                raise ValueError("Matrix Market input has no valid coordinate size line")
+            try:
+                rows, columns, entries = (int(value) for value in dimensions)
+            except ValueError as exc:
+                raise ValueError(
+                    "Matrix Market dimensions and entry count must be integers"
+                ) from exc
+            if rows < 1 or columns < 1 or entries < 0:
+                raise ValueError("Matrix Market dimensions must be positive and entries nonnegative")
+            if rows != columns:
+                raise ValueError(
+                    f"Matrix Market Hamiltonian must be square; got {rows}x{columns}"
+                )
+            # Matrix Market expands symmetric/Hermitian storage during loading.
+            # Bound declared coordinate entries by the file budget before parsing.
+            max_entries = max(1, max_file_bytes // 64)
+            if entries > max_entries:
+                raise ValueError(
+                    f"Matrix Market declares {entries} coordinate entries, exceeding "
+                    f"the safe preflight limit {max_entries} derived from "
+                    f"--max-uncompressed-bytes={max_file_bytes}"
+                )
+    except UnicodeDecodeError as exc:
+        raise ValueError("Matrix Market input must be an ASCII text file") from exc
+
+    try:
+        from scipy import io as scipy_io
+        from scipy import sparse as scipy_sparse
+
+        matrix = scipy_io.mmread(path)
+    except (OSError, ValueError, TypeError, OverflowError) as exc:
+        raise ValueError(f"could not parse Matrix Market input {path}: {exc}") from exc
+
+    if not scipy_sparse.issparse(matrix):
+        raise ValueError("Matrix Market input must be a coordinate sparse matrix")
+    matrix = scipy_sparse.csr_matrix(matrix)
+    matrix.sum_duplicates()
+    matrix.eliminate_zeros()
+    matrix.sort_indices()
+    if matrix.shape != (rows, columns):
+        raise ValueError(
+            f"Matrix Market parsed shape {matrix.shape} does not match header {(rows, columns)}"
+        )
+    return matrix
+
+
 def _import_command(args: argparse.Namespace) -> int:
     """Import one external finite/Bloch matrix and write a validated .qalc bundle."""
     from qalc_bundle import save_model_bundle
@@ -391,6 +631,16 @@ def _import_command(args: argparse.Namespace) -> int:
     )
 
     provider = args.provider
+    if provider != "matrix" and args.matrix_format != "dense_npz":
+        raise ValueError("--matrix-format is supported only with --provider matrix")
+    if provider != "matrix" and args.overlap_input is not None:
+        raise ValueError("--overlap-input is supported only with --provider matrix")
+    if args.overlap_input is not None and args.matrix_format not in {
+        "scipy_sparse_npz", "matrix_market"
+    }:
+        raise ValueError(
+            "--overlap-input requires --matrix-format scipy_sparse_npz or matrix_market"
+        )
     point = _parse_k_point(args.k_point)
     params = {} if args.params is None else _parse_json_object(args.params, label="--params")
     extra_metadata = {} if args.metadata is None else _load_json_object(
@@ -473,10 +723,44 @@ def _import_command(args: argparse.Namespace) -> int:
     else:
         if point is not None or args.factory is not None:
             raise ValueError("matrix import uses --input and does not use --factory or --k-point")
-        hamiltonian, overlap = _load_dense_matrix_npz(
-            args.input,
-            max_uncompressed_bytes=args.max_uncompressed_bytes,
-        )
+        if args.matrix_format == "scipy_sparse_npz":
+            hamiltonian = _load_scipy_sparse_npz(
+                args.input,
+                max_uncompressed_bytes=args.max_uncompressed_bytes,
+            )
+            overlap = (
+                _load_scipy_sparse_npz(
+                    args.overlap_input,
+                    max_uncompressed_bytes=args.max_uncompressed_bytes,
+                )
+                if args.overlap_input is not None
+                else None
+            )
+            source_provider = "SciPy sparse NPZ"
+        elif args.matrix_format == "matrix_market":
+            hamiltonian = _load_matrix_market_file(
+                args.input,
+                max_file_bytes=args.max_uncompressed_bytes,
+            )
+            overlap = (
+                _load_matrix_market_file(
+                    args.overlap_input,
+                    max_file_bytes=args.max_uncompressed_bytes,
+                )
+                if args.overlap_input is not None
+                else None
+            )
+            source_provider = "Matrix Market"
+        else:
+            if args.overlap_input is not None:
+                raise ValueError(
+                    "--overlap-input requires --matrix-format scipy_sparse_npz or matrix_market"
+                )
+            hamiltonian, overlap = _load_dense_matrix_npz(
+                args.input,
+                max_uncompressed_bytes=args.max_uncompressed_bytes,
+            )
+            source_provider = "NumPy NPZ"
         if params:
             if "parameters" in extra_metadata and not isinstance(extra_metadata["parameters"], dict):
                 raise ValueError("--metadata parameters must be a JSON object")
@@ -485,7 +769,7 @@ def _import_command(args: argparse.Namespace) -> int:
             extra_metadata["parameters"] = merged_params
         imported = from_external_matrix(
             hamiltonian,
-            provider="NumPy NPZ",
+            provider=source_provider,
             name=args.name or "Imported matrix Hamiltonian",
             metadata=extra_metadata,
             overlap=overlap,
@@ -554,7 +838,340 @@ def _inspect_command(args: argparse.Namespace) -> int:
     return 0
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def _evaluate_command(args: argparse.Namespace) -> int:
+    """Evaluate a saved Bloch source model or solve its stored finite matrix."""
+    from qalc_bundle import load_model_bundle
+    from qalc_integrations import (
+        from_external_matrix,
+        reconstruct_pythtb_model,
+        reconstruct_wannier90_hr,
+        reconstruct_wannier90_tb,
+    )
+
+    imported = load_model_bundle(
+        args.bundle,
+        max_uncompressed_bytes=args.max_uncompressed_bytes,
+    )
+    provider = imported.metadata.get("provider")
+    point = _parse_k_point(args.k_point)
+    evaluation = imported
+    evaluation_mode = "stored_import_matrix"
+    position_operator = None
+
+    if point is not None:
+        if provider == "Wannier90":
+            if len(point) != 3:
+                raise ValueError("Wannier90 --k-point must contain exactly three reduced coordinates")
+            if imported.metadata.get("source_format") == "seedname_tb.dat":
+                restored_tb = reconstruct_wannier90_tb(imported)
+                matrix = restored_tb.hamiltonian.bloch_hamiltonian(point)
+                position_operator = restored_tb.position_operator_bloch(point)
+            else:
+                restored_hr = reconstruct_wannier90_hr(imported)
+                matrix = restored_hr.bloch_hamiltonian(point)
+            evaluation_mode = "reconstructed_source_model_at_k_point"
+            evaluation = from_external_matrix(
+                matrix,
+                provider=provider,
+                name=imported.hamiltonian.name,
+                metadata={
+                    "energy_unit": imported.metadata.get("energy_unit", "eV"),
+                    "basis_order": imported.metadata.get("basis_order", "Wannier function order"),
+                    "k_point_reduced": point,
+                    "source_bundle": str(args.bundle),
+                    "evaluation_mode": evaluation_mode,
+                },
+            )
+        elif provider == "PythTB":
+            geometry = imported.metadata.get("source_geometry")
+            if not isinstance(geometry, dict):
+                raise ValueError("PythTB bundle does not contain source geometry metadata")
+            periodic_directions = geometry.get("periodic_directions")
+            raw_dim_k = geometry.get("reciprocal_space_dimension")
+            if raw_dim_k is None and isinstance(periodic_directions, list):
+                raw_dim_k = len(periodic_directions)
+            if (
+                isinstance(raw_dim_k, bool)
+                or not isinstance(raw_dim_k, int)
+                or raw_dim_k < 1
+            ):
+                raise ValueError(
+                    "PythTB source model has no valid periodic dimension for k-point evaluation"
+                )
+            if periodic_directions is not None and (
+                not isinstance(periodic_directions, list)
+                or len(periodic_directions) != raw_dim_k
+            ):
+                raise ValueError(
+                    "PythTB reciprocal_space_dimension conflicts with periodic_directions"
+                )
+            if len(point) != raw_dim_k:
+                raise ValueError(
+                    f"PythTB k-point must have {raw_dim_k} reduced coordinates"
+                )
+            restored_model = reconstruct_pythtb_model(imported)
+            matrix = np.asarray(
+                restored_model.hamiltonian(
+                    k_pts=np.asarray([point], dtype=np.float64),
+                    flatten_spin_axis=True,
+                )[0],
+                dtype=np.complex128,
+            )
+            evaluation_mode = "reconstructed_source_model_at_k_point"
+            evaluation = from_external_matrix(
+                matrix,
+                provider=provider,
+                name=imported.hamiltonian.name,
+                metadata={
+                    "energy_unit": imported.metadata.get(
+                        "energy_unit", "defined by the source model; not inferred or converted"
+                    ),
+                    "basis_order": imported.metadata.get("basis_order", "PythTB orbital order"),
+                    "k_point_reduced": point,
+                    "source_bundle": str(args.bundle),
+                    "evaluation_mode": evaluation_mode,
+                },
+            )
+        else:
+            raise ValueError(
+                "--k-point is supported only for reconstructable Wannier90 and PythTB bundles"
+            )
+
+    hamiltonian = evaluation.hamiltonian
+    dimension = hamiltonian.dimension
+    count = min(6, dimension) if args.eigenpairs is None else args.eigenpairs
+    if (
+        isinstance(count, bool)
+        or not isinstance(count, int)
+        or count < 1
+        or count > dimension
+    ):
+        raise ValueError(f"--eigenpairs must be an integer between 1 and {dimension}")
+    if args.sigma is not None and not math.isfinite(args.sigma):
+        raise ValueError("--sigma must be finite")
+
+    result = hamiltonian.eigenpairs(
+        k=count,
+        which=args.which,
+        sigma=args.sigma,
+    )
+    matrix = hamiltonian.assemble(format="csr")
+    report: dict[str, Any] = {
+        "status": "evaluated",
+        "bundle": str(args.bundle),
+        "provider": provider,
+        "name": hamiltonian.name,
+        "evaluation_mode": evaluation_mode,
+        "k_point_reduced": (
+            point if point is not None
+            else imported.metadata.get("k_point_reduced")
+        ),
+        "dimension": dimension,
+        "energy_unit": evaluation.metadata.get(
+            "energy_unit", "not supplied; QALC performs no unit conversion"
+        ),
+        "basis_order": evaluation.metadata.get(
+            "basis_order", "not supplied by the source bundle"
+        ),
+        "generalized_eigenproblem": hamiltonian.generalized,
+        "matrix": {
+            "storage": "CSR",
+            "nonzero_entries": int(matrix.nnz),
+            "hermiticity_residual": evaluation.validation.hermiticity_residual,
+        },
+        "eigensolver": {
+            "method": result.method,
+            "which": args.which,
+            "sigma": args.sigma,
+            "eigenpairs_returned": int(result.eigenvalues.size),
+            "eigenvalues": [float(value) for value in result.eigenvalues],
+            "residuals": [float(value) for value in result.residuals],
+            "orthogonality_residual": result.orthogonality_residual,
+        },
+    }
+    if position_operator is not None:
+        report["position_operator"] = {
+            "meaning": "Bloch position-operator matrices in Cartesian x,y,z components",
+            "length_unit": "Angstrom",
+            "shape": list(position_operator.shape),
+            "component_frobenius_norms": [
+                float(np.linalg.norm(component, ord="fro"))
+                for component in position_operator
+            ],
+        }
+    _write_json(report, args.output)
+    return 0
+
+
+def _staging_path(destination: Path) -> Path:
+    """Create a temporary sibling path with the destination's file suffix."""
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    descriptor, name = tempfile.mkstemp(
+        prefix=".qalc-export-",
+        suffix=destination.suffix,
+        dir=str(destination.parent),
+    )
+    os.close(descriptor)
+    return Path(name)
+
+
+def _export_command(args: argparse.Namespace) -> int:
+    """Export validated H/S matrices without discarding generalized-overlap data."""
+    from qalc_bundle import load_model_bundle
+
+    imported = load_model_bundle(
+        args.bundle,
+        max_uncompressed_bytes=args.max_uncompressed_bytes,
+    )
+    matrix_format = args.matrix_format
+    output = Path(args.output)
+    overlap_output = args.overlap_output
+    metadata_output = args.metadata_output
+    overlap = imported.hamiltonian.overlap
+    hamiltonian = imported.hamiltonian.assemble(format="csr")
+
+    expected_suffix = ".mtx" if matrix_format == "matrix_market" else ".npz"
+    if output.suffix != expected_suffix:
+        raise ValueError(
+            f"{matrix_format} export requires an output filename ending in {expected_suffix}"
+        )
+    if metadata_output is not None and metadata_output.suffix != ".json":
+        raise ValueError("--metadata-output must end in .json")
+
+    if matrix_format == "dense_npz":
+        if overlap_output is not None:
+            raise ValueError(
+                "dense_npz stores H and optional S in one file; do not use --overlap-output"
+            )
+    else:
+        if overlap is not None and overlap_output is None:
+            raise ValueError(
+                "this bundle contains an overlap matrix; pass --overlap-output so S is not lost"
+            )
+        if overlap is None and overlap_output is not None:
+            raise ValueError("--overlap-output was supplied, but the bundle has no overlap matrix")
+        if overlap_output is not None and overlap_output.suffix != expected_suffix:
+            raise ValueError(
+                f"{matrix_format} overlap output must end in {expected_suffix}"
+            )
+
+    destinations = [output]
+    if overlap_output is not None:
+        destinations.append(Path(overlap_output))
+    if metadata_output is not None:
+        destinations.append(Path(metadata_output))
+    resolved = [path.resolve() for path in destinations]
+    if len(set(resolved)) != len(resolved):
+        raise ValueError("Hamiltonian, overlap and metadata outputs must be different files")
+    source_bundle = Path(args.bundle).resolve()
+    if source_bundle in resolved:
+        raise ValueError("export outputs must not overwrite the source .qalc bundle")
+    for path in destinations:
+        if path.exists() and not args.overwrite:
+            raise ValueError(f"destination already exists: {path}")
+        if path.exists() and path.is_dir():
+            raise ValueError(f"destination is a directory: {path}")
+
+    if matrix_format == "dense_npz":
+        limit = args.max_dense_bytes
+        if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
+            raise ValueError("--max-dense-bytes must be a positive integer")
+        dense_bytes = int(hamiltonian.shape[0] * hamiltonian.shape[1] * hamiltonian.dtype.itemsize)
+        if overlap is not None:
+            dense_bytes += int(overlap.shape[0] * overlap.shape[1] * overlap.dtype.itemsize)
+        if dense_bytes > limit:
+            raise ValueError(
+                f"dense H/S allocation would require approximately {dense_bytes} bytes, "
+                f"exceeding --max-dense-bytes={limit}"
+            )
+
+    staged: list[tuple[Path, Path]] = []
+    try:
+        h_stage = _staging_path(output)
+        staged.append((h_stage, output))
+        s_stage = None
+        if overlap_output is not None:
+            s_stage = _staging_path(Path(overlap_output))
+            staged.append((s_stage, Path(overlap_output)))
+        metadata_stage = None
+        if metadata_output is not None:
+            metadata_stage = _staging_path(Path(metadata_output))
+            staged.append((metadata_stage, Path(metadata_output)))
+
+        if matrix_format == "dense_npz":
+            arrays = {"H": hamiltonian.toarray()}
+            if overlap is not None:
+                arrays["S"] = overlap.toarray()
+            with h_stage.open("wb") as stream:
+                np.savez(stream, **arrays)
+        elif matrix_format == "scipy_sparse_npz":
+            from scipy import sparse as scipy_sparse
+
+            scipy_sparse.save_npz(h_stage, hamiltonian.tocsr(), compressed=True)
+            if s_stage is not None:
+                scipy_sparse.save_npz(s_stage, overlap.tocsr(), compressed=True)
+        else:
+            from scipy.io import mmwrite
+
+            mmwrite(str(h_stage), hamiltonian.tocoo(), symmetry="general")
+            if s_stage is not None:
+                mmwrite(str(s_stage), overlap.tocoo(), symmetry="general")
+
+        auxiliary_summary = {
+            name: {"shape": list(array.shape), "dtype": array.dtype.str}
+            for name, array in imported.auxiliary_arrays.items()
+        }
+        if metadata_stage is not None:
+            metadata_payload = {
+                "qalc_export": {
+                    "metadata_schema": 1,
+                    "source_bundle": str(args.bundle),
+                    "source_model_name": imported.hamiltonian.name,
+                    "source_provider": imported.metadata.get("provider"),
+                    "source_bundle_metadata": imported.metadata,
+                    "source_auxiliary_arrays_not_exported": auxiliary_summary,
+                    "matrix_format": matrix_format,
+                    "hamiltonian_file": output.name,
+                    "overlap_file": (
+                        None if overlap_output is None else Path(overlap_output).name
+                    ),
+                    "note": (
+                        "This sidecar preserves JSON provenance only. Source-model snapshots "
+                        "and auxiliary numeric arrays remain in the original .qalc bundle."
+                    ),
+                }
+            }
+            metadata_stage.write_text(
+                json.dumps(metadata_payload, indent=2, sort_keys=True, allow_nan=False) + "\n",
+                encoding="utf-8",
+            )
+
+        for staged_path, destination in staged:
+            os.replace(staged_path, destination)
+    finally:
+        for staged_path, _ in staged:
+            try:
+                staged_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+    report = {
+        "status": "exported",
+        "bundle": str(args.bundle),
+        "matrix_format": matrix_format,
+        "hamiltonian_file": str(output),
+        "overlap_file": None if overlap_output is None else str(overlap_output),
+        "metadata_file": None if metadata_output is None else str(metadata_output),
+        "source_provider": imported.metadata.get("provider"),
+        "dimension": imported.hamiltonian.dimension,
+        "generalized_eigenproblem": overlap is not None,
+        "auxiliary_arrays_not_exported": auxiliary_summary,
+    }
+    _write_json(report, Path("-"))
+    return 0
+
+
+def main(argv: Sequence[str] | None = None):
     """Run the CLI and return a process exit code."""
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -578,11 +1195,23 @@ def main(argv: Sequence[str] | None = None) -> int:
         except Exception as exc:
             sys.stderr.write(f"QALC import error: {exc}\n")
             return 2
+    if args.command == "export":
+        try:
+            return _export_command(args)
+        except Exception as exc:
+            sys.stderr.write(f"QALC export error: {exc}\n")
+            return 2
     if args.command == "inspect":
         try:
             return _inspect_command(args)
         except Exception as exc:
             sys.stderr.write(f"QALC inspection error: {exc}\n")
+            return 2
+    if args.command == "evaluate":
+        try:
+            return _evaluate_command(args)
+        except Exception as exc:
+            sys.stderr.write(f"QALC evaluation error: {exc}\n")
             return 2
 
     parser.error("a command is required")
