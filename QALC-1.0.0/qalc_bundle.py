@@ -166,7 +166,10 @@ def save_model_bundle(
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
         model = imported.hamiltonian
-        validation = model.validate(require_hermitian=True)
+        validation = model.validate(
+            require_hermitian=True,
+            check_overlap_positive_definite=True,
+        )
         if not validation.valid:
             raise BundleError(
                 "refusing to save an invalid Hamiltonian: " + "; ".join(validation.errors)
@@ -485,6 +488,7 @@ def load_model_bundle(
         validation = model.validate(
             require_hermitian=True,
             tolerance=tolerance,
+            check_overlap_positive_definite=True,
         )
         if not validation.valid:
             raise BundleError(

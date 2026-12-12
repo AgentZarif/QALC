@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from hashlib import sha256
+from io import BytesIO
 import json
 import tempfile
 import unittest
@@ -281,6 +283,66 @@ class BundleRejectionTests(unittest.TestCase):
                 for name, payload in entries.items():
                     destination.writestr(name, payload)
             with self.assertRaises(BundleError):
+                load_model_bundle(path)
+
+    def test_save_rejects_large_indefinite_overlap_matrix(self) -> None:
+        overlap = sparse.diags(
+            np.concatenate([np.ones(256), np.asarray([-0.1])]),
+            format="csr",
+        )
+        model = Hamiltonian.from_matrix(sparse.identity(257, format="csr"), overlap=overlap)
+        imported = ImportedHamiltonian(
+            hamiltonian=model,
+            metadata={"provider": "large-overlap fixture"},
+            validation=model.validate(),
+        )
+        self.assertTrue(imported.validation.valid)
+        self.assertTrue(imported.validation.warnings)
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "indefinite.qalc"
+            with self.assertRaisesRegex(BundleError, "not positive definite"):
+                save_model_bundle(imported, path)
+            self.assertFalse(path.exists())
+
+    def test_loader_rejects_large_indefinite_overlap_even_with_updated_checksum(self) -> None:
+        overlap = sparse.identity(257, format="csr")
+        model = Hamiltonian.from_matrix(
+            sparse.identity(257, format="csr"),
+            overlap=overlap,
+        )
+        imported = ImportedHamiltonian(
+            hamiltonian=model,
+            metadata={"provider": "large-overlap fixture"},
+            validation=model.validate(),
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "tampered_overlap.qalc"
+            save_model_bundle(imported, path)
+            with ZipFile(path, "r") as source:
+                entries = {name: source.read(name) for name in source.namelist()}
+
+            bad_overlap = sparse.diags(
+                np.concatenate([np.ones(256), np.asarray([-0.1])]),
+                format="csr",
+            )
+            payload_buffer = BytesIO()
+            sparse.save_npz(payload_buffer, bad_overlap, compressed=True)
+            overlap_payload = payload_buffer.getvalue()
+            manifest = json.loads(entries["manifest.json"])
+            manifest["integrity"]["overlap_sha256"] = sha256(overlap_payload).hexdigest()
+            entries["overlap.npz"] = overlap_payload
+            entries["manifest.json"] = json.dumps(
+                manifest,
+                ensure_ascii=False,
+                allow_nan=False,
+                sort_keys=True,
+                separators=(",", ":"),
+            ).encode("utf-8")
+            with ZipFile(path, "w", compression=ZIP_STORED) as destination:
+                for name, member_payload in entries.items():
+                    destination.writestr(name, member_payload)
+
+            with self.assertRaisesRegex(BundleError, "not positive definite"):
                 load_model_bundle(path)
 
     def test_rejects_unexpected_archive_entry(self) -> None:
