@@ -16,12 +16,15 @@ The Kitaev–Anderson transfer-matrix mapping and generic weak-disorder Born coe
 
 ![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue) ![Version](https://img.shields.io/badge/version-1.0.0-brightgreen) ![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
 
+## Interoperability status
+
+The 2.0 interoperability work is under active development on `main`; the released package version remains **1.0.0**. The current workflow includes dense/sparse/Matrix Market H/S import/export, and `qalc evaluate` for stored matrices plus reconstructed numeric Wannier90/PythTB periodic models. It does not turn QALC into a DFT or self-consistent ab-initio package. See the [2.0 roadmap](docs/ROADMAP_2.0.md), [release audit](docs/RELEASE_AUDIT_2.0.0.md), and [CLI guide](docs/CLI.md) for evidence and limitations.
 ## What is included
 
 - `qalc_core.py`, `symbolic_verifier.py` — immutable state snapshots, solver interface, SymPy residual verification, orchestrator, and fail-fast sentinels.
 - `solvers.py` — sparse tight-binding Hamiltonians, position operators, periodic-chain reference, and Cayley propagation.
 - `qalc_hamiltonian.py` — composable model-agnostic sparse Hamiltonians, structural validation, generalized eigenproblems, and guarded sparse/dense eigenpair solvers.
-- `qalc_integrations.py` — QALC 2.0 external-model adapters for Wannier90 HR/TB/WSVEC, Kwant, PythTB 2.x, and generic finite H/S matrices, preserving geometry, position-operator arrays and provider metadata where supplied.
+- `qalc_integrations.py` — QALC 2.0 external-model adapters for Wannier90 HR/TB/WSVEC, Kwant, PythTB 2.x, and generic H/S matrices; numeric Wannier90/PythTB source snapshots can be reconstructed for supported new-k evaluation.
 - `qalc_bundle.py` — portable, checksummed `.qalc` v2 bundles preserving sparse Hamiltonians, optional overlap matrices, typed auxiliary arrays, validation summaries and import provenance; v1 bundles remain readable.
 - `examples/pythtb_import_quickstart.py` — create periodic or finite PythTB models and import them through the Python API.
 - `examples/wannier90_import_quickstart.py` — import one Wannier90 Bloch Hamiltonian, optionally applying paired WSVEC translations.
@@ -42,7 +45,7 @@ The Kitaev–Anderson transfer-matrix mapping and generic weak-disorder Born coe
 - `spinful.py` — Rashba, Kane–Mele, Haldane-type terms, symmetry checks, and spin-Bott diagnostics.
 - `clusters.py`, `stage6_sweep.py` — idealized Mackay icosahedra, Peierls-field model, and finite-cluster sweep.
 - `surface_topology.py`, `stage6_surface_sweep.py` — outer-surface triangulation and a discrete spinor-line-bundle Chern calculation.
-- `qalc_cli.py` — command-line simulation, external Hamiltonian import, and `.qalc` inspection commands.
+- `qalc_cli.py` — command-line simulation plus `.qalc` import, inspection, H/S matrix export, and stored/new-k model evaluation.
 - `main_api.py` — local FastAPI endpoints (`/health`, `/simulate`).
 - `stage7_figures.py` — generation of the four consolidated figures.
 - `stage11_statistical_audit.py` — auditable Stage 11 post-processing of disorder ensembles, finite-size crossings, uncertainty CSVs/JSON, and figures.
@@ -80,7 +83,7 @@ qalc models
 qalc --help
 ```
 
-See [the CLI guide](docs/CLI.md) for simulation, external import, and `.qalc` inspection commands.
+See [the CLI guide](docs/CLI.md) for simulation, external import, `.qalc` inspection, dense/sparse/Matrix Market export, and model evaluation at stored or new reciprocal-space k-points.
 
 If you do not need editable installation, the source files can be run directly from the project directory after installing `requirements.txt`.
 

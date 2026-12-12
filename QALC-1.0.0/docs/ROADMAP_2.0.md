@@ -4,6 +4,24 @@
 **Near-term product goal:** QALC 2.0.0  
 **Roadmap status:** recovered high-level direction; detailed release gates below are an explicit working specification and may be revised as adapters are tested.
 
+## Current main-branch checkpoint — 2026-12-12
+
+**Code:** [`da7bb1e`](https://github.com/AgentZarif/QALC/commit/da7bb1e3450d4f69b3e19c287c0ff8f2a9754d1c)  
+**CI:** [9/9 jobs passed](https://github.com/AgentZarif/QALC/actions/runs/48981277002)  
+**Package version:** 1.0.0 (unchanged); **bundle schema:** v2; **2.0.0:** not released.
+
+The current `main` branch now has these interoperability capabilities:
+
+- **Import:** Wannier90 HR/WSVEC and combined TB; PythTB 2.x; finalized Kwant finite systems; dense NumPy H/S; SciPy sparse CSR/CSC NPZ; and square coordinate-format Matrix Market files. Generic H/S imports preserve a supplied overlap matrix.
+- **Export:** dense NumPy H/S NPZ, separate-H/S SciPy sparse CSR NPZ, and separate-H/S Matrix Market coordinate files. The CLI refuses to silently discard S, applies a configurable dense-allocation limit, protects the source bundle, and can emit a JSON provenance sidecar. Auxiliary source arrays remain in the authoritative `.qalc` bundle.
+- **Evaluate:** solve stored finite or generalized H/S matrices, or reconstruct serialized periodic Wannier90 HR/TB and numeric PythTB models at new reduced-coordinate k-points. Reports include eigenvalues, eigenpair residuals, orthogonality diagnostics and relevant source context.
+- **Source snapshots:** Wannier90 snapshots preserve real-space hopping matrices, R vectors, degeneracies and optional WSVEC translations. Combined TB snapshots additionally preserve lattice and position-operator matrices. PythTB snapshots preserve materialized numeric onsite/hopping data, orbital pairs, lattice translations, geometry and spin layout.
+- **Tests:** each Python 3.10–3.13 job ran 412 tests. Dedicated live jobs ran 3 Kwant tests, 7 PythTB tests, 4 Wannier90 HR tests plus 3 combined-TB/WSVEC checks, and 5 WannierBerri comparisons. The package job verified 326 source-distribution entries and 45 wheel entries.
+
+**Boundaries:** PythTB snapshots do not serialize user callables or symbolic expressions; they preserve materialized numeric models only. Kwant imports preserve a finalized finite Hamiltonian, not arbitrary source Python, leads, lead modes or translational symmetries. Matrix exports do not replace the original bundle's source snapshots and auxiliary arrays. Multi-file export replacement is not one filesystem transaction. This workflow has not yet established Windows/macOS packaging compatibility.
+
+This is an engineering checkpoint, not release approval. The earlier 2026-12-07 implementation inventory below is retained as a historical record; its CLI feature list, test count and blocker list are superseded by this checkpoint.
+
 ## The direction we had agreed on
 
 The long-term sequence was:
@@ -28,7 +46,7 @@ Make QALC useful with Hamiltonians created outside QALC. A researcher should be 
 
 This is an interoperability release, not a self-consistent ab-initio release. QALC 2.0.0 will not claim to implement DFT, Hartree–Fock, pseudopotentials, Wannierization, structural relaxation or material discovery internally.
 
-### Current implementation status — 2026-12-07
+### Historical implementation inventory — 2026-12-07 (superseded by the current checkpoint above)
 
 - Implemented the external-model layer: strict Wannier90 `seedname_hr.dat` parsing with optional `seedname_wsvec.dat` Wigner-Seitz translations; combined `seedname_tb.dat` parsing with lattice vectors and the three Cartesian position-operator matrices; Kwant finalized finite-system import; PythTB 2.x Bloch/finite import; and generic finite-matrix import with optional non-orthogonal overlap matrices.
 - Wannier90 WSVEC corrections are element-specific and apply to both Hamiltonian and TB position-operator interpolation. The reader respects `write_ndegen_applied=.true.`, caps each element at eight shifts, caps the total by default at 1,000,000 shifts, and limits WSVEC file size to 256 MiB by default.
@@ -56,12 +74,12 @@ This is an interoperability release, not a self-consistent ab-initio release. QA
 
 - Wannier90 seedname_hr.dat: parse Wigner-Seitz degeneracies and the complete set of H_mn(R) matrix elements; evaluate H(k) in reduced reciprocal coordinates using the documented Fourier convention; allow QALC validation/eigensolvers on a selected k-point matrix.
 - Kwant finalized finite systems: import the system Hamiltonian through its sparse matrix interface and retain the site-order orbital multiplicities and parameter values.
-- Follow-up candidates after these contracts are tested: PythTB Bloch Hamiltonians and additional Wannier/DFT-export formats. These are candidates, not guaranteed supported adapters.
+- PythTB 2.x periodic and finite matrix imports are now implemented, with numeric source snapshots and periodic reconstruction. Follow-up candidates include additional Wannier/DFT-export formats and broader provider-specific reference coverage; these are candidates, not promised adapters.
 
 **2.0-C — User workflow**
 
 - The versioned portable `.qalc` model-bundle format is implemented. It stores the assembled sparse Hamiltonian, optional overlap matrix, metadata, source validation record and checksums; see docs/MODEL_BUNDLE.md.
-- The installed `qalc` CLI exposes `import` and `inspect` in addition to the existing simulation commands. Import supports Wannier90, PythTB, Kwant and dense NumPy H/S inputs; inspect reloads, checks the bundle schema and hashes, reconstructs matrices and reruns validation.
+- The installed `qalc` CLI exposes `import`, `inspect`, `export` and `evaluate` alongside the existing simulation commands. Import supports Wannier90, PythTB, Kwant, dense NumPy H/S, SciPy sparse CSR/CSC NPZ and Matrix Market coordinate H/S. Export supports dense NPZ, sparse NPZ and Matrix Market while guarding overlap loss and dense allocations. Evaluate solves stored matrices or reconstructs supported Wannier90/PythTB source snapshots at new k-points.
 - Import summaries report provider, dimension, overlap presence and validation; inspect reports matrix sparsity, Hermiticity residual, source metadata and explicit omissions.
 - CLI regression tests cover matrix H/S and Wannier90 imports, factory loading, bundle inspection and failure handling. Dedicated live tests exercise PythTB and Kwant factory imports against real upstream packages; CI smoke-tests the installed command and its help interfaces.
 
@@ -90,7 +108,7 @@ QALC 2.0.0 is not ready merely because an adapter can read a file. It should shi
 2. Add the Kwant adapter and test against a real small finalized system while retaining dependency-light mock tests. **Done.**
 3. Implement and test the portable QALC model bundle, including optional overlap storage, integrity checks and provenance. **Done for the current schema and supported metadata.**
 4. Add a second Bloch-model adapter (PythTB) after verifying spin and Fourier conventions. **Done for PythTB 2.x periodic and finite matrix imports.**
-5. Add CLI import/inspect commands after the Python API and bundle format stabilize. **Done; real PythTB/Kwant CLI factory imports are tested end-to-end.**
+5. Add CLI import/inspect/export/evaluate commands after the Python API and bundle format stabilize. **Implemented; real PythTB/Kwant factories, dense/sparse/Matrix Market interchange, generalized H/S round trips and new-k Wannier90/PythTB evaluation are covered by tests.**
 6. Prepare the 2.0.0 release audit, packaging checks and compatibility matrix. **Active.**
 
 ## Non-goals for 2.0.0

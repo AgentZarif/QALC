@@ -7,6 +7,23 @@
 
 This document records the present evidence for the QALC 2.0.0 engineering gates. A passing CI run does not by itself approve a release. The package remains version 1.0.0 until the remaining scientific, interoperability and distribution questions are closed and a final release decision is made.
 
+## Current main-branch evidence — 2026-12-12
+
+**Audited code head:** [`da7bb1e`](https://github.com/AgentZarif/QALC/commit/da7bb1e3450d4f69b3e19c287c0ff8f2a9754d1c)  
+**CI result:** [9/9 jobs passed](https://github.com/AgentZarif/QALC/actions/runs/48981277002).
+
+The latest main-branch run completed the Python 3.10, 3.11, 3.12 and 3.13 suites with **412 tests in each environment**. Dedicated live checks passed: Kwant (3 tests), PythTB (7 tests), Wannier90 (4 HR tests and 3 combined-TB/WSVEC checks), and WannierBerri (5 checks). The packaging job verified **326 source-distribution entries** and **45 wheel entries**, then installed and smoke-tested both distributions.
+
+The implemented CLI workflow now comprises:
+
+- `qalc import`: Wannier90 HR/WSVEC and combined TB; PythTB 2.x; Kwant finalized finite systems; generic dense H/S NPZ; SciPy sparse CSR/CSC NPZ; and square coordinate-format Matrix Market H/S.
+- `qalc export`: dense NumPy H/S NPZ; separate H and S SciPy sparse CSR NPZ; and separate H and S Matrix Market coordinate files. Export rejects silent overlap loss, checks output-path collisions and source overwrite, requires explicit overwrite, and limits estimated dense H/S allocation. A JSON sidecar can record provenance and note auxiliary arrays that remain only in the `.qalc` source bundle.
+- `qalc evaluate`: solve stored finite/generalized matrix bundles or reconstruct supported Wannier90 HR/TB and numeric PythTB snapshots at new reduced-coordinate k-points. Reports include eigenvalues, residuals and orthogonality information.
+
+Source-model snapshots are numeric and deliberately bounded. Wannier90 HR/TB preserve hopping, degeneracy, translation and available position-operator information. PythTB preserves materialized numeric onsite/hopping data and geometry; source callables and symbolic expressions are not serialized. Kwant remains a finalized finite-matrix import: source Python, lead objects, lead modes and translational symmetry are not reconstructed.
+
+**Release decision remains open.** The current run exercises Ubuntu-hosted package build/install; Windows/macOS packaging has not been established by this run. Multi-file export is staged per destination, but several replacements are not one transaction. The source bundle remains the complete artifact because matrix exports omit source snapshots and arbitrary auxiliary arrays. These limits, additional provider/reference coverage and final release engineering review remain part of the 2.0.0 gate. Package version remains 1.0.0; no 2.0.0 tag or release is approved.
+
 ## Executive result
 
 The QALC 2.0 interoperability layer now includes Wannier90 HR/WSVEC, the combined Wannier90 TB file, PythTB, Kwant, generic H/S matrices, a CLI, and portable model bundles with typed auxiliary arrays. Nine jobs passed in [run 47858334039](https://github.com/AgentZarif/QALC/actions/runs/47858334039): the Python 3.10–3.13 regression matrix, live Kwant 1.5.0, live PythTB 2.0.2, the silicon and LaCoO3 Wannier90 references, the Fe combined-TB check, the real TB+WSVEC folded/expanded position checks, WannierBerri Fe/Te spectral and position-operator comparisons, and source/wheel packaging checks.
@@ -79,7 +96,7 @@ The installed `qalc` command exposes `models`, `run`, `serve`, `import` and `ins
 
 The official Wannier90 methodology forms Wannier functions from Bloch states using a unitary `U(k)` transformation. The standard `seedname_hr.dat` therefore supplies Hamiltonian matrix elements in the Wannier-function basis; the QALC importer treats it as an ordinary Hermitian eigenproblem and does not attach a separate overlap matrix. The documented `seedname.mmn` contains overlaps between cell-periodic Bloch states at neighboring k-points for the Wannierization procedure, while `seedname.r.dat` contains position-operator matrix elements. Neither is a generalized-eigenproblem `S(k)` matrix, and the official file-format reference does not document a `seedname_sr.dat` output. See [Wannier90 methodology](https://wannier90.readthedocs.io/en/latest/user_guide/wannier90/methodology/), [files](https://wannier90.readthedocs.io/en/latest/user_guide/wannier90/files/) and [post-processing](https://wannier90.readthedocs.io/en/latest/user_guide/wannier90/postproc/). The unit-level and live silicon-reference tests also assert that the imported HR Hamiltonian carries no separate overlap matrix; all eight jobs passed in [run 47773260966](https://github.com/AgentZarif/QALC/actions/runs/47773260966), with 337 Python 3.13 tests (8 optional skips) and the reference residuals unchanged.
 
-## Remaining release blockers and limitations
+## Earlier release-gate assessment — 2026-12-07 (superseded in part by the current checkpoint)
 
 1. **Broader external reference coverage.** Two pinned Wannier90 HR band references (silicon and LaCoO3/WSVEC) pass. The combined-TB Fe model now also passes an independent WannierBerri reader/interpolation/eigenspectrum cross-check at 37 points. This validates adapter agreement on the same input, not agreement with a separate DFT or experimental dataset; broader material and provider coverage remains desirable.
 2. **Provider-specific overlap imports, only where applicable.** The standard Wannier90 `seedname_hr.dat` is in the orthonormal Wannier-function basis and does not require a separate generalized-eigenproblem `S` matrix. Wannier90's `.mmn` contains neighboring-k Bloch overlaps used for Wannierization, and `.r.dat` contains position-operator elements; neither is `S`. The current Kwant/PythTB tight-binding adapters likewise do not expose a separate non-orthogonal `S` through their present contracts. The generic QALC H/S importer and bundle already support a genuine overlap matrix when an upstream provider supplies one in the same basis. Future provider-specific overlap support should be added only for a verified non-orthogonal source format/API.

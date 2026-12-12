@@ -1,8 +1,18 @@
 # Tested environment
 
-## QALC 2.0 CLI interoperability validation — 2026-12-07
+## QALC 2.0 current main-branch interoperability validation — 2026-12-12
 
-The installed `qalc` entry point now exposes `import` and `inspect`. CLI import paths cover one selected Wannier90 Bloch matrix, one PythTB 2.x matrix from a user-supplied model factory, a finalized Kwant finite-system matrix from a user-supplied factory, and a dense NumPy `.npz` file containing `H` and optional `S`. Imports are checked and saved as the versioned `.qalc` bundle. Inspection reloads the bundle, validates archive structure and checksums, reconstructs the matrices and reruns the Hermiticity audit.
+Code commit [`da7bb1e`](https://github.com/AgentZarif/QALC/commit/da7bb1e3450d4f69b3e19c287c0ff8f2a9754d1c) passed all nine jobs in [GitHub Actions run 48981277002](https://github.com/AgentZarif/QALC/actions/runs/48981277002). Each Python 3.10–3.13 regression job ran **412 tests**. Live upstream checks passed for Kwant (3 tests), PythTB 2.x (7 tests), Wannier90 (4 HR tests and 3 combined-TB/WSVEC checks), and WannierBerri (5 checks).
+
+The packaging job verified 326 source-distribution entries and 45 wheel entries, installed each distribution in an isolated environment, and smoke-tested the installed command/runtime. The latest workflow uses the Ubuntu runner; Windows/macOS compatibility is not established by this run.
+
+Interoperability paths now tested on `main` include dense H/S NPZ, SciPy sparse CSR/CSC NPZ, Matrix Market coordinate H/S, and `.qalc` save/load. Complex generalized H/S matrices are exported and re-imported through QALC in sparse NPZ and Matrix Market formats, with matrix and generalized-eigenvalue comparisons. Ordinary H-only sparse import/export is also covered.
+
+`qalc evaluate` is tested on stored generalized matrix bundles and on reconstructed Wannier90/PythTB periodic source models at new k-points. Numeric source-model round trips verify the reconstructed Bloch matrices; PythTB live tests include scalar parameter materialization, spinful matrix hoppings and mixed open/periodic geometry. These tests do not serialize arbitrary user callables or symbolic source expressions.
+
+## Historical CLI interoperability baseline — 2026-12-07
+
+The installed `qalc` entry point now exposes `import`, `inspect`, `export` and `evaluate`. CLI import paths cover one selected Wannier90 Bloch matrix, one PythTB 2.x matrix from a user-supplied model factory, a finalized Kwant finite-system matrix from a user-supplied factory, and a dense NumPy `.npz` file containing `H` and optional `S`. Imports are checked and saved as the versioned `.qalc` bundle. Inspection reloads the bundle, validates archive structure and checksums, reconstructs the matrices and reruns the Hermiticity audit.
 
 The CLI test module is part of the unified suite. The full suite passed **332 tests** on Python 3.10, 3.11, 3.12 and 3.13 (six optional upstream methods/classes are skipped in the dependency-light matrix). The dedicated real-upstream jobs also passed for Kwant 1.5.0, PythTB 2.0.2 and the pinned Wannier90 silicon reference. All seven jobs passed in [GitHub Actions run 47769766460](https://github.com/AgentZarif/QALC/actions/runs/47769766460). The Python 3.13 run reports 332 tests, OK (skipped=6).
 
