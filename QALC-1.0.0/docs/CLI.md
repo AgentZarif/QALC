@@ -57,6 +57,24 @@ The default bind address is `127.0.0.1:8000`. The interactive API documentation 
 
 The service is a local research/development API, not a hardened public server. It does not provide authentication, rate limiting, TLS termination, durable job scheduling, or production resource isolation. Keep the default loopback bind unless those controls have been added and reviewed.
 
+
+## Export matrices for other software
+
+Export a validated bundle as dense NumPy H/S, SciPy sparse CSR NPZ, or Matrix Market coordinate matrices:
+
+```bash
+qalc export model.qalc --matrix-format dense_npz --output model-matrices.npz
+qalc export model.qalc --matrix-format scipy_sparse_npz --output H.npz
+qalc export model.qalc --matrix-format scipy_sparse_npz --output H.npz --overlap-output S.npz
+qalc export model.qalc --matrix-format matrix_market --output H.mtx --overlap-output S.mtx
+```
+
+Dense NPZ stores `H` and optional `S` in the same archive. Sparse NPZ and Matrix Market use separate files; when a bundle has an overlap matrix, `--overlap-output` is required so that the generalized problem `H c = E S c` is not silently reduced to an ordinary eigenproblem. Dense conversion is guarded by a 512 MiB default combined H/S allocation estimate; set `--max-dense-bytes` to a larger positive limit only when memory is available.
+
+An optional `--metadata-output` JSON sidecar records the source provider, model name, import metadata, output files and a list of auxiliary arrays that were not included in the matrix export. It preserves provenance only: source-model snapshots and auxiliary numeric arrays remain in the original `.qalc` bundle. Outputs are staged beside their destinations before replacement. Each individual replacement is atomic, but replacing multiple output files is not one filesystem transaction; retain the source bundle as the complete, authoritative artifact.
+
+The exporter refuses to overwrite its source bundle, rejects colliding output paths, checks filename suffixes and requires explicit `--overwrite` for existing destinations.
+
 ## Scope
 
 The CLI exposes the three models supported by the current `/simulate` service. It does not make QALC an ab-initio DFT/Hartree–Fock package, and it does not expose every research-stage driver as a stable command. The research sweep scripts remain documented separately so their parameters and output contracts can mature before they are promoted to a public CLI.
@@ -150,6 +168,7 @@ Use the built-in help for the exact options available in the installed version:
 qalc --help
 qalc import --help
 qalc inspect --help
+qalc export --help
 ```
 
 Import commands always validate the assembled matrix before writing the bundle. A failed import exits with status code 2 and does not report a successful bundle write. Inspection applies the same archive, checksum, matrix-shape and Hermiticity checks used by the Python bundle loader.

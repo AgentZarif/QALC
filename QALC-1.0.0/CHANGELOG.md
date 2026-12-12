@@ -226,3 +226,8 @@
 - Fit finite-window numerical exponents to `c2*sigma^2 + c4*sigma^4`, with paired seed bootstrap intervals.
 - Added optional Numba acceleration with a tested NumPy fallback.
 - Documented the exact derivation, assumptions, literature context, and limits. The stage validates a known asymptotic formula; it does not claim a new localization law or thermodynamic phase boundary.
+
+## Unreleased
+
+- Added `qalc export` for dense NumPy H/S archives, SciPy sparse CSR NPZ, and Matrix Market coordinate files. Generalized overlap matrices cannot be silently dropped; dense exports have a configurable allocation budget and optional JSON provenance sidecars.
+- Current project scope and known scientific limitations are documented in the README and release audit.

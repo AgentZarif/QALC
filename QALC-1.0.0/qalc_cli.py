@@ -13,7 +13,9 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import sys
+import tempfile
 import zipfile
 
 import numpy as np
@@ -152,6 +154,42 @@ def build_parser() -> argparse.ArgumentParser:
         default=256 * 1024 * 1024,
         help="maximum expanded archive size accepted when loading",
     )
+
+    export = commands.add_parser(
+        "export",
+        help="export a validated .qalc bundle to a standard matrix format",
+    )
+    export.add_argument("bundle", type=Path, help="path to a validated .qalc bundle")
+    export.add_argument(
+        "--matrix-format",
+        choices=("scipy_sparse_npz", "matrix_market", "dense_npz"),
+        default="scipy_sparse_npz",
+        help="output format (default: SciPy CSR sparse NPZ)",
+    )
+    export.add_argument("--output", type=Path, required=True, help="Hamiltonian output file")
+    export.add_argument(
+        "--overlap-output",
+        type=Path,
+        help="separate overlap S output for sparse NPZ or Matrix Market",
+    )
+    export.add_argument(
+        "--metadata-output",
+        type=Path,
+        help="optional JSON provenance sidecar (auxiliary arrays remain in the .qalc bundle)",
+    )
+    export.add_argument(
+        "--max-uncompressed-bytes",
+        type=int,
+        default=256 * 1024 * 1024,
+        help="maximum expanded archive size accepted when loading the bundle",
+    )
+    export.add_argument(
+        "--max-dense-bytes",
+        type=int,
+        default=512 * 1024 * 1024,
+        help="maximum estimated H/S bytes before dense allocation (default: 512 MiB)",
+    )
+    export.add_argument("--overwrite", action="store_true", help="replace existing output files")
 
     serve = commands.add_parser("serve", help="start the local FastAPI service")
     serve.add_argument("--host", default="127.0.0.1", help="bind address (default: 127.0.0.1)")
@@ -554,6 +592,181 @@ def _inspect_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def _staging_path(destination: Path) -> Path:
+    """Create a temporary sibling path with the destination's file suffix."""
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    descriptor, name = tempfile.mkstemp(
+        prefix=".qalc-export-",
+        suffix=destination.suffix,
+        dir=str(destination.parent),
+    )
+    os.close(descriptor)
+    return Path(name)
+
+
+def _export_command(args: argparse.Namespace) -> int:
+    """Export validated H/S matrices without discarding generalized-overlap data."""
+    from qalc_bundle import load_model_bundle
+
+    imported = load_model_bundle(
+        args.bundle,
+        max_uncompressed_bytes=args.max_uncompressed_bytes,
+    )
+    matrix_format = args.matrix_format
+    output = Path(args.output)
+    overlap_output = args.overlap_output
+    metadata_output = args.metadata_output
+    overlap = imported.hamiltonian.overlap
+    hamiltonian = imported.hamiltonian.assemble(format="csr")
+
+    expected_suffix = ".mtx" if matrix_format == "matrix_market" else ".npz"
+    if output.suffix.lower() != expected_suffix:
+        raise ValueError(
+            f"{matrix_format} export requires an output filename ending in {expected_suffix}"
+        )
+    if metadata_output is not None and metadata_output.suffix.lower() != ".json":
+        raise ValueError("--metadata-output must end in .json")
+
+    if matrix_format == "dense_npz":
+        if overlap_output is not None:
+            raise ValueError(
+                "dense_npz stores H and optional S in one file; do not use --overlap-output"
+            )
+    else:
+        if overlap is not None and overlap_output is None:
+            raise ValueError(
+                "this bundle contains an overlap matrix; pass --overlap-output so S is not lost"
+            )
+        if overlap is None and overlap_output is not None:
+            raise ValueError("--overlap-output was supplied, but the bundle has no overlap matrix")
+        if overlap_output is not None and Path(overlap_output).suffix.lower() != expected_suffix:
+            raise ValueError(
+                f"{matrix_format} overlap output must end in {expected_suffix}"
+            )
+
+    destinations = [output]
+    if overlap_output is not None:
+        destinations.append(Path(overlap_output))
+    if metadata_output is not None:
+        destinations.append(Path(metadata_output))
+    resolved = [path.resolve() for path in destinations]
+    if len(set(resolved)) != len(resolved):
+        raise ValueError("Hamiltonian, overlap and metadata outputs must be different files")
+    source_bundle = Path(args.bundle).resolve()
+    if source_bundle in resolved:
+        raise ValueError("export outputs must not overwrite the source .qalc bundle")
+    for path in destinations:
+        if path.exists() and not args.overwrite:
+            raise ValueError(f"destination already exists: {path}")
+        if path.exists() and path.is_dir():
+            raise ValueError(f"destination is a directory: {path}")
+
+    if matrix_format == "dense_npz":
+        limit = args.max_dense_bytes
+        if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
+            raise ValueError("--max-dense-bytes must be a positive integer")
+        dense_bytes = int(
+            hamiltonian.shape[0] * hamiltonian.shape[1] * hamiltonian.dtype.itemsize
+        )
+        if overlap is not None:
+            dense_bytes += int(
+                overlap.shape[0] * overlap.shape[1] * overlap.dtype.itemsize
+            )
+        if dense_bytes > limit:
+            raise ValueError(
+                f"dense H/S allocation would require approximately {dense_bytes} bytes, "
+                f"exceeding --max-dense-bytes={limit}"
+            )
+
+    staged: list[tuple[Path, Path]] = []
+    try:
+        h_stage = _staging_path(output)
+        staged.append((h_stage, output))
+        s_stage = None
+        if overlap_output is not None:
+            s_destination = Path(overlap_output)
+            s_stage = _staging_path(s_destination)
+            staged.append((s_stage, s_destination))
+        metadata_stage = None
+        if metadata_output is not None:
+            metadata_stage = _staging_path(Path(metadata_output))
+            staged.append((metadata_stage, Path(metadata_output)))
+
+        if matrix_format == "dense_npz":
+            arrays = {"H": hamiltonian.toarray()}
+            if overlap is not None:
+                arrays["S"] = overlap.toarray()
+            with h_stage.open("wb") as stream:
+                np.savez(stream, **arrays)
+        elif matrix_format == "scipy_sparse_npz":
+            from scipy import sparse as scipy_sparse
+
+            scipy_sparse.save_npz(h_stage, hamiltonian.tocsr(), compressed=True)
+            if s_stage is not None:
+                scipy_sparse.save_npz(s_stage, overlap.tocsr(), compressed=True)
+        else:
+            from scipy.io import mmwrite
+
+            mmwrite(str(h_stage), hamiltonian.tocoo(), symmetry="general")
+            if s_stage is not None:
+                mmwrite(str(s_stage), overlap.tocoo(), symmetry="general")
+
+        auxiliary_summary = {
+            name: {"shape": list(array.shape), "dtype": array.dtype.str}
+            for name, array in imported.auxiliary_arrays.items()
+        }
+        if metadata_stage is not None:
+            metadata_payload = {
+                "qalc_export": {
+                    "metadata_schema": 1,
+                    "source_bundle": str(args.bundle),
+                    "source_model_name": imported.hamiltonian.name,
+                    "source_provider": imported.metadata.get("provider"),
+                    "source_bundle_metadata": imported.metadata,
+                    "source_auxiliary_arrays_not_exported": auxiliary_summary,
+                    "matrix_format": matrix_format,
+                    "hamiltonian_file": output.name,
+                    "overlap_file": (
+                        None if overlap_output is None else Path(overlap_output).name
+                    ),
+                    "note": (
+                        "This sidecar preserves JSON provenance only. Source-model snapshots "
+                        "and auxiliary numeric arrays remain in the original .qalc bundle."
+                    ),
+                }
+            }
+            metadata_stage.write_text(
+                json.dumps(metadata_payload, indent=2, sort_keys=True, allow_nan=False) + "\n",
+                encoding="utf-8",
+            )
+
+        # Each destination is replaced atomically from its staged sibling. A
+        # group of multiple files is not a single filesystem transaction.
+        for staged_path, destination in staged:
+            os.replace(staged_path, destination)
+    finally:
+        for staged_path, _ in staged:
+            try:
+                staged_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+
+    report = {
+        "status": "exported",
+        "bundle": str(args.bundle),
+        "matrix_format": matrix_format,
+        "hamiltonian_file": str(output),
+        "overlap_file": None if overlap_output is None else str(overlap_output),
+        "metadata_file": None if metadata_output is None else str(metadata_output),
+        "source_provider": imported.metadata.get("provider"),
+        "dimension": imported.hamiltonian.dimension,
+        "generalized_eigenproblem": overlap is not None,
+        "auxiliary_arrays_not_exported": auxiliary_summary,
+    }
+    _write_json(report, Path("-"))
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the CLI and return a process exit code."""
     parser = build_parser()
@@ -583,6 +796,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _inspect_command(args)
         except Exception as exc:
             sys.stderr.write(f"QALC inspection error: {exc}\n")
+            return 2
+    if args.command == "export":
+        try:
+            return _export_command(args)
+        except Exception as exc:
+            sys.stderr.write(f"QALC export error: {exc}\n")
             return 2
 
     parser.error("a command is required")
