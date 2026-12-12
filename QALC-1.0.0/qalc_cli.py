@@ -102,7 +102,18 @@ def build_parser() -> argparse.ArgumentParser:
         choices=("wannier90", "wannier90_tb", "pythtb", "kwant", "matrix"),
         required=True,
     )
-    imported.add_argument("--input", type=Path, help="source file (.hr.dat, .tb.dat, or dense H/S .npz)")
+    imported.add_argument("--input", type=Path, help="source file (.hr.dat, .tb.dat, or matrix file)")
+    imported.add_argument(
+        "--matrix-format",
+        choices=("dense_npz", "scipy_sparse_npz", "matrix_market"),
+        default="dense_npz",
+        help="matrix input format for --provider matrix (default: dense NumPy NPZ)",
+    )
+    imported.add_argument(
+        "--overlap-input",
+        type=Path,
+        help="separate overlap S file for sparse NPZ or Matrix Market inputs",
+    )
     imported.add_argument(
         "--wsvec",
         type=Path,
@@ -417,6 +428,139 @@ def _load_dense_matrix_npz(
     return hamiltonian, overlap
 
 
+def _load_scipy_sparse_npz(
+    path: Path,
+    *,
+    max_uncompressed_bytes: int,
+):
+    """Load a CSR/CSC archive using the same structural validator as .qalc bundles."""
+    from qalc_bundle import BundleError, _load_sparse_npz_bytes
+
+    if (
+        isinstance(max_uncompressed_bytes, bool)
+        or not isinstance(max_uncompressed_bytes, int)
+        or max_uncompressed_bytes < 1
+    ):
+        raise ValueError("--max-uncompressed-bytes must be a positive integer")
+    try:
+        file_bytes = path.stat().st_size
+        if file_bytes > max_uncompressed_bytes:
+            raise ValueError(
+                f"SciPy sparse NPZ input is {file_bytes} bytes, exceeding "
+                f"--max-uncompressed-bytes={max_uncompressed_bytes}"
+            )
+        payload = path.read_bytes()
+    except OSError as exc:
+        raise ValueError(f"could not read SciPy sparse NPZ input {path}: {exc}") from exc
+    try:
+        return _load_sparse_npz_bytes(
+            payload,
+            max_uncompressed_bytes=max_uncompressed_bytes,
+            label="SciPy sparse NPZ input",
+            allowed_formats=("csr", "csc"),
+        )
+    except BundleError as exc:
+        raise ValueError(str(exc)) from exc
+
+
+def _load_matrix_market_file(
+    path: Path,
+    *,
+    max_file_bytes: int,
+):
+    """Load a square Matrix Market coordinate matrix after a conservative preflight."""
+    if (
+        isinstance(max_file_bytes, bool)
+        or not isinstance(max_file_bytes, int)
+        or max_file_bytes < 1
+    ):
+        raise ValueError("--max-uncompressed-bytes must be a positive integer")
+    try:
+        file_bytes = path.stat().st_size
+    except OSError as exc:
+        raise ValueError(f"could not stat Matrix Market input {path}: {exc}") from exc
+    if file_bytes < 1:
+        raise ValueError("Matrix Market input must not be empty")
+    if file_bytes > max_file_bytes:
+        raise ValueError(
+            f"Matrix Market input is {file_bytes} bytes, exceeding "
+            f"--max-uncompressed-bytes={max_file_bytes}"
+        )
+
+    try:
+        with path.open("r", encoding="ascii") as stream:
+            banner = stream.readline().strip().lower().split()
+            if (
+                len(banner) != 5
+                or banner[:3] != ["%%matrixmarket", "matrix", "coordinate"]
+                or banner[3] not in {"real", "complex", "integer", "pattern"}
+                or banner[4] not in {"general", "symmetric", "hermitian", "skew-symmetric"}
+            ):
+                raise ValueError(
+                    "Matrix Market input must use coordinate format with a supported "
+                    "real/complex/integer/pattern field and symmetry declaration"
+                )
+            dimensions = None
+            for line in stream:
+                stripped = line.strip()
+                if not stripped or stripped.startswith("%"):
+                    continue
+                dimensions = stripped.split()
+                break
+            if dimensions is None or len(dimensions) != 3:
+                raise ValueError("Matrix Market input has no valid coordinate size line")
+            try:
+                rows, columns, entries = (int(value) for value in dimensions)
+            except ValueError as exc:
+                raise ValueError(
+                    "Matrix Market dimensions and entry count must be integers"
+                ) from exc
+            if rows < 1 or columns < 1 or entries < 0:
+                raise ValueError("Matrix Market dimensions must be positive and entries nonnegative")
+            if rows != columns:
+                raise ValueError(
+                    f"Matrix Market Hamiltonian must be square; got {rows}x{columns}"
+                )
+            pointer_bytes = (rows + 1) * np.dtype(np.intp).itemsize
+            if pointer_bytes > max_file_bytes:
+                raise ValueError(
+                    f"Matrix Market dimensions require a CSR pointer array of {pointer_bytes} bytes, "
+                    f"exceeding --max-uncompressed-bytes={max_file_bytes}"
+                )
+            max_entries = max(1, max_file_bytes // 64)
+            if entries > max_entries:
+                raise ValueError(
+                    f"Matrix Market declares {entries} entries, exceeding the safe preflight "
+                    f"limit {max_entries} derived from --max-uncompressed-bytes={max_file_bytes}"
+                )
+    except UnicodeDecodeError as exc:
+        raise ValueError("Matrix Market input must be an ASCII text file") from exc
+
+    try:
+        from scipy import io as scipy_io
+        from scipy import sparse as scipy_sparse
+        matrix = scipy_io.mmread(path)
+    except (OSError, ValueError, TypeError, OverflowError) as exc:
+        raise ValueError(f"could not parse Matrix Market input {path}: {exc}") from exc
+    if not scipy_sparse.issparse(matrix):
+        raise ValueError("Matrix Market input must be a coordinate sparse matrix")
+    matrix = scipy_sparse.csr_matrix(matrix)
+    if matrix.shape != (rows, columns):
+        raise ValueError(
+            f"Matrix Market parsed shape {matrix.shape} does not match header {(rows, columns)}"
+        )
+    if not np.all(np.isfinite(matrix.data)):
+        raise ValueError("Matrix Market input contains non-finite stored values")
+    matrix.sum_duplicates()
+    matrix.eliminate_zeros()
+    matrix.sort_indices()
+    if not np.all(np.isfinite(matrix.data)):
+        raise ValueError(
+            "Matrix Market input contains non-finite values after duplicate entries were combined"
+        )
+    return matrix.astype(np.complex128, copy=False)
+
+
 def _import_command(args: argparse.Namespace) -> int:
     """Import one external finite/Bloch matrix and write a validated .qalc bundle."""
     from qalc_bundle import save_model_bundle
@@ -429,6 +573,16 @@ def _import_command(args: argparse.Namespace) -> int:
     )
 
     provider = args.provider
+    if provider != "matrix" and args.matrix_format != "dense_npz":
+        raise ValueError("--matrix-format is supported only with --provider matrix")
+    if provider != "matrix" and args.overlap_input is not None:
+        raise ValueError("--overlap-input is supported only with --provider matrix")
+    if args.overlap_input is not None and args.matrix_format not in {
+        "scipy_sparse_npz", "matrix_market"
+    }:
+        raise ValueError(
+            "--overlap-input requires --matrix-format scipy_sparse_npz or matrix_market"
+        )
     point = _parse_k_point(args.k_point)
     params = {} if args.params is None else _parse_json_object(args.params, label="--params")
     extra_metadata = {} if args.metadata is None else _load_json_object(
@@ -511,10 +665,44 @@ def _import_command(args: argparse.Namespace) -> int:
     else:
         if point is not None or args.factory is not None:
             raise ValueError("matrix import uses --input and does not use --factory or --k-point")
-        hamiltonian, overlap = _load_dense_matrix_npz(
-            args.input,
-            max_uncompressed_bytes=args.max_uncompressed_bytes,
-        )
+        if args.matrix_format == "scipy_sparse_npz":
+            hamiltonian = _load_scipy_sparse_npz(
+                args.input,
+                max_uncompressed_bytes=args.max_uncompressed_bytes,
+            )
+            overlap = (
+                _load_scipy_sparse_npz(
+                    args.overlap_input,
+                    max_uncompressed_bytes=args.max_uncompressed_bytes,
+                )
+                if args.overlap_input is not None
+                else None
+            )
+            source_provider = "SciPy sparse NPZ"
+        elif args.matrix_format == "matrix_market":
+            hamiltonian = _load_matrix_market_file(
+                args.input,
+                max_file_bytes=args.max_uncompressed_bytes,
+            )
+            overlap = (
+                _load_matrix_market_file(
+                    args.overlap_input,
+                    max_file_bytes=args.max_uncompressed_bytes,
+                )
+                if args.overlap_input is not None
+                else None
+            )
+            source_provider = "Matrix Market"
+        else:
+            if args.overlap_input is not None:
+                raise ValueError(
+                    "--overlap-input requires --matrix-format scipy_sparse_npz or matrix_market"
+                )
+            hamiltonian, overlap = _load_dense_matrix_npz(
+                args.input,
+                max_uncompressed_bytes=args.max_uncompressed_bytes,
+            )
+            source_provider = "NumPy NPZ"
         if params:
             if "parameters" in extra_metadata and not isinstance(extra_metadata["parameters"], dict):
                 raise ValueError("--metadata parameters must be a JSON object")
@@ -523,7 +711,7 @@ def _import_command(args: argparse.Namespace) -> int:
             extra_metadata["parameters"] = merged_params
         imported = from_external_matrix(
             hamiltonian,
-            provider="NumPy NPZ",
+            provider=source_provider,
             name=args.name or "Imported matrix Hamiltonian",
             metadata=extra_metadata,
             overlap=overlap,
