@@ -186,6 +186,35 @@ class BundleRoundTripTests(unittest.TestCase):
             with self.assertRaisesRegex(BundleError, "auxiliary array checksum"):
                 load_model_bundle(path)
 
+    def test_round_trip_preserves_small_scale_positive_overlap_metric(self) -> None:
+        scale = 1.0e-14
+        overlap = scale * sparse.identity(257, format="csr")
+        hamiltonian = 2.0 * overlap
+        model = Hamiltonian.from_matrix(
+            hamiltonian,
+            overlap=overlap,
+            name="small-scale generalized model",
+        )
+        imported = ImportedHamiltonian(
+            hamiltonian=model,
+            metadata={"provider": "scale-invariance fixture"},
+            validation=model.validate(),
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "small_scale.qalc"
+            save_model_bundle(imported, path)
+            loaded = load_model_bundle(path)
+
+        self.assertTrue(loaded.validation.valid, loaded.validation.to_dict())
+        self.assertAlmostEqual(
+            loaded.validation.overlap_min_eigenvalue or 0.0,
+            scale,
+            delta=1.0e-25,
+        )
+        self.assertTrue(
+            any("numerical estimate" in warning for warning in loaded.validation.warnings)
+        )
+
     def test_round_trip_without_overlap(self) -> None:
         hr = parse_wannier90_hr("""Fixture
 1
