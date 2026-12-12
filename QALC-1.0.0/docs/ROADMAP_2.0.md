@@ -6,7 +6,8 @@
 
 ## Current main-branch checkpoint — 2026-12-12
 
-**Code:** [`da7bb1e`](https://github.com/AgentZarif/QALC/commit/da7bb1e3450d4f69b3e19c287c0ff8f2a9754d1c)  
+**Last fully tested feature commit:** [`da7bb1e`](https://github.com/AgentZarif/QALC/commit/da7bb1e3450d4f69b3e19c287c0ff8f2a9754d1c)  
+**Current main head:** [`b92b606`](https://github.com/AgentZarif/QALC/commit/b92b606e7d418e401345fb6c0627fb61ca1dd12f) (additional PythTB metadata validation; CI run in progress)  
 **CI:** [9/9 jobs passed](https://github.com/AgentZarif/QALC/actions/runs/48981277002)  
 **Package version:** 1.0.0 (unchanged); **bundle schema:** v2; **2.0.0:** not released.
 

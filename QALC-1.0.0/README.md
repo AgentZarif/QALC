@@ -19,6 +19,7 @@ The Kitaev–Anderson transfer-matrix mapping and generic weak-disorder Born coe
 ## Interoperability status
 
 The 2.0 interoperability work is under active development on `main`; the released package version remains **1.0.0**. The current workflow includes dense/sparse/Matrix Market H/S import/export, and `qalc evaluate` for stored matrices plus reconstructed numeric Wannier90/PythTB periodic models. It does not turn QALC into a DFT or self-consistent ab-initio package. See the [2.0 roadmap](docs/ROADMAP_2.0.md), [release audit](docs/RELEASE_AUDIT_2.0.0.md), and [CLI guide](docs/CLI.md) for evidence and limitations.
+
 ## What is included
 
 - `qalc_core.py`, `symbolic_verifier.py` — immutable state snapshots, solver interface, SymPy residual verification, orchestrator, and fail-fast sentinels.

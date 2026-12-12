@@ -46,6 +46,11 @@ jobs:
               "qalc_integrations.py",
               "qalc_bundle.py",
               "test_cli.py",
+              "test_pythtb_live.py",
+              "test_real_wannier90.py",
+              "test_wannier90_wsvec_live.py",
+              "test_wannierberri_live.py",
+              "test_kwant_live.py",
               "docs/CLI.md",
               "docs/ROADMAP_2.0.md",
               "examples/pythtb_cli_factory.py",
@@ -92,12 +97,33 @@ jobs:
           /tmp/qalc-wheel-smoke/bin/qalc models --json
           /tmp/qalc-wheel-smoke/bin/qalc import --help
           /tmp/qalc-wheel-smoke/bin/qalc inspect --help
+          /tmp/qalc-wheel-smoke/bin/qalc export --help
+          /tmp/qalc-wheel-smoke/bin/qalc evaluate --help
           /tmp/qalc-wheel-smoke/bin/python - <<'PY'
           import qalc_bundle
           import qalc_cli
           import qalc_hamiltonian
           import qalc_integrations
           print("Installed-wheel imports passed")
+          PY
+          python - <<'PY'
+          import numpy as np
+          h = np.asarray([[1.0, 0.1j], [-0.1j, 2.0]], dtype=np.complex128)
+          s = np.asarray([[1.0, 0.02], [0.02, 1.1]], dtype=np.float64)
+          np.savez("/tmp/qalc-package-input.npz", H=h, S=s)
+          PY
+          /tmp/qalc-wheel-smoke/bin/qalc import --provider matrix --input /tmp/qalc-package-input.npz --output /tmp/qalc-package-source.qalc
+          /tmp/qalc-wheel-smoke/bin/qalc evaluate /tmp/qalc-package-source.qalc --eigenpairs 2 --output /tmp/qalc-package-before.json
+          /tmp/qalc-wheel-smoke/bin/qalc export /tmp/qalc-package-source.qalc --matrix-format scipy_sparse_npz --output /tmp/qalc-package-H.npz --overlap-output /tmp/qalc-package-S.npz
+          /tmp/qalc-wheel-smoke/bin/qalc import --provider matrix --matrix-format scipy_sparse_npz --input /tmp/qalc-package-H.npz --overlap-input /tmp/qalc-package-S.npz --output /tmp/qalc-package-roundtrip.qalc
+          /tmp/qalc-wheel-smoke/bin/qalc evaluate /tmp/qalc-package-roundtrip.qalc --eigenpairs 2 --output /tmp/qalc-package-after.json
+          python - <<'PY'
+          import json
+          import numpy as np
+          before = json.loads(open("/tmp/qalc-package-before.json", encoding="utf-8").read())
+          after = json.loads(open("/tmp/qalc-package-after.json", encoding="utf-8").read())
+          np.testing.assert_allclose(before["eigensolver"]["eigenvalues"], after["eigensolver"]["eigenvalues"], rtol=0.0, atol=1e-12)
+          print("Installed-wheel import/evaluate/export/re-import/evaluate round trip passed")
           PY
       - name: Rebuild and install from the source distribution
         run: |
@@ -113,6 +139,19 @@ jobs:
           import qalc_hamiltonian
           import qalc_integrations
           print("Installed-sdist imports passed")
+          PY
+          /tmp/qalc-wheel-smoke/bin/qalc import --provider matrix --input /tmp/qalc-package-input.npz --output /tmp/qalc-sdist-source.qalc
+          /tmp/qalc-wheel-smoke/bin/qalc evaluate /tmp/qalc-sdist-source.qalc --eigenpairs 2 --output /tmp/qalc-sdist-before.json
+          /tmp/qalc-wheel-smoke/bin/qalc export /tmp/qalc-sdist-source.qalc --matrix-format scipy_sparse_npz --output /tmp/qalc-sdist-H.npz --overlap-output /tmp/qalc-sdist-S.npz
+          /tmp/qalc-wheel-smoke/bin/qalc import --provider matrix --matrix-format scipy_sparse_npz --input /tmp/qalc-sdist-H.npz --overlap-input /tmp/qalc-sdist-S.npz --output /tmp/qalc-sdist-roundtrip.qalc
+          /tmp/qalc-wheel-smoke/bin/qalc evaluate /tmp/qalc-sdist-roundtrip.qalc --eigenpairs 2 --output /tmp/qalc-sdist-after.json
+          python - <<'PY'
+          import json
+          import numpy as np
+          before = json.loads(open("/tmp/qalc-sdist-before.json", encoding="utf-8").read())
+          after = json.loads(open("/tmp/qalc-sdist-after.json", encoding="utf-8").read())
+          np.testing.assert_allclose(before["eigensolver"]["eigenvalues"], after["eigensolver"]["eigenvalues"], rtol=0.0, atol=1e-12)
+          print("Installed-sdist import/evaluate/export/re-import/evaluate round trip passed")
           PY
 
   live-pythtb:
@@ -350,6 +389,8 @@ jobs:
           qalc models --json
           qalc import --help
           qalc inspect --help
+          qalc export --help
+          qalc evaluate --help
       - name: Run regression suite
         env:
           OPENBLAS_NUM_THREADS: "1"
