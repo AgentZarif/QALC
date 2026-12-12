@@ -245,8 +245,9 @@ class GeneralizedEigenproblemTests(unittest.TestCase):
 
         # The cheap structural audit is explicit that it did not check positivity.
         self.assertTrue(model.validate().valid)
-        with self.assertRaisesRegex(HamiltonianError, "not positive definite"):
-            model.validate(check_overlap_positive_definite=True)
+        audit = model.validate(check_overlap_positive_definite=True)
+        self.assertFalse(audit.valid)
+        self.assertTrue(any("not positive definite" in error for error in audit.errors))
         with self.assertRaisesRegex(HamiltonianError, "not positive definite"):
             model.eigenpairs(k=2)
 

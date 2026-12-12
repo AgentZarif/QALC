@@ -7,9 +7,9 @@ independent terms.  Sparse CSR storage is the default throughout.
 
 The generalized eigenproblem H c = E S c is supported for non-orthogonal
 bases.  Structural validation checks that S is Hermitian; positive-definiteness
-is checked automatically only for modest dimensions, and is otherwise left to
-the numerical generalized eigensolver (which requires S to be positive
-definite).
+is checked densely for modest dimensions; before solving larger generalized
+problems, QALC performs a sparse smallest-eigenvalue estimate. This is a
+numerical preflight, not a formal proof that S is positive definite.
 """
 
 from __future__ import annotations
