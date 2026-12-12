@@ -209,7 +209,8 @@ def _load_sparse_npz_bytes(
             shape=(rows, columns),
             copy=True,
         ).tocsr(copy=True)
-        matrix.sum_duplicates()
+        with np.errstate(over="ignore", invalid="ignore"):
+            matrix.sum_duplicates()
         matrix.eliminate_zeros()
         matrix.sort_indices()
         if not np.all(np.isfinite(matrix.data)):

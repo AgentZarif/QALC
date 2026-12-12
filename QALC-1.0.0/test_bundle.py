@@ -16,6 +16,7 @@ from scipy import sparse
 
 from qalc_bundle import (
     BundleError,
+    _load_sparse_npz_bytes,
     load_model_bundle,
     save_model_bundle,
 )
@@ -402,6 +403,49 @@ class BundleRejectionTests(unittest.TestCase):
 
             with self.assertRaisesRegex(BundleError, "not positive definite"):
                 load_model_bundle(path)
+
+    def test_sparse_npz_loader_accepts_csc_and_preserves_values(self) -> None:
+        payload = BytesIO()
+        np.savez_compressed(
+            payload,
+            format=np.asarray("csc"),
+            shape=np.asarray([2, 2], dtype=np.int64),
+            data=np.asarray([1.0, 2.0, 3.0]),
+            indices=np.asarray([0, 1, 1], dtype=np.int32),
+            indptr=np.asarray([0, 2, 3], dtype=np.int32),
+        )
+        matrix = _load_sparse_npz_bytes(
+            payload.getvalue(),
+            max_uncompressed_bytes=1024 * 1024,
+            label="CSC test matrix",
+            allowed_formats=("csr", "csc"),
+        )
+        self.assertTrue(sparse.isspmatrix_csr(matrix))
+        np.testing.assert_array_equal(
+            matrix.toarray(),
+            np.asarray([[1.0, 0.0], [2.0, 3.0]], dtype=np.complex128),
+        )
+
+    def test_sparse_npz_loader_rejects_csc_duplicate_sum_overflow(self) -> None:
+        payload = BytesIO()
+        np.savez_compressed(
+            payload,
+            format=np.asarray("csc"),
+            shape=np.asarray([2, 2], dtype=np.int64),
+            data=np.asarray([1.0e308, 1.0e308], dtype=np.float64),
+            indices=np.asarray([0, 0], dtype=np.int32),
+            indptr=np.asarray([0, 2, 2], dtype=np.int32),
+        )
+        with self.assertRaisesRegex(
+            BundleError,
+            "non-finite values after duplicate entries were combined",
+        ):
+            _load_sparse_npz_bytes(
+                payload.getvalue(),
+                max_uncompressed_bytes=1024 * 1024,
+                label="CSC overflow test matrix",
+                allowed_formats=("csr", "csc"),
+            )
 
     def test_loader_rejects_out_of_bounds_sparse_csr_index(self) -> None:
         model = Hamiltonian.from_matrix(sparse.identity(257, format="csr"))
