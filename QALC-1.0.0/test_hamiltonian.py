@@ -103,6 +103,24 @@ class EigenResultContractTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             result.eigenvalues[0] = 99.0
 
+    def test_rejects_complex_eigenvalues_and_residuals(self) -> None:
+        with self.assertRaisesRegex(HamiltonianError, "eigenvalues must be real"):
+            EigenResult([1.0 + 0.1j], [[1.0]], [0.0], 0.0, "dense_eigh", False)
+        with self.assertRaisesRegex(HamiltonianError, "residuals must be real-valued"):
+            EigenResult([1.0], [[1.0]], [0.0 + 0.1j], 0.0, "dense_eigh", False)
+
+    def test_rejects_unsorted_eigenvalues(self) -> None:
+        with self.assertRaisesRegex(HamiltonianError, "ascending algebraic order"):
+            EigenResult([2.0, 1.0], np.eye(2), [0.0, 0.0], 0.0, "dense_eigh", False)
+
+    def test_freezes_warning_metadata(self) -> None:
+        warnings = ["sparse metric check passed"]
+        result = EigenResult(
+            [1.0], [[1.0]], [0.0], 0.0, "dense_eigh", True, warnings=warnings
+        )
+        warnings.append("later mutation")
+        self.assertEqual(result.warnings, ("sparse metric check passed",))
+
     def test_rejects_eigenvector_column_mismatch(self) -> None:
         with self.assertRaisesRegex(HamiltonianError, "one column per eigenvalue"):
             EigenResult([1.0, 2.0], np.ones((2, 1)), [0.0, 0.0], 0.0, "dense_eigh", False)

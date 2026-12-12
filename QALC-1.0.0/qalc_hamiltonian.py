@@ -177,9 +177,20 @@ class EigenResult:
     def __post_init__(self) -> None:
         """Validate the public result record and freeze defensive array copies."""
         try:
-            values = np.array(self.eigenvalues, dtype=np.float64, copy=True)
-            vectors = np.array(self.eigenvectors, dtype=np.complex128, copy=True)
-            residuals = np.array(self.residuals, dtype=np.float64, copy=True)
+            raw_values = np.asarray(self.eigenvalues)
+            raw_vectors = np.asarray(self.eigenvectors)
+            raw_residuals = np.asarray(self.residuals)
+            if raw_values.dtype.kind == "c" and np.any(raw_values.imag != 0.0):
+                raise HamiltonianError("eigenvalues must be real for a Hermitian eigensystem")
+            if raw_residuals.dtype.kind == "c" and np.any(raw_residuals.imag != 0.0):
+                raise HamiltonianError("eigenpair residuals must be real-valued")
+            if raw_values.dtype.kind == "b" or raw_residuals.dtype.kind == "b":
+                raise HamiltonianError("eigenvalues and residuals must be numeric, not boolean")
+            values = np.array(raw_values, dtype=np.float64, copy=True)
+            vectors = np.array(raw_vectors, dtype=np.complex128, copy=True)
+            residuals = np.array(raw_residuals, dtype=np.float64, copy=True)
+        except HamiltonianError:
+            raise
         except (TypeError, ValueError, OverflowError) as exc:
             raise HamiltonianError("eigenpair arrays must contain numeric values") from exc
 
@@ -220,10 +231,17 @@ class EigenResult:
             raise HamiltonianError(
                 "orthogonality residual must be finite and non-negative"
             )
+        if np.any(values[1:] < values[:-1]):
+            raise HamiltonianError("eigenvalues must be sorted in ascending algebraic order")
         if not isinstance(self.method, str) or not self.method.strip():
             raise HamiltonianError("eigensolver method must be a non-empty string")
         if not isinstance(self.generalized, (bool, np.bool_)):
             raise HamiltonianError("generalized must be a boolean")
+        if not isinstance(self.warnings, (tuple, list)) or any(
+            not isinstance(warning, str) for warning in self.warnings
+        ):
+            raise HamiltonianError("eigensolver warnings must be a sequence of strings")
+        warnings = tuple(self.warnings)
 
         values.setflags(write=False)
         vectors.setflags(write=False)
@@ -233,6 +251,7 @@ class EigenResult:
         object.__setattr__(self, "residuals", residuals)
         object.__setattr__(self, "orthogonality_residual", orthogonality_residual)
         object.__setattr__(self, "generalized", bool(self.generalized))
+        object.__setattr__(self, "warnings", warnings)
 
 
 class Hamiltonian:
