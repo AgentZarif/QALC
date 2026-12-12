@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 from scipy import sparse
 
+from qalc_bundle import load_model_bundle, save_model_bundle
 from qalc_integrations import (
     IntegrationError,
     Wannier90TB,
@@ -21,6 +22,7 @@ from qalc_integrations import (
     read_wannier90_hr,
     read_wannier90_tb,
     read_wannier90_wsvec,
+    reconstruct_wannier90_hr,
 )
 
 
@@ -546,6 +548,41 @@ This informational WS-vector body does not match the expanded HR R list.
         model = parse_wannier90_hr(_minimal_hr())
         with self.assertRaisesRegex(IntegrationError, "real number, not a boolean"):
             model.to_qalc([0.0, 0.0, 0.0], hermiticity_tolerance=True)
+
+    def test_source_snapshot_survives_bundle_round_trip_and_reconstructs_new_k_points(self) -> None:
+        model = parse_wannier90_hr(_minimal_hr(), source_path="synthetic_hr.dat")
+        imported = model.to_qalc([0.125, 0.0, 0.0])
+
+        snapshot = imported.metadata.get("source_model_snapshot")
+        self.assertIsInstance(snapshot, dict)
+        self.assertEqual(snapshot["format"], "qalc-wannier90-hr")
+        self.assertEqual(snapshot["status"], "serialized")
+        self.assertEqual(set(imported.auxiliary_arrays), {
+            "wannier90_hr_r_vectors",
+            "wannier90_hr_degeneracies",
+            "wannier90_hr_hopping_matrices",
+        })
+
+        with tempfile.TemporaryDirectory() as temporary:
+            bundle = Path(temporary) / "wannier90.qalc"
+            save_model_bundle(imported, bundle)
+            reopened = load_model_bundle(bundle)
+
+        restored = reconstruct_wannier90_hr(reopened)
+        self.assertEqual(restored.num_wann, model.num_wann)
+        self.assertEqual(restored.nrpts, model.nrpts)
+        for point in (
+            [0.0, 0.0, 0.0],
+            [0.125, 0.0, 0.0],
+            [0.37, 0.0, 0.0],
+            [0.5, 0.0, 0.0],
+        ):
+            np.testing.assert_allclose(
+                restored.bloch_hamiltonian(point),
+                model.bloch_hamiltonian(point),
+                rtol=0.0,
+                atol=1e-13,
+            )
 
     def test_rejects_nonhermitian_bloch_matrix_at_import(self) -> None:
         text = """Created for QALC test
