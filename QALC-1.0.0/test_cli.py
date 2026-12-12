@@ -910,6 +910,42 @@ def build_model():
                         loaded_s, s_dense, rtol=0.0, atol=1e-14
                     )
 
+                    # Round-trip the exported files through QALC's own importer,
+                    # not just through SciPy's reader.
+                    round_trip = root / f"{matrix_format}-round-trip.qalc"
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        import_code = qalc_cli.main([
+                            "import", "--provider", "matrix",
+                            "--matrix-format", matrix_format,
+                            "--input", str(h_path),
+                            "--overlap-input", str(s_path),
+                            "--output", str(round_trip),
+                        ])
+                    self.assertEqual(import_code, 0)
+                    reloaded = load_model_bundle(round_trip)
+                    np.testing.assert_allclose(
+                        reloaded.hamiltonian.assemble(format="dense"),
+                        h_dense,
+                        rtol=0.0,
+                        atol=1e-14,
+                    )
+                    np.testing.assert_allclose(
+                        reloaded.hamiltonian.overlap.toarray(),
+                        s_dense,
+                        rtol=0.0,
+                        atol=1e-14,
+                    )
+                    source_eigenvalues = np.linalg.eigvals(
+                        np.linalg.solve(s_dense, h_dense)
+                    )
+                    qalc_eigenvalues = reloaded.hamiltonian.eigenpairs(k=3).eigenvalues
+                    np.testing.assert_allclose(
+                        qalc_eigenvalues,
+                        np.sort(source_eigenvalues.real),
+                        rtol=0.0,
+                        atol=1e-12,
+                    )
+
     def test_export_refuses_overlap_loss_and_dense_memory_overrun(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
