@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 
 import qalc_cli
-from qalc_bundle import load_model_bundle, save_model_bundle
+from qalc_bundle import load_model_bundle
 from qalc_integrations import from_pythtb, reconstruct_pythtb_model
 
 
@@ -68,69 +68,18 @@ class LivePythTBIntegrationTests(unittest.TestCase):
             np.linalg.eigvalsh(direct_matrix),
             atol=1e-12,
         )
-
-    def test_numeric_source_snapshot_round_trip_and_new_k_evaluation(self) -> None:
-        from pythtb import Lattice, TBModel
-
-        lattice = Lattice(
-            lat_vecs=[[1.0]],
-            orb_vecs=[[0.0], [0.5]],
-            periodic_dirs=[0],
-        )
-        model = TBModel(lattice=lattice, spinful=False)
-        model.set_onsite([0.2, -0.1])
-        model.set_hop(-0.7, 0, 1, [0])
-        model.set_hop(0.25, 0, 1, [1])
-
-        import_k = np.asarray([0.237], dtype=np.float64)
-        imported = from_pythtb(model, k_point=import_k)
-        snapshot = imported.metadata["source_model_snapshot"]
-        self.assertEqual(snapshot["format"], "qalc-pythtb-tbmodel")
-        self.assertEqual(snapshot["status"], "serialized")
-        self.assertIn("pythtb_onsite_energies", imported.auxiliary_arrays)
-        self.assertIn("pythtb_hopping_amplitudes", imported.auxiliary_arrays)
-
-        with tempfile.TemporaryDirectory() as temporary:
-            bundle = Path(temporary) / "pythtb.qalc"
-            save_model_bundle(imported, bundle)
-            reopened = load_model_bundle(bundle)
-
-            restored = reconstruct_pythtb_model(reopened)
-            new_k = np.asarray([0.125], dtype=np.float64)
-            direct = model.hamiltonian(
-                k_pts=new_k.reshape(1, -1),
+        self.assertEqual(imported.metadata["source_model_snapshot"]["status"], "serialized")
+        reconstructed = reconstruct_pythtb_model(imported)
+        for point in (0.0, 0.113, 0.5):
+            expected_at_k = model.hamiltonian(
+                k_pts=np.asarray([[point]], dtype=np.float64),
                 flatten_spin_axis=True,
             )[0]
-            rebuilt = restored.hamiltonian(
-                k_pts=new_k.reshape(1, -1),
+            actual_at_k = reconstructed.hamiltonian(
+                k_pts=np.asarray([[point]], dtype=np.float64),
                 flatten_spin_axis=True,
             )[0]
-            np.testing.assert_allclose(rebuilt, direct, rtol=0.0, atol=1e-13)
-
-            output = io.StringIO()
-            with contextlib.redirect_stdout(output):
-                exit_code = qalc_cli.main([
-                    "evaluate",
-                    str(bundle),
-                    "--k-point",
-                    "0.125",
-                    "--eigenpairs",
-                    "2",
-                ])
-            self.assertEqual(exit_code, 0)
-            report = json.loads(output.getvalue())
-
-        self.assertEqual(
-            report["evaluation_mode"],
-            "reconstructed_source_model_at_k_point",
-        )
-        self.assertEqual(report["k_point_reduced"], [0.125])
-        np.testing.assert_allclose(
-            report["eigensolver"]["eigenvalues"],
-            np.linalg.eigvalsh(direct),
-            atol=1e-12,
-        )
-        self.assertLess(max(report["eigensolver"]["residuals"]), 1e-12)
+            np.testing.assert_allclose(actual_at_k, expected_at_k, atol=1e-13)
 
     def test_imports_finite_model_and_preserves_provider_matrix(self) -> None:
         from pythtb import Lattice, TBModel
@@ -152,6 +101,12 @@ class LivePythTBIntegrationTests(unittest.TestCase):
         self.assertIsNone(imported.metadata["k_point_reduced"])
         self.assertEqual(imported.metadata["source_geometry"]["periodic_directions"], [])
         np.testing.assert_allclose(imported_matrix, direct_matrix, atol=1e-13)
+        reconstructed = reconstruct_pythtb_model(imported)
+        np.testing.assert_allclose(
+            reconstructed.hamiltonian(flatten_spin_axis=True),
+            direct_matrix,
+            atol=1e-13,
+        )
 
     def test_cli_imports_real_periodic_model_from_factory(self) -> None:
         from pythtb import Lattice, TBModel
@@ -188,15 +143,136 @@ class LivePythTBIntegrationTests(unittest.TestCase):
                 ])
             self.assertEqual(exit_code, 0)
             imported = load_model_bundle(bundle)
+            evaluation_output = io.StringIO()
+            with contextlib.redirect_stdout(evaluation_output):
+                evaluate_code = qalc_cli.main([
+                    "evaluate", str(bundle),
+                    "--k-point", "0.431",
+                    "--eigenpairs", "2",
+                ])
+            self.assertEqual(evaluate_code, 0)
+            evaluation = json.loads(evaluation_output.getvalue())
 
         self.assertEqual(imported.metadata["provider"], "PythTB")
         self.assertEqual(imported.metadata["source_geometry"]["periodic_directions"], [0])
+        self.assertEqual(imported.metadata["source_model_snapshot"]["status"], "serialized")
+        reconstructed = reconstruct_pythtb_model(imported)
+        actual_other_k = reconstructed.hamiltonian(
+            k_pts=np.asarray([[0.431]], dtype=np.float64),
+            flatten_spin_axis=True,
+        )[0]
+        expected_other_k = expected_model.hamiltonian(
+            k_pts=np.asarray([[0.431]], dtype=np.float64),
+            flatten_spin_axis=True,
+            mass=0.2,
+        )[0]
+        np.testing.assert_allclose(actual_other_k, expected_other_k, atol=1e-13)
         np.testing.assert_allclose(
             imported.hamiltonian.assemble(format="dense"),
             expected,
             atol=1e-13,
         )
+        expected_eigenvalues = np.linalg.eigvalsh(expected_other_k)
+        np.testing.assert_allclose(
+            evaluation["eigensolver"]["eigenvalues"],
+            expected_eigenvalues,
+            atol=1e-12,
+        )
+        self.assertEqual(
+            evaluation["evaluation_mode"],
+            "reconstructed_source_model_at_k_point",
+        )
 
+
+    def test_reconstructs_mixed_open_periodic_geometry(self) -> None:
+        from pythtb import Lattice, TBModel
+
+        lattice = Lattice(
+            lat_vecs=[[1.0, 0.0], [0.0, 1.0]],
+            orb_vecs=[[0.0, 0.0], [0.5, 0.5]],
+            periodic_dirs=[1],
+        )
+        model = TBModel(lattice=lattice, spinful=False)
+        model.set_onsite([0.1, -0.2])
+        model.set_hop(-0.35, 0, 1, [0, 0])
+        model.set_hop(0.22, 0, 1, [0, 1])
+
+        imported = from_pythtb(model, k_point=[0.273])
+        self.assertEqual(imported.metadata["source_model_snapshot"]["status"], "serialized")
+        vectors = imported.auxiliary_arrays["pythtb_hopping_lattice_vectors"]
+        self.assertEqual(vectors.shape, (2, 2))
+        self.assertTrue(np.all(vectors[:, 0] == 0))
+
+        reconstructed = reconstruct_pythtb_model(imported)
+        for point in (0.0, 0.273, 0.5):
+            expected_at_k = model.hamiltonian(
+                k_pts=np.asarray([[point]], dtype=np.float64),
+                flatten_spin_axis=True,
+            )[0]
+            actual_at_k = reconstructed.hamiltonian(
+                k_pts=np.asarray([[point]], dtype=np.float64),
+                flatten_spin_axis=True,
+            )[0]
+            np.testing.assert_allclose(actual_at_k, expected_at_k, atol=1e-13)
+
+    def test_reconstructs_spinful_model_with_matrix_hoppings(self) -> None:
+        from pythtb import Lattice, TBModel
+
+        lattice = Lattice(
+            lat_vecs=[[1.0]],
+            orb_vecs=[[0.0], [0.5]],
+            periodic_dirs=[0],
+        )
+        model = TBModel(lattice=lattice, spinful=True)
+        onsite = np.asarray([
+            [[0.2, 0.05j], [-0.05j, -0.1]],
+            [[-0.3, 0.02], [0.02, 0.15]],
+        ], dtype=np.complex128)
+        hopping = np.asarray([
+            [-0.4, 0.03j],
+            [0.03j, -0.2],
+        ], dtype=np.complex128)
+        model.set_onsite(onsite)
+        model.set_hop(hopping, 0, 1, [1])
+
+        imported = from_pythtb(model, k_point=[0.217])
+        self.assertTrue(imported.validation.valid)
+        self.assertEqual(imported.metadata["source_model_snapshot"]["status"], "serialized")
+        self.assertEqual(
+            imported.auxiliary_arrays["pythtb_hopping_amplitudes"].shape,
+            (1, 2, 2),
+        )
+        reconstructed = reconstruct_pythtb_model(imported)
+        for point in (0.0, 0.217, 0.5):
+            expected_at_k = model.hamiltonian(
+                k_pts=np.asarray([[point]], dtype=np.float64),
+                flatten_spin_axis=True,
+            )[0]
+            actual_at_k = reconstructed.hamiltonian(
+                k_pts=np.asarray([[point]], dtype=np.float64),
+                flatten_spin_axis=True,
+            )[0]
+            np.testing.assert_allclose(actual_at_k, expected_at_k, atol=1e-13)
+
+    def test_reconstructs_position_operator_diagonal_assumption_flag(self) -> None:
+        from pythtb import Lattice, TBModel
+
+        lattice = Lattice(
+            lat_vecs=[[1.0]],
+            orb_vecs=[[0.0], [0.5]],
+            periodic_dirs=[],
+        )
+        model = TBModel(lattice=lattice, spinful=False)
+        model.set_onsite([0.1, -0.2])
+        model.set_hop(-0.3, 0, 1)
+        model.assume_position_operator_diagonal = False
+
+        imported = from_pythtb(model)
+        self.assertFalse(
+            imported.metadata["source_model_snapshot"]["assume_position_operator_diagonal"]
+        )
+        reconstructed = reconstruct_pythtb_model(imported)
+        self.assertFalse(reconstructed.assume_position_operator_diagonal)
 
     def test_imports_parameterized_pythtb_model_at_scalar_parameter(self) -> None:
         from pythtb import Lattice, TBModel
@@ -220,6 +296,19 @@ class LivePythTBIntegrationTests(unittest.TestCase):
         imported_matrix = imported.hamiltonian.assemble(format="dense")
 
         self.assertEqual(imported.metadata["parameters"], {"mass": 0.35})
+        self.assertEqual(imported.metadata["source_model_snapshot"]["status"], "serialized")
+        reconstructed = reconstruct_pythtb_model(imported)
+        for point in (0.125, 0.25, 0.375):
+            expected_at_k = model.hamiltonian(
+                k_pts=np.asarray([[point]], dtype=np.float64),
+                flatten_spin_axis=True,
+                mass=0.35,
+            )[0]
+            actual_at_k = reconstructed.hamiltonian(
+                k_pts=np.asarray([[point]], dtype=np.float64),
+                flatten_spin_axis=True,
+            )[0]
+            np.testing.assert_allclose(actual_at_k, expected_at_k, atol=1e-13)
         np.testing.assert_allclose(imported_matrix, direct_matrix, atol=1e-13)
 
 
