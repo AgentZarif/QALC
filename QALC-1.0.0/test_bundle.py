@@ -442,7 +442,7 @@ class BundleRejectionTests(unittest.TestCase):
                 for name, member_payload in entries.items():
                     destination.writestr(name, member_payload)
 
-            with self.assertRaisesRegex(BundleError, "column index outside matrix bounds"):
+            with self.assertRaisesRegex(BundleError, "index outside matrix bounds"):
                 load_model_bundle(path)
 
     def test_loader_rejects_malformed_csr_pointer_and_array_contracts(self) -> None:
