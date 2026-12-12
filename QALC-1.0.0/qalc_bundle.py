@@ -14,6 +14,7 @@ import json
 import os
 import re
 from pathlib import Path
+from numbers import Real
 import tempfile
 from typing import Any
 import zipfile
@@ -382,10 +383,13 @@ def load_model_bundle(
         or max_uncompressed_bytes < 1
     ):
         raise BundleError("max_uncompressed_bytes must be a positive integer")
-    try:
-        tolerance = float(hermiticity_tolerance)
-    except (TypeError, ValueError, OverflowError) as exc:
-        raise BundleError("hermiticity_tolerance must be finite and non-negative") from exc
+    if isinstance(hermiticity_tolerance, (bool, np.bool_)) or not isinstance(
+        hermiticity_tolerance, Real
+    ):
+        raise BundleError(
+            "hermiticity_tolerance must be a real number, not a boolean"
+        )
+    tolerance = float(hermiticity_tolerance)
     if not np.isfinite(tolerance) or tolerance < 0.0:
         raise BundleError("hermiticity_tolerance must be finite and non-negative")
 

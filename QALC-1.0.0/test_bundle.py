@@ -256,6 +256,16 @@ class BundleRoundTripTests(unittest.TestCase):
 
 
 class BundleRejectionTests(unittest.TestCase):
+    def test_loader_rejects_boolean_hermiticity_tolerance(self) -> None:
+        imported = _imported_with_overlap()
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "model.qalc"
+            save_model_bundle(imported, path)
+            for invalid_tolerance in (True, False, np.bool_(True)):
+                with self.subTest(tolerance=invalid_tolerance):
+                    with self.assertRaisesRegex(BundleError, "real number, not a boolean"):
+                        load_model_bundle(path, hermiticity_tolerance=invalid_tolerance)
+
     def test_rejects_nonstandard_json_numeric_constants(self) -> None:
         imported = _imported_with_overlap()
         with tempfile.TemporaryDirectory() as temporary:
