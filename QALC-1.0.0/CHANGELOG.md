@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.0 development — numeric PythTB source reconstruction
+
+- Preserve numeric PythTB onsite and hopping amplitudes, orbital pairs, lattice translations, geometry and spin layout in a versioned auxiliary-array source snapshot.
+- Materialize supplied scalar parameters when possible; record a matrix-only snapshot when source callables or unresolved parameter providers prevent faithful numeric reconstruction.
+- Add verified numeric PythTB model reconstruction and extend `qalc evaluate --k-point` to periodic PythTB source bundles.
+- Explicitly do not serialize user callables or symbolic source expressions; finite PythTB models remain matrix-only for new-k evaluation.
+
+
 ## 2.0.0 development — source-model reconstruction and evaluation
 
 - Preserve numeric Wannier90 HR real-space hopping matrices, R vectors, degeneracies and optional WSVEC translations in typed auxiliary arrays with a versioned source-snapshot descriptor.

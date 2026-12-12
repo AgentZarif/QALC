@@ -12,8 +12,8 @@ from pathlib import Path
 import numpy as np
 
 import qalc_cli
-from qalc_bundle import load_model_bundle
-from qalc_integrations import from_pythtb
+from qalc_bundle import load_model_bundle, save_model_bundle
+from qalc_integrations import from_pythtb, reconstruct_pythtb_model
 
 
 PYTH_TB_AVAILABLE = importlib.util.find_spec("pythtb") is not None
@@ -67,6 +67,69 @@ class LivePythTBIntegrationTests(unittest.TestCase):
             np.linalg.eigvalsh(direct_matrix),
             atol=1e-12,
         )
+
+    def test_numeric_source_snapshot_round_trip_and_new_k_evaluation(self) -> None:
+        from pythtb import Lattice, TBModel
+
+        lattice = Lattice(
+            lat_vecs=[[1.0]],
+            orb_vecs=[[0.0], [0.5]],
+            periodic_dirs=[0],
+        )
+        model = TBModel(lattice=lattice, spinful=False)
+        model.set_onsite([0.2, -0.1])
+        model.set_hop(-0.7, 0, 1, [0])
+        model.set_hop(0.25, 0, 1, [1])
+
+        import_k = np.asarray([0.237], dtype=np.float64)
+        imported = from_pythtb(model, k_point=import_k)
+        snapshot = imported.metadata["source_model_snapshot"]
+        self.assertEqual(snapshot["format"], "qalc-pythtb-tbmodel")
+        self.assertEqual(snapshot["status"], "serialized")
+        self.assertIn("pythtb_onsite_energies", imported.auxiliary_arrays)
+        self.assertIn("pythtb_hopping_amplitudes", imported.auxiliary_arrays)
+
+        with tempfile.TemporaryDirectory() as temporary:
+            bundle = Path(temporary) / "pythtb.qalc"
+            save_model_bundle(imported, bundle)
+            reopened = load_model_bundle(bundle)
+
+            restored = reconstruct_pythtb_model(reopened)
+            new_k = np.asarray([0.125], dtype=np.float64)
+            direct = model.hamiltonian(
+                k_pts=new_k.reshape(1, -1),
+                flatten_spin_axis=True,
+            )[0]
+            rebuilt = restored.hamiltonian(
+                k_pts=new_k.reshape(1, -1),
+                flatten_spin_axis=True,
+            )[0]
+            np.testing.assert_allclose(rebuilt, direct, rtol=0.0, atol=1e-13)
+
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                exit_code = qalc_cli.main([
+                    "evaluate",
+                    str(bundle),
+                    "--k-point",
+                    "0.125",
+                    "--eigenpairs",
+                    "2",
+                ])
+            self.assertEqual(exit_code, 0)
+            report = json.loads(output.getvalue())
+
+        self.assertEqual(
+            report["evaluation_mode"],
+            "reconstructed_source_model_at_k_point",
+        )
+        self.assertEqual(report["k_point_reduced"], [0.125])
+        np.testing.assert_allclose(
+            report["eigensolver"]["eigenvalues"],
+            np.linalg.eigvalsh(direct),
+            atol=1e-12,
+        )
+        self.assertLess(max(report["eigensolver"]["residuals"]), 1e-12)
 
     def test_imports_finite_model_and_preserves_provider_matrix(self) -> None:
         from pythtb import Lattice, TBModel

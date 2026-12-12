@@ -819,6 +819,7 @@ def _evaluate_command(args: argparse.Namespace) -> int:
     from qalc_bundle import load_model_bundle
     from qalc_integrations import (
         from_external_matrix,
+        reconstruct_pythtb_model,
         reconstruct_wannier90_hr,
         reconstruct_wannier90_tb,
     )
@@ -834,19 +835,54 @@ def _evaluate_command(args: argparse.Namespace) -> int:
     position_operator = None
 
     if point is not None:
-        if provider != "Wannier90":
-            raise ValueError(
-                "--k-point is currently supported only for reconstructable Wannier90 bundles"
+        if provider == "Wannier90":
+            if len(point) != 3:
+                raise ValueError(
+                    "Wannier90 --k-point must contain exactly three reduced coordinates"
+                )
+            if imported.metadata.get("source_format") == "seedname_tb.dat":
+                restored_tb = reconstruct_wannier90_tb(imported)
+                matrix = restored_tb.hamiltonian.bloch_hamiltonian(point)
+                position_operator = restored_tb.position_operator_bloch(point)
+            else:
+                restored_hr = reconstruct_wannier90_hr(imported)
+                matrix = restored_hr.bloch_hamiltonian(point)
+        elif provider == "PythTB":
+            restored_pythtb = reconstruct_pythtb_model(imported)
+            snapshot = imported.metadata["source_model_snapshot"]
+            periodic_dimension = int(snapshot["periodic_dimension"])
+            if periodic_dimension < 1:
+                raise ValueError(
+                    "PythTB finite models have no reciprocal-space k-point to evaluate"
+                )
+            if len(point) != periodic_dimension:
+                raise ValueError(
+                    f"PythTB --k-point must contain exactly {periodic_dimension} reduced coordinates"
+                )
+            evaluated = np.asarray(
+                restored_pythtb.hamiltonian(
+                    k_pts=np.asarray(point, dtype=np.float64).reshape(1, -1),
+                    flatten_spin_axis=True,
+                ),
+                dtype=np.complex128,
             )
-        if len(point) != 3:
-            raise ValueError("Wannier90 --k-point must contain exactly three reduced coordinates")
-        if imported.metadata.get("source_format") == "seedname_tb.dat":
-            restored_tb = reconstruct_wannier90_tb(imported)
-            matrix = restored_tb.hamiltonian.bloch_hamiltonian(point)
-            position_operator = restored_tb.position_operator_bloch(point)
+            expected_shape = (
+                1,
+                imported.hamiltonian.dimension,
+                imported.hamiltonian.dimension,
+            )
+            if evaluated.shape != expected_shape or not (
+                np.all(np.isfinite(evaluated.real))
+                and np.all(np.isfinite(evaluated.imag))
+            ):
+                raise ValueError(
+                    f"PythTB returned an invalid new-k Hamiltonian shape or values; expected {expected_shape}"
+                )
+            matrix = evaluated[0]
         else:
-            restored_hr = reconstruct_wannier90_hr(imported)
-            matrix = restored_hr.bloch_hamiltonian(point)
+            raise ValueError(
+                "--k-point is supported only for reconstructable Wannier90 or PythTB source bundles"
+            )
         evaluation_mode = "reconstructed_source_model_at_k_point"
         evaluation = from_external_matrix(
             matrix,
@@ -856,7 +892,7 @@ def _evaluate_command(args: argparse.Namespace) -> int:
                 "energy_unit": imported.metadata.get("energy_unit", "eV"),
                 "basis_order": imported.metadata.get(
                     "basis_order",
-                    imported.metadata.get("basis", "Wannier function order"),
+                    imported.metadata.get("basis", "source model order"),
                 ),
                 "k_point_reduced": point,
                 "source_bundle": str(args.bundle),

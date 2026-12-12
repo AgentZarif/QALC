@@ -70,7 +70,7 @@ qalc evaluate model.qalc --which LA --eigenpairs 4 --output spectrum.json
 
 Without `--k-point`, QALC solves the validated matrix stored in the bundle, including a generalized `H c = E S c` problem when an overlap matrix is present. With `--k-point`, the current implementation reconstructs a serialized Wannier90 HR or combined TB source snapshot, verifies that it reproduces the originally imported matrix, and computes a new Bloch matrix. Combined TB bundles also report the Frobenius norms of their three Cartesian Bloch position-operator components.
 
-This command does not convert energy units or infer missing basis labels. New-k-point reconstruction is currently supported for Wannier90 snapshots; finite Kwant and generic matrix imports are evaluated at their stored matrix only. PythTB source reconstruction is not yet exposed on the `main` branch.
+This command does not convert energy units or infer missing basis labels. New-k-point reconstruction is supported for serialized Wannier90 HR/TB and numeric PythTB snapshots. PythTB reconstruction restores the materialized numeric onsite/hopping model only; user callables and symbolic parameter expressions are not serialized. Finite PythTB models have no new-k evaluation, and finite Kwant plus generic matrix imports are evaluated at their stored matrix only.
 
 ## Export matrices for other software
 
