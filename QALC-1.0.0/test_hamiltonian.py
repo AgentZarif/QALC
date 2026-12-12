@@ -214,14 +214,41 @@ class GeneralizedEigenproblemTests(unittest.TestCase):
         with self.assertRaises(HamiltonianError):
             model.eigenpairs(k=10, dense_limit=5)
 
-    def test_large_overlap_validation_does_not_claim_positive_definiteness(self) -> None:
+    def test_large_overlap_validation_can_estimate_positive_definiteness(self) -> None:
         overlap = sparse.identity(257, format="csr")
         model = Hamiltonian.from_matrix(sparse.identity(257, format="csr"), overlap=overlap)
-        audit = model.validate()
-        self.assertTrue(audit.valid)
-        self.assertIsNone(audit.overlap_min_eigenvalue)
-        self.assertTrue(any("not established" in warning for warning in audit.warnings))
-        self.assertTrue(any("not established" in warning for warning in model.eigenpairs(k=2).warnings))
+
+        structural_audit = model.validate()
+        self.assertTrue(structural_audit.valid)
+        self.assertIsNone(structural_audit.overlap_min_eigenvalue)
+        self.assertTrue(
+            any("not established" in warning for warning in structural_audit.warnings)
+        )
+
+        numerical_audit = model.validate(check_overlap_positive_definite=True)
+        self.assertTrue(numerical_audit.valid, numerical_audit.to_dict())
+        self.assertAlmostEqual(numerical_audit.overlap_min_eigenvalue or 0.0, 1.0, places=10)
+        self.assertTrue(
+            any("numerical estimate" in warning for warning in numerical_audit.warnings)
+        )
+        result = model.eigenpairs(k=2)
+        self.assertTrue(any("numerical estimate" in warning for warning in result.warnings))
+
+    def test_large_indefinite_overlap_is_rejected_before_sparse_solve(self) -> None:
+        diagonal = np.ones(257, dtype=np.float64)
+        diagonal[-1] = -0.1
+        overlap = sparse.diags(diagonal, format="csr")
+        model = Hamiltonian.from_matrix(
+            sparse.identity(257, format="csr"),
+            overlap=overlap,
+        )
+
+        # The cheap structural audit is explicit that it did not check positivity.
+        self.assertTrue(model.validate().valid)
+        with self.assertRaisesRegex(HamiltonianError, "not positive definite"):
+            model.validate(check_overlap_positive_definite=True)
+        with self.assertRaisesRegex(HamiltonianError, "not positive definite"):
+            model.eigenpairs(k=2)
 
     def test_existing_tight_binding_builder_adapts_to_general_hamiltonian(self) -> None:
         system = periodic_chain_system(10, hopping=0.7, onsite=0.2)

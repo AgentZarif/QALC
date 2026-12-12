@@ -21,7 +21,7 @@ from typing import Iterable, Literal
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 from scipy import linalg, sparse
-from scipy.sparse.linalg import eigsh, norm as sparse_norm
+from scipy.sparse.linalg import ArpackNoConvergence, eigsh, norm as sparse_norm
 
 
 _COMPLEX = np.complex128
@@ -337,16 +337,21 @@ class Hamiltonian:
         *,
         require_hermitian: bool = True,
         tolerance: float = 1.0e-10,
+        check_overlap_positive_definite: bool = False,
     ) -> HamiltonianValidation:
         """Check structure, finiteness, and optional Hermiticity.
 
         For overlap matrices with dimension <= 256, positive-definiteness is
-        checked using a dense Hermitian eigensolve.  Larger overlap matrices are
-        checked for Hermiticity only; positive-definiteness is reported as not
-        proven here to avoid an unexpectedly expensive validation step.
+        checked using a dense Hermitian eigensolve. Larger matrices are only
+        checked for Hermiticity by default. Set
+        ``check_overlap_positive_definite=True`` to estimate their smallest
+        algebraic eigenvalue with a sparse eigensolver. This is a numerical
+        check, not a formal proof; non-convergence is treated as a failed audit.
         """
         if not math.isfinite(tolerance) or tolerance < 0.0:
             raise ValueError("tolerance must be finite and non-negative")
+        if not isinstance(check_overlap_positive_definite, (bool, np.bool_)):
+            raise ValueError("check_overlap_positive_definite must be a boolean")
         matrix = self.assemble()
         residual = _relative_hermiticity_residual(matrix)
         errors: list[str] = []
@@ -373,6 +378,37 @@ class Hamiltonian:
                         "overlap matrix is not positive definite within tolerance: "
                         f"minimum_eigenvalue={overlap_minimum:.6g}"
                     )
+            elif check_overlap_positive_definite:
+                try:
+                    estimates = eigsh(
+                        self._overlap,
+                        k=1,
+                        which="SA",
+                        return_eigenvectors=False,
+                        tol=0.0,
+                    )
+                    overlap_minimum = float(estimates[0])
+                except (ArpackNoConvergence, ValueError, RuntimeError) as exc:
+                    errors.append(
+                        "overlap positive-definiteness could not be established by "
+                        f"sparse eigenvalue estimation ({type(exc).__name__})"
+                    )
+                else:
+                    if not math.isfinite(overlap_minimum):
+                        errors.append(
+                            "overlap positive-definiteness check returned a non-finite "
+                            "minimum eigenvalue estimate"
+                        )
+                    elif overlap_minimum <= tolerance:
+                        errors.append(
+                            "overlap matrix is not positive definite within tolerance: "
+                            f"minimum_eigenvalue_estimate={overlap_minimum:.6g}"
+                        )
+                    else:
+                        warnings.append(
+                            "overlap positive-definiteness passed a sparse smallest-eigenvalue "
+                            "check; this is a numerical estimate, not a formal proof"
+                        )
             else:
                 warnings.append(
                     "overlap positive-definiteness was not established by structural validation"
@@ -426,7 +462,10 @@ class Hamiltonian:
         if isinstance(dense_limit, bool) or not isinstance(dense_limit, (int, np.integer)) or dense_limit < 1:
             raise ValueError("dense_limit must be a positive integer")
 
-        audit = self.validate(require_hermitian=True)
+        audit = self.validate(
+            require_hermitian=True,
+            check_overlap_positive_definite=True,
+        )
         if not audit.valid:
             raise HamiltonianError("cannot solve invalid Hamiltonian: " + "; ".join(audit.errors))
 
