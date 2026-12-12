@@ -776,7 +776,7 @@ def build_model():
             source = root / "source.npz"
             bundle = root / "source.qalc"
             exported = root / "exported.npz"
-            np.savez(source, H=np.eye(2))
+            np.savez(source, H=np.eye(2), S=np.eye(2))
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(
                     qalc_cli.main([
@@ -789,9 +789,8 @@ def build_model():
             errors = io.StringIO()
             with contextlib.redirect_stderr(errors):
                 collision = qalc_cli.main([
-                    "export", str(bundle), "--matrix-format", "dense_npz",
-                    "--output", str(exported),
-                    "--metadata-output", str(exported),
+                    "export", str(bundle), "--matrix-format", "scipy_sparse_npz",
+                    "--output", str(exported), "--overlap-output", str(exported),
                 ])
             self.assertEqual(collision, 2)
             self.assertIn("must be different files", errors.getvalue())
