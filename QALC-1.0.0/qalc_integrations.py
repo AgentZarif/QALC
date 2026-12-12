@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import json
 import math
+from numbers import Real
 import re
 from pathlib import Path
 from typing import Any, Mapping
@@ -595,12 +596,13 @@ def from_external_matrix(
         raise IntegrationError("provider must be a non-empty string")
     if metadata is not None and not isinstance(metadata, Mapping):
         raise IntegrationError("metadata must be a mapping or None")
-    try:
-        tolerance = float(hermiticity_tolerance)
-    except (TypeError, ValueError, OverflowError) as exc:
+    if isinstance(hermiticity_tolerance, (bool, np.bool_)) or not isinstance(
+        hermiticity_tolerance, Real
+    ):
         raise IntegrationError(
-            "hermiticity_tolerance must be finite and non-negative"
-        ) from exc
+            "hermiticity_tolerance must be a real number, not a boolean"
+        )
+    tolerance = float(hermiticity_tolerance)
     if not math.isfinite(tolerance) or tolerance < 0.0:
         raise IntegrationError(
             "hermiticity_tolerance must be finite and non-negative"

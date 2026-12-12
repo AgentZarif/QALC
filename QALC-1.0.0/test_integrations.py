@@ -70,6 +70,16 @@ class GenericExternalMatrixTests(unittest.TestCase):
                 overlap=overlap,
             )
 
+    def test_rejects_boolean_or_nonreal_hermiticity_tolerance(self) -> None:
+        for invalid in (True, False, np.bool_(True), 1.0 + 0.0j, "1e-10"):
+            with self.subTest(tolerance=invalid):
+                with self.assertRaisesRegex(IntegrationError, "real number, not a boolean"):
+                    from_external_matrix(
+                        np.eye(2),
+                        provider="external fixture",
+                        hermiticity_tolerance=invalid,
+                    )
+
     def test_rejects_missing_or_conflicting_provider(self) -> None:
         with self.assertRaises(IntegrationError):
             from_external_matrix(np.eye(2), provider=" ")
