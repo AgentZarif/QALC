@@ -232,6 +232,37 @@ class GeneralizedEigenproblemTests(unittest.TestCase):
         with self.assertRaises(HamiltonianError):
             model.eigenpairs(k=10, dense_limit=5)
 
+    def test_dense_overlap_positive_definiteness_threshold_is_scale_relative(self) -> None:
+        scale = 1.0e-14
+        h = scale * np.diag([2.0, 4.0, 6.0])
+        overlap = scale * np.eye(3)
+        model = Hamiltonian.from_matrix(h, overlap=overlap)
+
+        audit = model.validate()
+        self.assertTrue(audit.valid, audit.to_dict())
+        self.assertAlmostEqual(audit.overlap_min_eigenvalue or 0.0, scale, delta=1.0e-26)
+        result = model.eigenpairs(k=3)
+        np.testing.assert_allclose(result.eigenvalues, [2.0, 4.0, 6.0], atol=1.0e-12)
+
+        indefinite = Hamiltonian.from_matrix(
+            np.eye(2),
+            overlap=scale * np.diag([1.0, -0.1]),
+        )
+        self.assertFalse(indefinite.validate().valid)
+
+    def test_sparse_overlap_positive_definiteness_threshold_is_scale_relative(self) -> None:
+        scale = 1.0e-14
+        overlap = scale * sparse.identity(257, format="csr")
+        model = Hamiltonian.from_matrix(overlap, overlap=overlap)
+
+        audit = model.validate(check_overlap_positive_definite=True)
+        self.assertTrue(audit.valid, audit.to_dict())
+        self.assertAlmostEqual(
+            audit.overlap_min_eigenvalue or 0.0,
+            scale,
+            delta=1.0e-25,
+        )
+
     def test_large_overlap_validation_can_estimate_positive_definiteness(self) -> None:
         overlap = sparse.identity(257, format="csr")
         model = Hamiltonian.from_matrix(sparse.identity(257, format="csr"), overlap=overlap)

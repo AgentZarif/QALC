@@ -361,8 +361,10 @@ class Hamiltonian:
         """Check structure, finiteness, and optional Hermiticity.
 
         For overlap matrices with dimension <= 256, positive-definiteness is
-        checked using a dense Hermitian eigensolve. Larger matrices are only
-        checked for Hermiticity by default. Set
+        checked using a dense Hermitian eigensolve. The positivity threshold is
+        relative to the overlap matrix's Frobenius norm, consistent with the
+        dimensionless Hermiticity tolerance. Larger matrices are only checked
+        for Hermiticity by default. Set
         ``check_overlap_positive_definite=True`` to estimate their smallest
         algebraic eigenvalue with a sparse eigensolver. This is a numerical
         check, not a formal proof; non-convergence is treated as a failed audit.
@@ -389,49 +391,85 @@ class Hamiltonian:
                     "overlap matrix is not Hermitian within tolerance: "
                     f"residual={overlap_residual:.6g}"
                 )
-            elif self._dimension <= _DENSE_OVERLAP_CHECK_LIMIT:
-                eigenvalues = linalg.eigvalsh(self._overlap.toarray(), check_finite=False)
-                overlap_minimum = float(eigenvalues[0])
-                if overlap_minimum <= tolerance:
-                    errors.append(
-                        "overlap matrix is not positive definite within tolerance: "
-                        f"minimum_eigenvalue={overlap_minimum:.6g}"
-                    )
-            elif check_overlap_positive_definite:
-                try:
-                    estimates = eigsh(
-                        self._overlap,
-                        k=1,
-                        which="SA",
-                        return_eigenvectors=False,
-                        tol=0.0,
-                    )
-                    overlap_minimum = float(estimates[0])
-                except (ArpackNoConvergence, ValueError, RuntimeError) as exc:
-                    errors.append(
-                        "overlap positive-definiteness could not be established by "
-                        f"sparse eigenvalue estimation ({type(exc).__name__})"
-                    )
-                else:
-                    if not math.isfinite(overlap_minimum):
-                        errors.append(
-                            "overlap positive-definiteness check returned a non-finite "
-                            "minimum eigenvalue estimate"
+            else:
+                # Work with a unit-scaled matrix so the positivity decision is
+                # invariant under a uniform rescaling of the basis metric.
+                overlap_data = self._overlap.data
+                overlap_scale = (
+                    float(
+                        max(
+                            np.max(np.abs(overlap_data.real)),
+                            np.max(np.abs(overlap_data.imag)),
                         )
-                    elif overlap_minimum <= tolerance:
+                    )
+                    if overlap_data.size
+                    else 0.0
+                )
+                scaled_overlap = (
+                    self._overlap
+                    if overlap_scale == 0.0
+                    else self._overlap / overlap_scale
+                )
+                scaled_overlap_norm = float(sparse_norm(scaled_overlap, ord="fro"))
+                relative_threshold = tolerance * scaled_overlap_norm
+
+                if self._dimension <= _DENSE_OVERLAP_CHECK_LIMIT:
+                    eigenvalues = linalg.eigvalsh(
+                        scaled_overlap.toarray(), check_finite=False
+                    )
+                    minimum_scaled = float(eigenvalues[0])
+                    overlap_minimum = float(minimum_scaled * overlap_scale)
+                    if minimum_scaled <= relative_threshold:
                         errors.append(
-                            "overlap matrix is not positive definite within tolerance: "
-                            f"minimum_eigenvalue_estimate={overlap_minimum:.6g}"
+                            "overlap matrix is not positive definite within relative "
+                            "tolerance: "
+                            f"minimum_eigenvalue={overlap_minimum:.6g}, "
+                            f"relative_threshold={relative_threshold:.6g}"
+                        )
+                elif check_overlap_positive_definite:
+                    if scaled_overlap_norm == 0.0:
+                        overlap_minimum = 0.0
+                        errors.append(
+                            "overlap matrix is not positive definite: the matrix is zero"
                         )
                     else:
-                        warnings.append(
-                            "overlap positive-definiteness passed a sparse smallest-eigenvalue "
-                            "check; this is a numerical estimate, not a formal proof"
-                        )
-            else:
-                warnings.append(
-                    "overlap positive-definiteness was not established by structural validation"
-                )
+                        try:
+                            estimates = eigsh(
+                                scaled_overlap,
+                                k=1,
+                                which="SA",
+                                return_eigenvectors=False,
+                                tol=0.0,
+                            )
+                            minimum_scaled = float(estimates[0])
+                        except (ArpackNoConvergence, ValueError, RuntimeError) as exc:
+                            errors.append(
+                                "overlap positive-definiteness could not be established by "
+                                f"sparse eigenvalue estimation ({type(exc).__name__})"
+                            )
+                        else:
+                            overlap_minimum = float(minimum_scaled * overlap_scale)
+                            if not math.isfinite(minimum_scaled) or not math.isfinite(overlap_minimum):
+                                errors.append(
+                                    "overlap positive-definiteness check returned a non-finite "
+                                    "minimum eigenvalue estimate"
+                                )
+                            elif minimum_scaled <= relative_threshold:
+                                errors.append(
+                                    "overlap matrix is not positive definite within relative "
+                                    "tolerance: "
+                                    f"minimum_eigenvalue_estimate={overlap_minimum:.6g}, "
+                                    f"relative_threshold={relative_threshold:.6g}"
+                                )
+                            else:
+                                warnings.append(
+                                    "overlap positive-definiteness passed a sparse smallest-eigenvalue "
+                                    "check; this is a numerical estimate, not a formal proof"
+                                )
+                else:
+                    warnings.append(
+                        "overlap positive-definiteness was not established by structural validation"
+                    )
 
         return HamiltonianValidation(
             valid=not errors,
