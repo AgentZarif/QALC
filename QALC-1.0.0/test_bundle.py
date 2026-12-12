@@ -46,6 +46,16 @@ def _imported_with_overlap() -> ImportedHamiltonian:
     )
 
 
+def _replace_bundle_manifest(path: Path, payload: bytes) -> None:
+    """Replace only the manifest bytes while preserving the other ZIP members."""
+    with ZipFile(path, "r") as source:
+        entries = {name: source.read(name) for name in source.namelist()}
+    entries["manifest.json"] = payload
+    with ZipFile(path, "w", compression=ZIP_STORED) as destination:
+        for name, member_payload in entries.items():
+            destination.writestr(name, member_payload)
+
+
 class BundleRoundTripTests(unittest.TestCase):
     def test_round_trip_preserves_matrix_overlap_and_metadata(self) -> None:
         original = _imported_with_overlap()
@@ -196,6 +206,53 @@ class BundleRoundTripTests(unittest.TestCase):
 
 
 class BundleRejectionTests(unittest.TestCase):
+    def test_rejects_nonstandard_json_numeric_constants(self) -> None:
+        imported = _imported_with_overlap()
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "nonfinite_metadata.qalc"
+            save_model_bundle(imported, path)
+            with ZipFile(path, "r") as archive:
+                entries = {name: archive.read(name) for name in archive.namelist()}
+            manifest = json.loads(entries["manifest.json"])
+            manifest["metadata"]["invalid_number"] = float("nan")
+            _replace_bundle_manifest(path, json.dumps(manifest).encode("utf-8"))
+            with self.assertRaisesRegex(BundleError, "non-standard JSON constant"):
+                load_model_bundle(path)
+
+    def test_rejects_duplicate_json_object_keys(self) -> None:
+        imported = _imported_with_overlap()
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "duplicate_manifest_key.qalc"
+            save_model_bundle(imported, path)
+            with ZipFile(path, "r") as archive:
+                entries = {name: archive.read(name) for name in archive.namelist()}
+            manifest = json.loads(entries["manifest.json"])
+            manifest_text = json.dumps(
+                manifest,
+                ensure_ascii=False,
+                allow_nan=False,
+                sort_keys=True,
+                separators=(",", ":"),
+            )
+            metadata_text = json.dumps(
+                manifest["metadata"],
+                ensure_ascii=False,
+                allow_nan=False,
+                sort_keys=True,
+                separators=(",", ":"),
+            )
+            duplicate_metadata = '{"provider":"first","provider":"second"}'
+            target = '"metadata":' + metadata_text
+            self.assertIn(target, manifest_text)
+            duplicate_text = manifest_text.replace(
+                target,
+                '"metadata":' + duplicate_metadata,
+                1,
+            )
+            _replace_bundle_manifest(path, duplicate_text.encode("utf-8"))
+            with self.assertRaisesRegex(BundleError, "duplicate JSON object key"):
+                load_model_bundle(path)
+
     def test_rejects_checksum_mismatch(self) -> None:
         imported = _imported_with_overlap()
         with tempfile.TemporaryDirectory() as temporary:

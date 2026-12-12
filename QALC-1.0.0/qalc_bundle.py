@@ -35,6 +35,21 @@ class BundleError(ValueError):
     """Raised when a QALC bundle cannot be safely saved or loaded."""
 
 
+def _reject_json_constant(constant: str) -> None:
+    """Reject JavaScript-style NaN and infinity tokens in JSON manifests."""
+    raise ValueError(f"non-standard JSON constant {constant!r} is not permitted")
+
+
+def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """Build a JSON object while rejecting duplicate keys at every nesting level."""
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON object key {key!r} is not permitted")
+        result[key] = value
+    return result
+
+
 def _strict_json_bytes(value: Any) -> bytes:
     try:
         return json.dumps(
@@ -295,7 +310,11 @@ def load_model_bundle(
             if manifest_info.file_size > _MAX_MANIFEST_BYTES:
                 raise BundleError("bundle manifest exceeds the 1 MiB safety limit")
 
-            manifest = json.loads(archive.read("manifest.json").decode("utf-8"))
+            manifest = json.loads(
+                archive.read("manifest.json").decode("utf-8"),
+                parse_constant=_reject_json_constant,
+                object_pairs_hook=_unique_json_object,
+            )
             if not isinstance(manifest, dict):
                 raise BundleError("bundle manifest root must be a JSON object")
             if manifest.get("format") != BUNDLE_FORMAT:
