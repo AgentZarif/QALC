@@ -23,6 +23,7 @@ from qalc_integrations import (
     read_wannier90_tb,
     read_wannier90_wsvec,
     reconstruct_wannier90_hr,
+    reconstruct_wannier90_tb,
 )
 
 
@@ -253,6 +254,44 @@ class Wannier90ParserTests(unittest.TestCase):
             imported.auxiliary_arrays["position_operator_r_vectors"],
             model.hamiltonian.r_vectors,
         )
+
+    def test_wannier90_tb_snapshot_round_trip_restores_position_operator(self) -> None:
+        model = parse_wannier90_tb(self._tb_fixture(), source_path="fixture_tb.dat")
+        imported = model.to_qalc([0.0, 0.0, 0.0])
+
+        with tempfile.TemporaryDirectory() as temporary:
+            bundle = Path(temporary) / "wannier90-tb.qalc"
+            save_model_bundle(imported, bundle)
+            reopened = load_model_bundle(bundle)
+
+        restored = reconstruct_wannier90_tb(reopened)
+        np.testing.assert_array_equal(
+            restored.lattice_vectors_angstrom,
+            model.lattice_vectors_angstrom,
+        )
+        np.testing.assert_allclose(
+            restored.position_matrices_angstrom,
+            model.position_matrices_angstrom,
+            rtol=0.0,
+            atol=0.0,
+        )
+        for point in (
+            [0.0, 0.0, 0.0],
+            [0.25, 0.0, 0.0],
+            [0.1, 0.2, 0.3],
+        ):
+            np.testing.assert_allclose(
+                restored.hamiltonian.bloch_hamiltonian(point),
+                model.hamiltonian.bloch_hamiltonian(point),
+                rtol=0.0,
+                atol=1e-13,
+            )
+            np.testing.assert_allclose(
+                restored.position_operator_bloch(point),
+                model.position_operator_bloch(point),
+                rtol=0.0,
+                atol=1e-13,
+            )
 
     def test_wannier90_tb_position_bloch_defaults_to_hermitian_projection(self) -> None:
         parsed = parse_wannier90_tb(self._tb_fixture())
