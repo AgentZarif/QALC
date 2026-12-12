@@ -225,6 +225,30 @@ class QALCCLITests(unittest.TestCase):
         result = imported.hamiltonian.eigenpairs(k=2)
         self.assertLess(float(np.max(result.residuals)), 1e-12)
 
+    def test_sparse_matrix_import_rejects_out_of_bounds_index(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "bad-index.npz"
+            output = root / "rejected.qalc"
+            np.savez_compressed(
+                source,
+                format=np.asarray("csr"),
+                shape=np.asarray([3, 3], dtype=np.int64),
+                data=np.asarray([1.0], dtype=np.float64),
+                indices=np.asarray([3], dtype=np.int32),
+                indptr=np.asarray([0, 1, 1, 1], dtype=np.int32),
+            )
+            errors = io.StringIO()
+            with contextlib.redirect_stderr(errors):
+                code = qalc_cli.main([
+                    "import", "--provider", "matrix",
+                    "--matrix-format", "scipy_sparse_npz",
+                    "--input", str(source), "--output", str(output),
+                ])
+            self.assertEqual(code, 2)
+            self.assertIn("index outside matrix bounds", errors.getvalue())
+            self.assertFalse(output.exists())
+
     def test_sparse_matrix_import_without_overlap_is_orthonormal(self) -> None:
         from scipy import sparse as scipy_sparse
 
@@ -945,6 +969,59 @@ def build_model():
                         rtol=0.0,
                         atol=1e-12,
                     )
+
+    def test_sparse_export_import_round_trip_without_overlap(self) -> None:
+        from scipy import sparse as scipy_sparse
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "source.npz"
+            bundle = root / "source.qalc"
+            exported = root / "H.npz"
+            reimported = root / "reimported.qalc"
+            h_dense = np.asarray(
+                [[2.0, 0.25 - 0.1j], [0.25 + 0.1j, 3.0]],
+                dtype=np.complex128,
+            )
+            np.savez(source, H=h_dense)
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(
+                    qalc_cli.main([
+                        "import", "--provider", "matrix",
+                        "--input", str(source), "--output", str(bundle),
+                    ]),
+                    0,
+                )
+                self.assertEqual(
+                    qalc_cli.main([
+                        "export", str(bundle),
+                        "--matrix-format", "scipy_sparse_npz",
+                        "--output", str(exported),
+                    ]),
+                    0,
+                )
+                self.assertEqual(
+                    qalc_cli.main([
+                        "import", "--provider", "matrix",
+                        "--matrix-format", "scipy_sparse_npz",
+                        "--input", str(exported), "--output", str(reimported),
+                    ]),
+                    0,
+                )
+            imported = load_model_bundle(reimported)
+            self.assertFalse(imported.hamiltonian.generalized)
+            np.testing.assert_allclose(
+                scipy_sparse.load_npz(exported).toarray(),
+                h_dense,
+                rtol=0.0,
+                atol=0.0,
+            )
+            np.testing.assert_allclose(
+                imported.hamiltonian.assemble(format="dense"),
+                h_dense,
+                rtol=0.0,
+                atol=0.0,
+            )
 
     def test_export_refuses_overlap_loss_and_dense_memory_overrun(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
