@@ -175,18 +175,64 @@ class EigenResult:
     warnings: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
-        # Freeze defensive copies so result records cannot be mutated accidentally.
-        values = np.array(self.eigenvalues, dtype=np.float64, copy=True)
-        vectors = np.array(self.eigenvectors, dtype=np.complex128, copy=True)
-        residuals = np.array(self.residuals, dtype=np.float64, copy=True)
-        if not math.isfinite(float(self.orthogonality_residual)) or self.orthogonality_residual < 0.0:
-            raise HamiltonianError("orthogonality residual must be finite and non-negative")
+        """Validate the public result record and freeze defensive array copies."""
+        try:
+            values = np.array(self.eigenvalues, dtype=np.float64, copy=True)
+            vectors = np.array(self.eigenvectors, dtype=np.complex128, copy=True)
+            residuals = np.array(self.residuals, dtype=np.float64, copy=True)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise HamiltonianError("eigenpair arrays must contain numeric values") from exc
+
+        if values.ndim != 1 or values.size < 1:
+            raise HamiltonianError("eigenvalues must be a non-empty one-dimensional array")
+        if (
+            vectors.ndim != 2
+            or vectors.shape[0] < 1
+            or vectors.shape[1] != values.size
+        ):
+            raise HamiltonianError(
+                "eigenvectors must be a two-dimensional array with one column per eigenvalue"
+            )
+        if residuals.ndim != 1 or residuals.shape != values.shape:
+            raise HamiltonianError(
+                "residuals must be one-dimensional with one value per eigenvalue"
+            )
+        if not (
+            np.all(np.isfinite(values))
+            and np.all(np.isfinite(vectors))
+            and np.all(np.isfinite(residuals))
+        ):
+            raise HamiltonianError("eigenpair arrays must contain only finite values")
+        if np.any(residuals < 0.0):
+            raise HamiltonianError("eigenpair residuals must be non-negative")
+
+        if isinstance(self.orthogonality_residual, (bool, np.bool_)):
+            raise HamiltonianError(
+                "orthogonality residual must be finite and non-negative"
+            )
+        try:
+            orthogonality_residual = float(self.orthogonality_residual)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise HamiltonianError(
+                "orthogonality residual must be finite and non-negative"
+            ) from exc
+        if not math.isfinite(orthogonality_residual) or orthogonality_residual < 0.0:
+            raise HamiltonianError(
+                "orthogonality residual must be finite and non-negative"
+            )
+        if not isinstance(self.method, str) or not self.method.strip():
+            raise HamiltonianError("eigensolver method must be a non-empty string")
+        if not isinstance(self.generalized, (bool, np.bool_)):
+            raise HamiltonianError("generalized must be a boolean")
+
         values.setflags(write=False)
         vectors.setflags(write=False)
         residuals.setflags(write=False)
         object.__setattr__(self, "eigenvalues", values)
         object.__setattr__(self, "eigenvectors", vectors)
         object.__setattr__(self, "residuals", residuals)
+        object.__setattr__(self, "orthogonality_residual", orthogonality_residual)
+        object.__setattr__(self, "generalized", bool(self.generalized))
 
 
 class Hamiltonian:

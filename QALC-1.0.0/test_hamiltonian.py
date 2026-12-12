@@ -9,6 +9,7 @@ from scipy import sparse
 
 from solvers import periodic_chain_reference_spectrum, periodic_chain_system
 from qalc_hamiltonian import (
+    EigenResult,
     Hamiltonian,
     HamiltonianError,
     HamiltonianTerm,
@@ -78,6 +79,62 @@ class HamiltonianCompositionTests(unittest.TestCase):
             term.coefficient = 3.0  # type: ignore[misc]
         with self.assertRaises(AttributeError):
             term.name = "changed"  # type: ignore[misc]
+
+
+class EigenResultContractTests(unittest.TestCase):
+    """Public eigen-result records reject inconsistent or non-finite diagnostics."""
+
+    @staticmethod
+    def _valid_result() -> EigenResult:
+        return EigenResult(
+            eigenvalues=np.asarray([1.0, 2.0]),
+            eigenvectors=np.eye(2, dtype=np.complex128),
+            residuals=np.asarray([0.0, 1.0e-12]),
+            orthogonality_residual=0.0,
+            method="dense_eigh",
+            generalized=False,
+        )
+
+    def test_valid_result_is_consistent_and_immutable(self) -> None:
+        result = self._valid_result()
+        self.assertEqual(result.eigenvalues.shape, (2,))
+        self.assertEqual(result.eigenvectors.shape, (2, 2))
+        self.assertEqual(result.residuals.shape, (2,))
+        with self.assertRaises(ValueError):
+            result.eigenvalues[0] = 99.0
+
+    def test_rejects_eigenvector_column_mismatch(self) -> None:
+        with self.assertRaisesRegex(HamiltonianError, "one column per eigenvalue"):
+            EigenResult([1.0, 2.0], np.ones((2, 1)), [0.0, 0.0], 0.0, "dense_eigh", False)
+
+    def test_rejects_residual_count_mismatch(self) -> None:
+        with self.assertRaisesRegex(HamiltonianError, "one value per eigenvalue"):
+            EigenResult([1.0, 2.0], np.eye(2), [0.0], 0.0, "dense_eigh", False)
+
+    def test_rejects_nonfinite_eigenpair_arrays(self) -> None:
+        invalid_cases = (
+            ([1.0, np.nan], np.eye(2), [0.0, 0.0]),
+            ([1.0, 2.0], [[1.0, np.inf], [0.0, 1.0]], [0.0, 0.0]),
+            ([1.0, 2.0], np.eye(2), [0.0, np.nan]),
+        )
+        for values, vectors, residuals in invalid_cases:
+            with self.subTest(values=values, vectors=vectors, residuals=residuals):
+                with self.assertRaisesRegex(HamiltonianError, "finite"):
+                    EigenResult(values, vectors, residuals, 0.0, "dense_eigh", False)
+
+    def test_rejects_negative_residuals_and_invalid_orthogonality(self) -> None:
+        with self.assertRaisesRegex(HamiltonianError, "residuals must be non-negative"):
+            EigenResult([1.0], [[1.0]], [-1.0e-8], 0.0, "dense_eigh", False)
+        for value in (-1.0, np.nan, np.inf, True):
+            with self.subTest(orthogonality_residual=value):
+                with self.assertRaisesRegex(HamiltonianError, "orthogonality residual"):
+                    EigenResult([1.0], [[1.0]], [0.0], value, "dense_eigh", False)
+
+    def test_rejects_empty_method_and_non_boolean_generalized_flag(self) -> None:
+        with self.assertRaisesRegex(HamiltonianError, "method"):
+            EigenResult([1.0], [[1.0]], [0.0], 0.0, " ", False)
+        with self.assertRaisesRegex(HamiltonianError, "generalized"):
+            EigenResult([1.0], [[1.0]], [0.0], 0.0, "dense_eigh", 1)
 
 
 class GeneralizedEigenproblemTests(unittest.TestCase):
