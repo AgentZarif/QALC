@@ -2024,6 +2024,14 @@ def reconstruct_pythtb_model(
         or not isinstance(orbitals_raw, (tuple, list))
     ):
         raise IntegrationError("PythTB source geometry is incomplete")
+    if any(
+        isinstance(value, (bool, np.bool_))
+        or not isinstance(value, (int, np.integer))
+        for value in periodic_raw
+    ):
+        raise IntegrationError(
+            "PythTB periodic_directions must contain only integer indices"
+        )
     try:
         periodic_dirs = [int(value) for value in periodic_raw]
         lattice_array = np.asarray(lattice_raw, dtype=np.float64)

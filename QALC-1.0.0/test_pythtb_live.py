@@ -14,7 +14,7 @@ import numpy as np
 
 import qalc_cli
 from qalc_bundle import load_model_bundle
-from qalc_integrations import from_pythtb, reconstruct_pythtb_model
+from qalc_integrations import IntegrationError, from_pythtb, reconstruct_pythtb_model
 
 
 PYTH_TB_AVAILABLE = importlib.util.find_spec("pythtb") is not None
@@ -183,6 +183,29 @@ class LivePythTBIntegrationTests(unittest.TestCase):
             "reconstructed_source_model_at_k_point",
         )
 
+
+    def test_reconstructor_rejects_noninteger_periodic_directions(self) -> None:
+        from pythtb import Lattice, TBModel
+
+        lattice = Lattice(
+            lat_vecs=[[1.0]],
+            orb_vecs=[[0.0]],
+            periodic_dirs=[0],
+        )
+        model = TBModel(lattice=lattice, spinful=False)
+        model.set_onsite([0.2])
+        imported = from_pythtb(model, k_point=[0.125])
+
+        for invalid in ([0.8], [True], ["0"]):
+            with self.subTest(periodic_directions=invalid):
+                imported.metadata["source_geometry"]["periodic_directions"] = invalid
+                with self.assertRaisesRegex(
+                    IntegrationError,
+                    "periodic_directions must contain only integer indices",
+                ):
+                    reconstruct_pythtb_model(imported)
+        imported.metadata["source_geometry"]["periodic_directions"] = [0]
+        self.assertEqual(reconstruct_pythtb_model(imported).dim_k, 1)
 
     def test_reconstructs_mixed_open_periodic_geometry(self) -> None:
         from pythtb import Lattice, TBModel
