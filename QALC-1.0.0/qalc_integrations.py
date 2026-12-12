@@ -25,6 +25,20 @@ class IntegrationError(ValueError):
     """Raised when an external model cannot be imported without ambiguity."""
 
 
+def _coerce_hermiticity_tolerance(value: Any) -> float:
+    """Accept only finite, non-negative real-valued Hermiticity tolerances."""
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, Real):
+        raise IntegrationError(
+            "hermiticity_tolerance must be a real number, not a boolean"
+        )
+    tolerance = float(value)
+    if not math.isfinite(tolerance) or tolerance < 0.0:
+        raise IntegrationError(
+            "hermiticity_tolerance must be finite and non-negative"
+        )
+    return tolerance
+
+
 @dataclass(frozen=True)
 class ImportedHamiltonian:
     """A QALC Hamiltonian, provenance, validation, and typed auxiliary arrays."""
@@ -308,8 +322,7 @@ class Wannier90HR:
         hermiticity_tolerance: float = 1.0e-9,
     ) -> ImportedHamiltonian:
         """Wrap one Bloch Hamiltonian in QALC after a Hermiticity audit."""
-        if not math.isfinite(float(hermiticity_tolerance)) or hermiticity_tolerance < 0.0:
-            raise IntegrationError("hermiticity_tolerance must be finite and non-negative")
+        tolerance = _coerce_hermiticity_tolerance(hermiticity_tolerance)
         matrix = self.bloch_hamiltonian(k_point)
         k = np.asarray(k_point, dtype=np.float64)
         model_name = name or "Wannier90 Bloch Hamiltonian"
@@ -339,7 +352,7 @@ class Wannier90HR:
             matrix,
             name=model_name,
             metadata=metadata,
-            tolerance=float(hermiticity_tolerance),
+            tolerance=tolerance,
         )
 
 
@@ -596,17 +609,7 @@ def from_external_matrix(
         raise IntegrationError("provider must be a non-empty string")
     if metadata is not None and not isinstance(metadata, Mapping):
         raise IntegrationError("metadata must be a mapping or None")
-    if isinstance(hermiticity_tolerance, (bool, np.bool_)) or not isinstance(
-        hermiticity_tolerance, Real
-    ):
-        raise IntegrationError(
-            "hermiticity_tolerance must be a real number, not a boolean"
-        )
-    tolerance = float(hermiticity_tolerance)
-    if not math.isfinite(tolerance) or tolerance < 0.0:
-        raise IntegrationError(
-            "hermiticity_tolerance must be finite and non-negative"
-        )
+    tolerance = _coerce_hermiticity_tolerance(hermiticity_tolerance)
 
     import_metadata: dict[str, Any] = {
         "provider": provider.strip(),
@@ -1504,14 +1507,7 @@ def from_pythtb(
         )
     if params is not None and not isinstance(params, Mapping):
         raise IntegrationError("params must be a mapping or None")
-    try:
-        tolerance = float(hermiticity_tolerance)
-    except (TypeError, ValueError, OverflowError) as exc:
-        raise IntegrationError(
-            "hermiticity_tolerance must be finite and non-negative"
-        ) from exc
-    if not math.isfinite(tolerance) or tolerance < 0.0:
-        raise IntegrationError("hermiticity_tolerance must be finite and non-negative")
+    tolerance = _coerce_hermiticity_tolerance(hermiticity_tolerance)
 
     call_kwargs: dict[str, Any] = {"flatten_spin_axis": True}
     reduced_k: list[float] | None = None
@@ -1628,8 +1624,7 @@ def from_kwant(
         raise IntegrationError(
             "system must provide a callable hamiltonian_submatrix method"
         )
-    if not math.isfinite(float(hermiticity_tolerance)) or hermiticity_tolerance < 0.0:
-        raise IntegrationError("hermiticity_tolerance must be finite and non-negative")
+    tolerance = _coerce_hermiticity_tolerance(hermiticity_tolerance)
     if params is not None and not isinstance(params, Mapping):
         raise IntegrationError("params must be a mapping or None")
 
@@ -1694,7 +1689,7 @@ def from_kwant(
         matrix,
         name=name,
         metadata=metadata,
-        tolerance=float(hermiticity_tolerance),
+        tolerance=tolerance,
     )
 
 

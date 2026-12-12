@@ -80,6 +80,16 @@ class GenericExternalMatrixTests(unittest.TestCase):
                         hermiticity_tolerance=invalid,
                     )
 
+    def test_rejects_nonfinite_or_negative_real_hermiticity_tolerance(self) -> None:
+        for invalid in (float("nan"), float("inf"), -1.0):
+            with self.subTest(tolerance=invalid):
+                with self.assertRaisesRegex(IntegrationError, "finite and non-negative"):
+                    from_external_matrix(
+                        np.eye(2),
+                        provider="external fixture",
+                        hermiticity_tolerance=invalid,
+                    )
+
     def test_rejects_missing_or_conflicting_provider(self) -> None:
         with self.assertRaises(IntegrationError):
             from_external_matrix(np.eye(2), provider=" ")
@@ -532,6 +542,11 @@ This informational WS-vector body does not match the expanded HR R list.
         with self.assertRaises(IntegrationError):
             parse_wannier90_wsvec(mismatched, hr)
 
+    def test_rejects_boolean_tolerance_at_import(self) -> None:
+        model = parse_wannier90_hr(_minimal_hr())
+        with self.assertRaisesRegex(IntegrationError, "real number, not a boolean"):
+            model.to_qalc([0.0, 0.0, 0.0], hermiticity_tolerance=True)
+
     def test_rejects_nonhermitian_bloch_matrix_at_import(self) -> None:
         text = """Created for QALC test
 1
@@ -638,6 +653,11 @@ class PythTBAdapterTests(unittest.TestCase):
         with self.assertRaises(IntegrationError):
             from_pythtb(model, k_point=[0.2])
 
+    def test_rejects_boolean_hermiticity_tolerance(self) -> None:
+        model = self.FakePythTB(np.eye(2))
+        with self.assertRaisesRegex(IntegrationError, "real number, not a boolean"):
+            from_pythtb(model, k_point=[0.2], hermiticity_tolerance=True)
+
     def test_rejects_object_without_pythtb_hamiltonian_method(self) -> None:
         with self.assertRaises(IntegrationError):
             from_pythtb(object())
@@ -687,6 +707,11 @@ class KwantAdapterTests(unittest.TestCase):
 
         with self.assertRaises(IntegrationError):
             from_kwant(BadShape())
+
+    def test_rejects_boolean_hermiticity_tolerance(self) -> None:
+        system = self.FakeKwantSystem(np.eye(2), orbitals=(1, 1))
+        with self.assertRaisesRegex(IntegrationError, "real number, not a boolean"):
+            from_kwant(system, hermiticity_tolerance=True)
 
     def test_rejects_objects_without_kwant_matrix_method(self) -> None:
         with self.assertRaises(IntegrationError):
