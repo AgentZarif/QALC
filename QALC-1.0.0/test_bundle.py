@@ -435,6 +435,67 @@ class BundleRejectionTests(unittest.TestCase):
             with self.assertRaisesRegex(BundleError, "column index outside matrix bounds"):
                 load_model_bundle(path)
 
+    def test_loader_rejects_malformed_csr_pointer_and_array_contracts(self) -> None:
+        cases = (
+            ("nonmonotone pointers", "not monotone and in range"),
+            ("data-index length mismatch", "lengths disagree"),
+            ("non-integer indices", "one-dimensional integer array"),
+            ("non-finite stored data", "non-finite values"),
+        )
+        for label, expected_error in cases:
+            with self.subTest(case=label), tempfile.TemporaryDirectory() as temporary:
+                model = Hamiltonian.from_matrix(sparse.identity(257, format="csr"))
+                imported = ImportedHamiltonian(
+                    hamiltonian=model,
+                    metadata={"provider": "malformed CSR fixture"},
+                    validation=model.validate(),
+                )
+                path = Path(temporary) / "malformed_csr.qalc"
+                save_model_bundle(imported, path)
+                with ZipFile(path, "r") as source:
+                    entries = {name: source.read(name) for name in source.namelist()}
+
+                data = np.ones(257, dtype=np.float64)
+                indices = np.arange(257, dtype=np.int32)
+                indptr = np.arange(258, dtype=np.int32)
+                if label == "nonmonotone pointers":
+                    indptr[50] = indptr[49] - 1
+                elif label == "data-index length mismatch":
+                    data = data[:-1]
+                elif label == "non-integer indices":
+                    indices = indices.astype(np.float64)
+                elif label == "non-finite stored data":
+                    data[100] = np.inf
+
+                malformed = BytesIO()
+                np.savez_compressed(
+                    malformed,
+                    format=np.asarray("csr"),
+                    shape=np.asarray([257, 257], dtype=np.int64),
+                    data=data,
+                    indices=indices,
+                    indptr=indptr,
+                )
+                matrix_payload = malformed.getvalue()
+                manifest = json.loads(entries["manifest.json"])
+                manifest["integrity"]["hamiltonian_sha256"] = sha256(
+                    matrix_payload
+                ).hexdigest()
+                entries["hamiltonian.npz"] = matrix_payload
+                entries["manifest.json"] = json.dumps(
+                    manifest,
+                    ensure_ascii=False,
+                    allow_nan=False,
+                    sort_keys=True,
+                    separators=(",", ":"),
+                ).encode("utf-8")
+                with ZipFile(path, "w", compression=ZIP_STORED) as destination:
+                    for name, member_payload in entries.items():
+                        destination.writestr(name, member_payload)
+
+                with self.assertRaisesRegex(BundleError, expected_error):
+                    load_model_bundle(path)
+
     def test_rejects_unexpected_archive_entry(self) -> None:
         imported = _imported_with_overlap()
         with tempfile.TemporaryDirectory() as temporary:
