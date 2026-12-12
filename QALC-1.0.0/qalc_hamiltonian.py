@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import math
+from numbers import Real
 from typing import Iterable, Literal
 
 import numpy as np
@@ -369,8 +370,13 @@ class Hamiltonian:
         algebraic eigenvalue with a sparse eigensolver. This is a numerical
         check, not a formal proof; non-convergence is treated as a failed audit.
         """
+        if isinstance(tolerance, (bool, np.bool_)) or not isinstance(tolerance, Real):
+            raise ValueError("tolerance must be a real number, not a boolean")
+        tolerance = float(tolerance)
         if not math.isfinite(tolerance) or tolerance < 0.0:
             raise ValueError("tolerance must be finite and non-negative")
+        if not isinstance(require_hermitian, (bool, np.bool_)):
+            raise ValueError("require_hermitian must be a boolean")
         if not isinstance(check_overlap_positive_definite, (bool, np.bool_)):
             raise ValueError("check_overlap_positive_definite must be a boolean")
         matrix = self.assemble()
@@ -506,8 +512,15 @@ class Hamiltonian:
             raise ValueError("k must be an integer between 1 and the Hamiltonian dimension")
         if which not in {"SA", "LA", "SM", "LM"}:
             raise ValueError("which must be one of 'SA', 'LA', 'SM', or 'LM'")
-        if sigma is not None and not math.isfinite(float(sigma)):
-            raise ValueError("sigma must be finite when supplied")
+        if sigma is not None:
+            if isinstance(sigma, (bool, np.bool_)) or not isinstance(sigma, Real):
+                raise ValueError("sigma must be a finite real number when supplied")
+            sigma = float(sigma)
+            if not math.isfinite(sigma):
+                raise ValueError("sigma must be finite when supplied")
+        if isinstance(tolerance, (bool, np.bool_)) or not isinstance(tolerance, Real):
+            raise ValueError("tolerance must be a real number, not a boolean")
+        tolerance = float(tolerance)
         if not math.isfinite(tolerance) or tolerance <= 0.0:
             raise ValueError("tolerance must be finite and strictly positive")
         if max_iterations is not None and (

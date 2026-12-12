@@ -316,6 +316,14 @@ class GeneralizedEigenproblemTests(unittest.TestCase):
             model.eigenpairs(k=1, which="XX")  # type: ignore[arg-type]
         with self.assertRaises(ValueError):
             model.eigenpairs(k=1, tolerance=0.0)
+        for boolean_tolerance in (True, False):
+            with self.subTest(tolerance=boolean_tolerance):
+                with self.assertRaisesRegex(ValueError, "real number"):
+                    model.eigenpairs(k=1, tolerance=boolean_tolerance)
+                with self.assertRaisesRegex(ValueError, "real number"):
+                    model.validate(tolerance=boolean_tolerance)
+        with self.assertRaisesRegex(ValueError, "sigma must be a finite real number"):
+            model.eigenpairs(k=1, sigma=True)
 
 
 if __name__ == "__main__":
