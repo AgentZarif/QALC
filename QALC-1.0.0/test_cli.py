@@ -796,11 +796,16 @@ def build_model():
             self.assertIn("must be different files", errors.getvalue())
             self.assertFalse(exported.exists())
 
+            alias = root / "source-alias.npz"
+            try:
+                alias.symlink_to(bundle)
+            except (OSError, NotImplementedError) as exc:
+                self.skipTest(f"file symlinks are unavailable in this environment: {exc}")
             errors = io.StringIO()
             with contextlib.redirect_stderr(errors):
                 source_overwrite = qalc_cli.main([
                     "export", str(bundle), "--matrix-format", "dense_npz",
-                    "--output", str(bundle), "--overwrite",
+                    "--output", str(alias), "--overwrite",
                 ])
             self.assertEqual(source_overwrite, 2)
             self.assertIn("must not overwrite the source", errors.getvalue())
