@@ -67,6 +67,19 @@ class HamiltonianCompositionTests(unittest.TestCase):
         self.assertEqual(model.assemble().nnz, 0)
         self.assertTrue(model.validate().valid)
 
+    def test_duplicate_sparse_entries_that_overflow_when_combined_are_rejected(self) -> None:
+        duplicated = sparse.csr_matrix(
+            (
+                np.asarray([1.0e308, 1.0e308], dtype=np.complex128),
+                np.asarray([0, 0], dtype=np.int32),
+                np.asarray([0, 2], dtype=np.int32),
+            ),
+            shape=(1, 1),
+        )
+        with np.errstate(over="ignore", invalid="ignore"):
+            with self.assertRaisesRegex(HamiltonianError, "after duplicate entries were combined"):
+                HamiltonianTerm("overflowing duplicates", duplicated)
+
     def test_overflow_during_term_assembly_is_rejected(self) -> None:
         model = Hamiltonian(2, [HamiltonianTerm("large", np.eye(2) * 1.0e308, 1.0e308)])
         with np.errstate(over="ignore", invalid="ignore"):

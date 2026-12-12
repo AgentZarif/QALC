@@ -345,6 +345,48 @@ class BundleRejectionTests(unittest.TestCase):
             with self.assertRaisesRegex(BundleError, "not positive definite"):
                 load_model_bundle(path)
 
+    def test_loader_rejects_out_of_bounds_sparse_csr_index(self) -> None:
+        model = Hamiltonian.from_matrix(sparse.identity(257, format="csr"))
+        imported = ImportedHamiltonian(
+            hamiltonian=model,
+            metadata={"provider": "malformed CSR fixture"},
+            validation=model.validate(),
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "bad_csr.qalc"
+            save_model_bundle(imported, path)
+            with ZipFile(path, "r") as source:
+                entries = {name: source.read(name) for name in source.namelist()}
+
+            malformed = BytesIO()
+            np.savez_compressed(
+                malformed,
+                format=np.asarray("csr"),
+                shape=np.asarray([257, 257], dtype=np.int64),
+                data=np.asarray([1.0]),
+                indices=np.asarray([257], dtype=np.int32),
+                indptr=np.concatenate(
+                    [np.asarray([0], dtype=np.int32), np.ones(257, dtype=np.int32)]
+                ),
+            )
+            matrix_payload = malformed.getvalue()
+            manifest = json.loads(entries["manifest.json"])
+            manifest["integrity"]["hamiltonian_sha256"] = sha256(matrix_payload).hexdigest()
+            entries["hamiltonian.npz"] = matrix_payload
+            entries["manifest.json"] = json.dumps(
+                manifest,
+                ensure_ascii=False,
+                allow_nan=False,
+                sort_keys=True,
+                separators=(",", ":"),
+            ).encode("utf-8")
+            with ZipFile(path, "w", compression=ZIP_STORED) as destination:
+                for name, member_payload in entries.items():
+                    destination.writestr(name, member_payload)
+
+            with self.assertRaisesRegex(BundleError, "column index outside matrix bounds"):
+                load_model_bundle(path)
+
     def test_rejects_unexpected_archive_entry(self) -> None:
         imported = _imported_with_overlap()
         with tempfile.TemporaryDirectory() as temporary:

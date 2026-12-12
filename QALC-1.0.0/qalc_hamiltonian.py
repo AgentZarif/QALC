@@ -66,6 +66,10 @@ def _matrix_to_csr(matrix: ArrayLike | sparse.spmatrix, label: str) -> sparse.cs
     result.sum_duplicates()
     result.eliminate_zeros()
     result.sort_indices()
+    if not bool(np.all(np.isfinite(result.data))):
+        raise HamiltonianError(
+            f"{label} contains non-finite values after duplicate entries were combined"
+        )
     return result
 
 

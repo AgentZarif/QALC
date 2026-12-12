@@ -121,7 +121,7 @@ def _load_sparse_npz_bytes(
     max_uncompressed_bytes: int,
     label: str,
 ):
-    """Reject malformed or oversized nested NPZ archives before NumPy loads arrays."""
+    """Validate CSR array structure and expanded size before constructing a matrix."""
     try:
         with zipfile.ZipFile(BytesIO(payload), mode="r") as archive:
             infos = archive.infolist()
@@ -135,10 +135,75 @@ def _load_sparse_npz_bytes(
                     f"{label} expands to {total_size} bytes, exceeding "
                     f"max_uncompressed_bytes={max_uncompressed_bytes}"
                 )
-        return sparse.load_npz(BytesIO(payload)).tocsr()
+
+        with np.load(BytesIO(payload), allow_pickle=False) as archive:
+            if not isinstance(archive, np.lib.npyio.NpzFile) or set(archive.files) != {
+                "indices", "indptr", "format", "shape", "data"
+            }:
+                raise BundleError(f"{label} is not a canonical QALC CSR NPZ matrix")
+            format_array = np.asarray(archive["format"])
+            shape = np.asarray(archive["shape"])
+            data = np.asarray(archive["data"])
+            indices = np.asarray(archive["indices"])
+            indptr = np.asarray(archive["indptr"])
+
+        format_value = format_array.item() if format_array.shape == () else None
+        if isinstance(format_value, bytes):
+            try:
+                format_value = format_value.decode("ascii")
+            except UnicodeDecodeError as exc:
+                raise BundleError(f"{label} has an invalid sparse format tag") from exc
+        if format_value != "csr":
+            raise BundleError(f"{label} must declare CSR storage")
+        if shape.shape != (2,) or shape.dtype.kind not in "iu":
+            raise BundleError(f"{label} has an invalid sparse matrix shape")
+        rows, columns = int(shape[0]), int(shape[1])
+        if rows < 1 or columns < 1 or rows != columns:
+            raise BundleError(f"{label} must describe a non-empty square matrix")
+        if rows >= np.iinfo(np.intp).max:
+            raise BundleError(f"{label} row dimension exceeds the platform index range")
+
+        if data.ndim != 1 or data.dtype.kind not in "iufc":
+            raise BundleError(f"{label} data must be a one-dimensional numeric array")
+        if not np.all(np.isfinite(data)):
+            raise BundleError(f"{label} data contains non-finite values")
+        if indices.ndim != 1 or indices.dtype.kind not in "iu":
+            raise BundleError(f"{label} column indices must be a one-dimensional integer array")
+        if indptr.ndim != 1 or indptr.dtype.kind not in "iu":
+            raise BundleError(f"{label} row pointers must be a one-dimensional integer array")
+        if indices.size != data.size:
+            raise BundleError(f"{label} data and column-index lengths disagree")
+        if indptr.shape != (rows + 1,):
+            raise BundleError(f"{label} row-pointer length disagrees with its matrix shape")
+        if int(indptr[0]) != 0 or int(indptr[-1]) != data.size:
+            raise BundleError(f"{label} row pointers do not span the stored data")
+        if np.any(indptr[1:] < indptr[:-1]) or np.any(indptr > data.size):
+            raise BundleError(f"{label} row pointers are not monotone and in range")
+        if np.any(indices >= columns) or (
+            indices.dtype.kind == "i" and np.any(indices < 0)
+        ):
+            raise BundleError(f"{label} contains a column index outside matrix bounds")
+
+        # QALC's matrix layer uses complex128 internally. Coalescing duplicate
+        # sparse entries can overflow even when each stored value is finite.
+        matrix = sparse.csr_matrix(
+            (
+                np.asarray(data, dtype=np.complex128),
+                np.asarray(indices, dtype=np.int64),
+                np.asarray(indptr, dtype=np.int64),
+            ),
+            shape=(rows, columns),
+            copy=True,
+        )
+        matrix.sum_duplicates()
+        matrix.eliminate_zeros()
+        matrix.sort_indices()
+        if not np.all(np.isfinite(matrix.data)):
+            raise BundleError(f"{label} contains non-finite values after duplicate entries were combined")
+        return matrix
     except BundleError:
         raise
-    except (OSError, zipfile.BadZipFile, ValueError, KeyError) as exc:
+    except (OSError, zipfile.BadZipFile, ValueError, KeyError, TypeError, EOFError) as exc:
         raise BundleError(f"{label} is not a valid sparse NPZ matrix: {exc}") from exc
 
 
