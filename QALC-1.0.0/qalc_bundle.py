@@ -127,15 +127,16 @@ def _load_sparse_npz_bytes(
     *,
     max_uncompressed_bytes: int,
     label: str,
+    allowed_formats: tuple[str, ...] = ("csr",),
 ):
-    """Validate CSR array structure and expanded size before constructing a matrix."""
+    """Validate CSR/CSC array structure and expanded size before constructing CSR."""
     try:
         with zipfile.ZipFile(BytesIO(payload), mode="r") as archive:
             infos = archive.infolist()
             names = [info.filename for info in infos]
             expected = {"indices.npy", "indptr.npy", "format.npy", "shape.npy", "data.npy"}
             if len(names) != len(set(names)) or set(names) != expected:
-                raise BundleError(f"{label} is not a canonical QALC CSR NPZ matrix")
+                raise BundleError(f"{label} is not a canonical sparse NPZ matrix")
             total_size = sum(info.file_size for info in infos)
             if total_size > max_uncompressed_bytes:
                 raise BundleError(
@@ -147,7 +148,7 @@ def _load_sparse_npz_bytes(
             if not isinstance(archive, np.lib.npyio.NpzFile) or set(archive.files) != {
                 "indices", "indptr", "format", "shape", "data"
             }:
-                raise BundleError(f"{label} is not a canonical QALC CSR NPZ matrix")
+                raise BundleError(f"{label} is not a canonical sparse NPZ matrix")
             format_array = np.asarray(archive["format"])
             shape = np.asarray(archive["shape"])
             data = np.asarray(archive["data"])
@@ -160,40 +161,46 @@ def _load_sparse_npz_bytes(
                 format_value = format_value.decode("ascii")
             except UnicodeDecodeError as exc:
                 raise BundleError(f"{label} has an invalid sparse format tag") from exc
-        if format_value != "csr":
-            raise BundleError(f"{label} must declare CSR storage")
+        if not allowed_formats or any(value not in {"csr", "csc"} for value in allowed_formats):
+            raise ValueError("allowed_formats must contain CSR and/or CSC")
+        if format_value not in allowed_formats:
+            expected_formats = " or ".join(value.upper() for value in allowed_formats)
+            raise BundleError(f"{label} must declare {expected_formats} storage")
         if shape.shape != (2,) or shape.dtype.kind not in "iu":
             raise BundleError(f"{label} has an invalid sparse matrix shape")
         rows, columns = int(shape[0]), int(shape[1])
         if rows < 1 or columns < 1 or rows != columns:
             raise BundleError(f"{label} must describe a non-empty square matrix")
-        if rows >= np.iinfo(np.intp).max:
-            raise BundleError(f"{label} row dimension exceeds the platform index range")
+        major_dimension = rows if format_value == "csr" else columns
+        minor_dimension = columns if format_value == "csr" else rows
+        if major_dimension >= np.iinfo(np.intp).max:
+            raise BundleError(f"{label} dimension exceeds the platform index range")
 
         if data.ndim != 1 or data.dtype.kind not in "iufc":
             raise BundleError(f"{label} data must be a one-dimensional numeric array")
         if not np.all(np.isfinite(data)):
             raise BundleError(f"{label} data contains non-finite values")
         if indices.ndim != 1 or indices.dtype.kind not in "iu":
-            raise BundleError(f"{label} column indices must be a one-dimensional integer array")
+            raise BundleError(f"{label} sparse indices must be a one-dimensional integer array")
         if indptr.ndim != 1 or indptr.dtype.kind not in "iu":
-            raise BundleError(f"{label} row pointers must be a one-dimensional integer array")
+            raise BundleError(f"{label} sparse pointers must be a one-dimensional integer array")
         if indices.size != data.size:
-            raise BundleError(f"{label} data and column-index lengths disagree")
-        if indptr.shape != (rows + 1,):
-            raise BundleError(f"{label} row-pointer length disagrees with its matrix shape")
+            raise BundleError(f"{label} data and index lengths disagree")
+        if indptr.shape != (major_dimension + 1,):
+            raise BundleError(f"{label} pointer length disagrees with its matrix shape")
         if int(indptr[0]) != 0 or int(indptr[-1]) != data.size:
-            raise BundleError(f"{label} row pointers do not span the stored data")
+            raise BundleError(f"{label} pointers do not span the stored data")
         if np.any(indptr[1:] < indptr[:-1]) or np.any(indptr > data.size):
-            raise BundleError(f"{label} row pointers are not monotone and in range")
-        if np.any(indices >= columns) or (
+            raise BundleError(f"{label} pointers are not monotone and in range")
+        if np.any(indices >= minor_dimension) or (
             indices.dtype.kind == "i" and np.any(indices < 0)
         ):
-            raise BundleError(f"{label} contains a column index outside matrix bounds")
+            raise BundleError(f"{label} contains an index outside matrix bounds")
 
         # QALC's matrix layer uses complex128 internally. Coalescing duplicate
         # sparse entries can overflow even when each stored value is finite.
-        matrix = sparse.csr_matrix(
+        constructor = sparse.csr_matrix if format_value == "csr" else sparse.csc_matrix
+        matrix = constructor(
             (
                 np.asarray(data, dtype=np.complex128),
                 np.asarray(indices, dtype=np.int64),
@@ -201,7 +208,7 @@ def _load_sparse_npz_bytes(
             ),
             shape=(rows, columns),
             copy=True,
-        )
+        ).tocsr(copy=True)
         matrix.sum_duplicates()
         matrix.eliminate_zeros()
         matrix.sort_indices()
