@@ -130,6 +130,22 @@ qalc import --provider pythtb --factory examples/pythtb_cli_factory.py:build_mod
 
 A factory is ordinary Python code executed in the current Python process. Only point QALC at model files and modules you trust. QALC does not sandbox user code. PythTB and Kwant remain optional dependencies.
 
+### Sparse NPZ and Matrix Market import
+
+Sparse inputs can be loaded without densifying the matrix. SciPy sparse NPZ accepts CSR and CSC storage; Matrix Market accepts square coordinate-format matrices. For a generalized eigenproblem, supply the overlap matrix in a separate file of the same format:
+
+```bash
+qalc import --provider matrix --matrix-format scipy_sparse_npz \
+  --input H.npz --overlap-input S.npz --output sparse-model.qalc
+
+qalc import --provider matrix --matrix-format matrix_market \
+  --input H.mtx --overlap-input S.mtx --output market-model.qalc
+```
+
+The sparse NPZ reader validates archive members, dimensions, pointer/index arrays, finite values and expanded-size budget before reconstructing a QALC matrix. Its structural validation is shared with the portable bundle reader; QALC's stored bundle matrix remains canonical CSR. Matrix Market import accepts coordinate format, rejects dense array format, checks the declared square dimensions, file size, coordinate count and CSR pointer-memory estimate before parsing. Both paths preserve complex entries and validate H/S together. The separate overlap file is necessary to retain the generalized problem `H c = E S c`.
+
+The default import file/expanded-size budget is 256 MiB per input; raise `--max-uncompressed-bytes` deliberately when needed. A successful import re-audits Hermiticity and overlap positive-definiteness before the `.qalc` file is saved.
+
 ### Generic dense matrix import
 
 Create an `.npz` file containing a dense array named `H` and, optionally, a same-dimension overlap array named `S`:

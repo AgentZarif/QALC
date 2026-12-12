@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.0 development — sparse and Matrix Market matrix interchange
+
+- Add `qalc import --matrix-format scipy_sparse_npz` for validated CSR/CSC sparse matrices and `--matrix-format matrix_market` for square coordinate-format matrices.
+- Preserve complex Hamiltonians and optional generalized-overlap matrices through a separate `--overlap-input`; reuse the portable bundle's strict CSR/CSC array validation for sparse NPZ inputs.
+- Preflight archive members and expanded-size budgets for sparse NPZ, and header, declared entries, file size and CSR pointer-memory needs for Matrix Market before parsing.
+- Add regression coverage for generalized complex H/S import, CSR plus CSC input, Matrix Market array rejection, malformed ZIP members and resource limits.
+
+
 ## 2.0.0 development — real combined-TB WSVEC position validation
 
 - Add a pinned external combined Wannier90 TB+WSVEC file pair from mathunje/sbewh (commit 0f40ca05262372d1fee0851c3c9e9e9518d64f2e; Git blobs 195bc6a65f77b7ae9d0024e069144558d5675b50 and 560bd9d0d9333ff6af4a6fce3eb03d743e2cee70).

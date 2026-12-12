@@ -112,6 +112,186 @@ class QALCCLITests(unittest.TestCase):
             self.assertEqual(report["metadata"]["provider"], "NumPy NPZ")
             self.assertEqual(report["status"], "valid")
 
+    def test_matrix_market_import_preserves_complex_h_and_overlap(self) -> None:
+        from scipy import io as scipy_io
+        from scipy import sparse as scipy_sparse
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            h_path = root / "hamiltonian.mtx"
+            s_path = root / "overlap.mtx"
+            bundle_path = root / "matrix-market.qalc"
+            h_dense = np.asarray(
+                [[1.5, 0.2 + 0.3j], [0.2 - 0.3j, 2.5]],
+                dtype=np.complex128,
+            )
+            s_dense = np.asarray(
+                [[1.0, 0.01 + 0.02j], [0.01 - 0.02j, 1.05]],
+                dtype=np.complex128,
+            )
+            scipy_io.mmwrite(h_path, scipy_sparse.coo_matrix(h_dense))
+            scipy_io.mmwrite(s_path, scipy_sparse.coo_matrix(s_dense))
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = qalc_cli.main([
+                    "import", "--provider", "matrix",
+                    "--matrix-format", "matrix_market",
+                    "--input", str(h_path), "--overlap-input", str(s_path),
+                    "--output", str(bundle_path),
+                ])
+            self.assertEqual(code, 0)
+            imported = load_model_bundle(bundle_path)
+
+        self.assertEqual(imported.metadata["provider"], "Matrix Market")
+        self.assertTrue(imported.hamiltonian.generalized)
+        np.testing.assert_allclose(
+            imported.hamiltonian.assemble(format="dense"), h_dense, atol=0.0
+        )
+        np.testing.assert_allclose(
+            imported.hamiltonian.overlap.toarray(), s_dense, atol=0.0
+        )
+        result = imported.hamiltonian.eigenpairs(k=2)
+        self.assertLess(float(np.max(result.residuals)), 1e-12)
+
+    def test_matrix_market_import_rejects_array_format_before_loading(self) -> None:
+        from scipy import io as scipy_io
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "array.mtx"
+            output = root / "rejected.qalc"
+            scipy_io.mmwrite(source, np.asarray([[1.0, 0.2], [0.2, 2.0]]))
+            errors = io.StringIO()
+            with contextlib.redirect_stderr(errors):
+                code = qalc_cli.main([
+                    "import", "--provider", "matrix",
+                    "--matrix-format", "matrix_market",
+                    "--input", str(source), "--output", str(output),
+                ])
+            self.assertEqual(code, 2)
+            self.assertIn("coordinate format", errors.getvalue())
+            self.assertFalse(output.exists())
+
+    def test_matrix_market_import_rejects_file_over_size_limit(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "large.mtx"
+            output = root / "rejected.qalc"
+            source.write_text(
+                "%%MatrixMarket matrix coordinate real general\n" + "%" * 512,
+                encoding="ascii",
+            )
+            errors = io.StringIO()
+            with contextlib.redirect_stderr(errors):
+                code = qalc_cli.main([
+                    "import", "--provider", "matrix",
+                    "--matrix-format", "matrix_market",
+                    "--input", str(source), "--max-uncompressed-bytes", "128",
+                    "--output", str(output),
+                ])
+            self.assertEqual(code, 2)
+            self.assertIn("exceeding", errors.getvalue())
+            self.assertFalse(output.exists())
+
+    def test_sparse_matrix_import_preserves_csr_h_and_csc_overlap(self) -> None:
+        from scipy import sparse as scipy_sparse
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            h_path = root / "hamiltonian.npz"
+            s_path = root / "overlap.npz"
+            bundle_path = root / "sparse-generalized.qalc"
+            h_dense = np.asarray([[2.0, 0.2], [0.2, 3.0]], dtype=np.float64)
+            s_dense = np.asarray([[1.0, 0.03], [0.03, 1.1]], dtype=np.float64)
+            scipy_sparse.save_npz(h_path, scipy_sparse.csr_matrix(h_dense))
+            scipy_sparse.save_npz(s_path, scipy_sparse.csc_matrix(s_dense))
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = qalc_cli.main([
+                    "import", "--provider", "matrix",
+                    "--matrix-format", "scipy_sparse_npz",
+                    "--input", str(h_path), "--overlap-input", str(s_path),
+                    "--output", str(bundle_path),
+                ])
+            self.assertEqual(code, 0)
+            imported = load_model_bundle(bundle_path)
+
+        self.assertEqual(imported.metadata["provider"], "SciPy sparse NPZ")
+        self.assertTrue(imported.hamiltonian.generalized)
+        np.testing.assert_allclose(
+            imported.hamiltonian.assemble(format="dense"), h_dense, atol=0.0
+        )
+        np.testing.assert_allclose(
+            imported.hamiltonian.overlap.toarray(), s_dense, atol=0.0
+        )
+        result = imported.hamiltonian.eigenpairs(k=2)
+        self.assertLess(float(np.max(result.residuals)), 1e-12)
+
+    def test_sparse_matrix_import_without_overlap_is_orthonormal(self) -> None:
+        from scipy import sparse as scipy_sparse
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "hamiltonian.npz"
+            bundle_path = root / "sparse.qalc"
+            h_dense = np.asarray([[1.0, -0.15], [-0.15, 2.0]], dtype=np.float64)
+            scipy_sparse.save_npz(source, scipy_sparse.csr_matrix(h_dense))
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = qalc_cli.main([
+                    "import", "--provider", "matrix",
+                    "--matrix-format", "scipy_sparse_npz",
+                    "--input", str(source), "--output", str(bundle_path),
+                ])
+            self.assertEqual(code, 0)
+            imported = load_model_bundle(bundle_path)
+        self.assertEqual(imported.metadata["provider"], "SciPy sparse NPZ")
+        self.assertFalse(imported.hamiltonian.generalized)
+        np.testing.assert_allclose(
+            imported.hamiltonian.assemble(format="dense"), h_dense, atol=0.0
+        )
+
+    def test_sparse_matrix_import_rejects_unexpected_members_before_loading(self) -> None:
+        from scipy import sparse as scipy_sparse
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "unexpected-sparse.npz"
+            output = root / "rejected.qalc"
+            scipy_sparse.save_npz(source, scipy_sparse.eye(4, format="csr"))
+            with zipfile.ZipFile(source, mode="a") as archive:
+                archive.writestr("unexpected.npy", b"not a NumPy array")
+            errors = io.StringIO()
+            with contextlib.redirect_stderr(errors):
+                code = qalc_cli.main([
+                    "import", "--provider", "matrix",
+                    "--matrix-format", "scipy_sparse_npz",
+                    "--input", str(source), "--output", str(output),
+                ])
+            self.assertEqual(code, 2)
+            self.assertIn("not a canonical sparse NPZ matrix", errors.getvalue())
+            self.assertFalse(output.exists())
+
+    def test_sparse_matrix_import_rejects_expanded_archive_over_size_limit(self) -> None:
+        from scipy import sparse as scipy_sparse
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "large-sparse.npz"
+            output = root / "too-large.qalc"
+            scipy_sparse.save_npz(
+                source,
+                scipy_sparse.eye(64, format="csr", dtype=np.float64),
+            )
+            errors = io.StringIO()
+            with contextlib.redirect_stderr(errors):
+                code = qalc_cli.main([
+                    "import", "--provider", "matrix",
+                    "--matrix-format", "scipy_sparse_npz",
+                    "--input", str(source), "--max-uncompressed-bytes", "128",
+                    "--output", str(output),
+                ])
+            self.assertEqual(code, 2)
+            self.assertIn("exceeding", errors.getvalue())
+            self.assertFalse(output.exists())
+
     def test_matrix_import_rejects_expanded_npz_over_size_limit(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
