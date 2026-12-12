@@ -69,6 +69,12 @@ def _sparse_npz_bytes(matrix: sparse.spmatrix) -> bytes:
     return buffer.getvalue()
 
 
+def _npz_uncompressed_size(payload: bytes) -> int:
+    """Return the expanded member size of an internally generated NPZ payload."""
+    with zipfile.ZipFile(BytesIO(payload), mode="r") as archive:
+        return sum(info.file_size for info in archive.infolist())
+
+
 def _sha256(payload: bytes) -> str:
     return sha256(payload).hexdigest()
 
@@ -264,6 +270,21 @@ def save_model_bundle(
                 "sha256": _sha256(payload),
             }
 
+        nested_payloads = [("Hamiltonian matrix", matrix_bytes)]
+        if overlap_bytes is not None:
+            nested_payloads.append(("overlap matrix", overlap_bytes))
+        nested_payloads.extend(
+            (f"auxiliary array {name!r}", payload)
+            for name, (_, payload) in auxiliary_payloads.items()
+        )
+        for label, payload in nested_payloads:
+            expanded_size = _npz_uncompressed_size(payload)
+            if expanded_size > DEFAULT_MAX_UNCOMPRESSED_BYTES:
+                raise BundleError(
+                    f"{label} expands to {expanded_size} bytes, exceeding "
+                    f"the default {DEFAULT_MAX_UNCOMPRESSED_BYTES}-byte nested-payload limit"
+                )
+
         manifest: dict[str, Any] = {
             "format": BUNDLE_FORMAT,
             "format_version": BUNDLE_FORMAT_VERSION,
@@ -285,6 +306,17 @@ def save_model_bundle(
         manifest_bytes = _strict_json_bytes(manifest)
         if len(manifest_bytes) > _MAX_MANIFEST_BYTES:
             raise BundleError("bundle manifest exceeds the 1 MiB safety limit")
+        outer_expanded_size = (
+            len(manifest_bytes)
+            + len(matrix_bytes)
+            + (0 if overlap_bytes is None else len(overlap_bytes))
+            + sum(len(payload) for _, payload in auxiliary_payloads.values())
+        )
+        if outer_expanded_size > DEFAULT_MAX_UNCOMPRESSED_BYTES:
+            raise BundleError(
+                f"bundle expands to {outer_expanded_size} bytes, exceeding "
+                f"the default {DEFAULT_MAX_UNCOMPRESSED_BYTES}-byte bundle limit"
+            )
         archive_buffer = BytesIO()
         with zipfile.ZipFile(
             archive_buffer,

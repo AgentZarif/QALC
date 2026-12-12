@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from zipfile import ZIP_STORED, ZipFile
+from unittest.mock import patch
 
 import numpy as np
 from scipy import sparse
@@ -133,6 +134,24 @@ class BundleRoundTripTests(unittest.TestCase):
             loaded.hamiltonian.assemble(format="dense"),
             original.hamiltonian.assemble(format="dense"),
         )
+
+    def test_save_rejects_bundle_larger_than_loader_default_budget(self) -> None:
+        imported = _imported_with_overlap()
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "over-budget.qalc"
+            with patch("qalc_bundle.DEFAULT_MAX_UNCOMPRESSED_BYTES", 1500):
+                with self.assertRaisesRegex(BundleError, "bundle expands to"):
+                    save_model_bundle(imported, path)
+            self.assertFalse(path.exists())
+
+    def test_save_rejects_nested_npz_payload_larger_than_loader_budget(self) -> None:
+        imported = _imported_with_overlap()
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "over-expanded.qalc"
+            with patch("qalc_bundle.DEFAULT_MAX_UNCOMPRESSED_BYTES", 500):
+                with self.assertRaisesRegex(BundleError, "Hamiltonian matrix expands to"):
+                    save_model_bundle(imported, path)
+            self.assertFalse(path.exists())
 
     def test_save_rejects_manifest_over_one_megabyte(self) -> None:
         original = _imported_with_overlap()

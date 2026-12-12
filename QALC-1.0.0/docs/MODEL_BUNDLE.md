@@ -1,6 +1,6 @@
 # Portable QALC model bundles (QALC 2.0 development)
 
-A QALC bundle is a versioned, checksummed ZIP file with the extension `.qalc`. Version 2 stores the assembled sparse Hamiltonian, an optional overlap matrix, import metadata, source validation report, and optional typed auxiliary arrays. The loader also reads version-1 bundles. Loading reconstructs the QALC Hamiltonian and performs a fresh Hermiticity audit.
+A QALC bundle is a versioned, checksummed ZIP file with the extension `.qalc`. Version 2 stores the assembled sparse Hamiltonian, an optional overlap matrix, import metadata, source validation report, and optional typed auxiliary arrays. The loader also reads version-1 bundles. Loading reconstructs the QALC Hamiltonian and performs fresh Hermiticity and overlap positive-definiteness audits.
 
 ## Save and reopen an imported model
 
@@ -28,7 +28,7 @@ The bundle currently contains:
 - `overlap.npz`: optional generalized-eigenproblem overlap matrix \(S\).
 - `auxiliary/<name>.npz`: optional named numeric arrays, each checksummed and described by shape/dtype in the manifest; used by the Wannier90 TB adapter to retain position-operator components and R vectors.
 
-Core matrix member names are fixed; auxiliary array members must match the manifest's strict `auxiliary/<name>.npz` pattern. The loader rejects duplicate or undeclared members, unsupported schema versions, checksum mismatches, dimension mismatches, invalid dtypes/shapes and invalid Hermitian matrices. Its default expanded-size limit is 256 MiB for the outer archive, each nested payload, and the combined auxiliary-array data.
+Core matrix member names are fixed; auxiliary array members must match the manifest's strict `auxiliary/<name>.npz` pattern. The loader rejects duplicate or undeclared members, unsupported schema versions, checksum mismatches, dimension mismatches, malformed CSR indices/pointers, invalid dtypes/shapes, non-Hermitian matrices and overlap matrices that fail positive-definiteness validation. The default expanded-size limit is 256 MiB for the outer archive, each nested payload, and the combined auxiliary-array data; the saver enforces the same limits so it cannot create a bundle that the default loader rejects solely for size.
 
 ## What is and is not preserved
 
