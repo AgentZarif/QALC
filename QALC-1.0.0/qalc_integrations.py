@@ -326,10 +326,48 @@ class Wannier90HR:
         matrix = self.bloch_hamiltonian(k_point)
         k = np.asarray(k_point, dtype=np.float64)
         model_name = name or "Wannier90 Bloch Hamiltonian"
+        source_snapshot = {
+            "format": "qalc-wannier90-hr",
+            "version": 1,
+            "status": "serialized",
+            "num_wann": self.num_wann,
+            "nrpts": self.nrpts,
+            "r_vectors_array": "wannier90_hr_r_vectors",
+            "degeneracies_array": "wannier90_hr_degeneracies",
+            "hopping_matrices_array": "wannier90_hr_hopping_matrices",
+            "wsvec_shift_vectors_array": (
+                "wannier90_hr_wsvec_shift_vectors"
+                if self._wsvec_shift_array is not None else None
+            ),
+            "wsvec_shift_counts_array": (
+                "wannier90_hr_wsvec_shift_counts"
+                if self._wsvec_shift_counts is not None else None
+            ),
+            "ws_distance_enabled": self.ws_distance_enabled,
+            "wsvec_already_applied": self.wsvec_already_applied,
+            "wsvec_file_supplied": self.wsvec_supplied,
+            "wsvec_source_path": self.wsvec_source_path,
+            "source_path": self.source_path,
+            "fourier_convention": (
+                "per-(R,m,n) average over exp(+2 pi i k.(R+T)) / "
+                "(ndegen(R) * number_of_WS_shifts)" if self.wsvec_shifts is not None
+                else "sum_R exp(+2 pi i k.R) H(R) / ndegen(R)"
+            ),
+        }
+        source_arrays = {
+            "wannier90_hr_r_vectors": self.r_vectors,
+            "wannier90_hr_degeneracies": self.degeneracies,
+            "wannier90_hr_hopping_matrices": self.hopping_matrices,
+        }
+        if self._wsvec_shift_array is not None and self._wsvec_shift_counts is not None:
+            source_arrays["wannier90_hr_wsvec_shift_vectors"] = self._wsvec_shift_array
+            source_arrays["wannier90_hr_wsvec_shift_counts"] = self._wsvec_shift_counts
+
         metadata = {
             "provider": "Wannier90",
             "source_path": self.source_path,
             "source_format": "seedname_hr.dat",
+            "source_model_snapshot": source_snapshot,
             "num_wann": self.num_wann,
             "nrpts": self.nrpts,
             "k_point_reduced": [float(x) for x in k],
@@ -353,6 +391,7 @@ class Wannier90HR:
             name=model_name,
             metadata=metadata,
             tolerance=tolerance,
+            auxiliary_arrays=source_arrays,
         )
 
 
@@ -561,6 +600,7 @@ def _wrap_external_matrix(
     metadata: Mapping[str, Any],
     tolerance: float,
     overlap: Any = None,
+    auxiliary_arrays: Mapping[str, Any] | None = None,
 ) -> ImportedHamiltonian:
     """Convert a dense/sparse matrix to QALC and require a valid Hermitian model."""
     try:
@@ -586,6 +626,7 @@ def _wrap_external_matrix(
         hamiltonian=model,
         metadata=clean_metadata,
         validation=report,
+        auxiliary_arrays={} if auxiliary_arrays is None else dict(auxiliary_arrays),
     )
 
 
@@ -1482,6 +1523,216 @@ def _extract_pythtb_geometry(model: Any) -> dict[str, Any]:
     return geometry
 
 
+def reconstruct_wannier90_hr(
+    imported: ImportedHamiltonian,
+    *,
+    tolerance: float = 1.0e-10,
+) -> Wannier90HR:
+    """Reconstruct a real-space Wannier90 HR model from a QALC import bundle."""
+    if not isinstance(imported, ImportedHamiltonian):
+        raise TypeError("imported must be an ImportedHamiltonian")
+    if imported.metadata.get("provider") != "Wannier90":
+        raise IntegrationError("imported model provider must be Wannier90")
+    threshold = _coerce_hermiticity_tolerance(tolerance)
+
+    snapshot = imported.metadata.get("source_model_snapshot")
+    if (
+        not isinstance(snapshot, Mapping)
+        or snapshot.get("format") != "qalc-wannier90-hr"
+        or snapshot.get("version") != 1
+        or snapshot.get("status") != "serialized"
+    ):
+        raise IntegrationError(
+            "this Wannier90 import does not contain a complete real-space HR snapshot"
+        )
+    try:
+        num_wann = snapshot["num_wann"]
+        nrpts = snapshot["nrpts"]
+        if (
+            isinstance(num_wann, bool) or not isinstance(num_wann, int) or num_wann < 1
+            or isinstance(nrpts, bool) or not isinstance(nrpts, int) or nrpts < 1
+        ):
+            raise IntegrationError("Wannier90 snapshot dimensions must be positive integers")
+
+        def required_array(key: str, *, ndim: int, shape: tuple[int, ...] | None = None):
+            name = snapshot.get(key)
+            if not isinstance(name, str) or name not in imported.auxiliary_arrays:
+                raise IntegrationError(f"Wannier90 snapshot array {key!r} is missing")
+            array = np.asarray(imported.auxiliary_arrays[name])
+            if array.ndim != ndim or (shape is not None and array.shape != shape):
+                raise IntegrationError(f"Wannier90 snapshot array {key!r} has an invalid shape")
+            return array
+
+        r_vectors = required_array("r_vectors_array", ndim=2, shape=(nrpts, 3))
+        degeneracies = required_array("degeneracies_array", ndim=1, shape=(nrpts,))
+        hopping_matrices = required_array(
+            "hopping_matrices_array",
+            ndim=3,
+            shape=(nrpts, num_wann, num_wann),
+        )
+        if not np.issubdtype(r_vectors.dtype, np.integer):
+            raise IntegrationError("Wannier90 snapshot R vectors must be integers")
+        if not np.issubdtype(degeneracies.dtype, np.integer) or np.any(degeneracies < 1):
+            raise IntegrationError("Wannier90 snapshot degeneracies must be positive integers")
+        if not np.all(np.isfinite(hopping_matrices.real)) or not np.all(
+            np.isfinite(hopping_matrices.imag)
+        ):
+            raise IntegrationError("Wannier90 snapshot hopping data must be finite")
+
+        shift_vectors_key = snapshot.get("wsvec_shift_vectors_array")
+        shift_counts_key = snapshot.get("wsvec_shift_counts_array")
+        if (shift_vectors_key is None) != (shift_counts_key is None):
+            raise IntegrationError("Wannier90 snapshot WSVEC vector/count arrays must be paired")
+        wsvec_shifts = None
+        if shift_vectors_key is not None:
+            if not isinstance(shift_vectors_key, str) or not isinstance(shift_counts_key, str):
+                raise IntegrationError("Wannier90 snapshot WSVEC array names are invalid")
+            if (
+                shift_vectors_key not in imported.auxiliary_arrays
+                or shift_counts_key not in imported.auxiliary_arrays
+            ):
+                raise IntegrationError("Wannier90 snapshot WSVEC arrays are missing")
+            shift_vectors = np.asarray(imported.auxiliary_arrays[shift_vectors_key])
+            shift_counts = np.asarray(imported.auxiliary_arrays[shift_counts_key])
+            if (
+                shift_vectors.ndim != 5
+                or shift_vectors.shape[:3] != (nrpts, num_wann, num_wann)
+                or shift_vectors.shape[4] != 3
+                or not 1 <= shift_vectors.shape[3] <= 8
+                or shift_counts.shape != (nrpts, num_wann, num_wann)
+                or not np.issubdtype(shift_vectors.dtype, np.integer)
+                or not np.issubdtype(shift_counts.dtype, np.integer)
+                or np.any(shift_counts < 1)
+                or np.any(shift_counts > 8)
+                or np.any(shift_counts > shift_vectors.shape[3])
+            ):
+                raise IntegrationError("Wannier90 snapshot WSVEC arrays have invalid shapes or counts")
+            if sum(int(value) for value in shift_counts.flat) > 1_000_000:
+                raise IntegrationError("Wannier90 snapshot WSVEC total shift count exceeds 1000000")
+            groups: list[tuple[tuple[int, int, int], ...]] = []
+            for ir in range(nrpts):
+                for m in range(num_wann):
+                    for n in range(num_wann):
+                        count = int(shift_counts[ir, m, n])
+                        groups.append(tuple(
+                            tuple(int(value) for value in shift_vectors[ir, m, n, ishift])
+                            for ishift in range(count)
+                        ))
+            wsvec_shifts = tuple(groups)
+
+        already_applied = snapshot.get("wsvec_already_applied", False)
+        wsvec_supplied = snapshot.get("wsvec_file_supplied", False)
+        ws_distance_enabled = snapshot.get("ws_distance_enabled")
+        if not isinstance(already_applied, bool) or not isinstance(wsvec_supplied, bool):
+            raise IntegrationError("Wannier90 WSVEC snapshot flags must be boolean")
+        if ws_distance_enabled is not None and not isinstance(ws_distance_enabled, bool):
+            raise IntegrationError("Wannier90 WS-distance snapshot flag must be boolean or None")
+        if already_applied and wsvec_shifts is not None:
+            raise IntegrationError("pre-applied Wannier90 WSVEC data must not include shift arrays")
+
+        restored = Wannier90HR(
+            num_wann=num_wann,
+            r_vectors=r_vectors,
+            degeneracies=degeneracies,
+            hopping_matrices=hopping_matrices,
+            source_path=snapshot.get("source_path"),
+            wsvec_shifts=wsvec_shifts,
+            ws_distance_enabled=ws_distance_enabled,
+            wsvec_already_applied=already_applied,
+            wsvec_source_path=snapshot.get("wsvec_source_path"),
+            wsvec_supplied=wsvec_supplied,
+        )
+    except IntegrationError:
+        raise
+    except (KeyError, TypeError, ValueError, OverflowError) as exc:
+        raise IntegrationError(f"invalid Wannier90 real-space snapshot: {exc}") from exc
+
+    k_point = imported.metadata.get("k_point_reduced")
+    try:
+        if k_point is None:
+            raise IntegrationError("Wannier90 import metadata does not record its selected k-point")
+        reconstructed_matrix = restored.bloch_hamiltonian(k_point)
+        stored_matrix = imported.hamiltonian.assemble(format="dense")
+    except IntegrationError:
+        raise
+    except Exception as exc:
+        raise IntegrationError(f"could not verify reconstructed Wannier90 HR model: {exc}") from exc
+    if reconstructed_matrix.shape != stored_matrix.shape or not np.allclose(
+        reconstructed_matrix, stored_matrix, rtol=threshold, atol=threshold
+    ):
+        difference = (
+            float(np.max(np.abs(reconstructed_matrix - stored_matrix)))
+            if reconstructed_matrix.shape == stored_matrix.shape else math.inf
+        )
+        raise IntegrationError(
+            "reconstructed Wannier90 HR model does not reproduce the imported matrix "
+            f"(max_abs_difference={difference})"
+        )
+    return restored
+
+
+def reconstruct_wannier90_tb(
+    imported: ImportedHamiltonian,
+    *,
+    tolerance: float = 1.0e-10,
+) -> Wannier90TB:
+    """Reconstruct a combined Wannier90 TB model, including position operators."""
+    if not isinstance(imported, ImportedHamiltonian):
+        raise TypeError("imported must be an ImportedHamiltonian")
+    if imported.metadata.get("source_format") != "seedname_tb.dat":
+        raise IntegrationError("imported model source_format must be seedname_tb.dat")
+    hamiltonian = reconstruct_wannier90_hr(imported, tolerance=tolerance)
+    try:
+        lattice = np.asarray(imported.metadata["lattice_vectors_cartesian_angstrom"], dtype=np.float64)
+        positions = np.asarray(
+            imported.auxiliary_arrays["position_operator_real_space_angstrom"],
+            dtype=np.complex128,
+        )
+        position_r = np.asarray(imported.auxiliary_arrays["position_operator_r_vectors"])
+    except (KeyError, TypeError, ValueError, OverflowError) as exc:
+        raise IntegrationError(f"Wannier90 TB position/lattice snapshot is incomplete: {exc}") from exc
+    if lattice.shape != (3, 3) or not np.all(np.isfinite(lattice)) or np.linalg.matrix_rank(lattice) != 3:
+        raise IntegrationError("Wannier90 TB lattice snapshot must be finite and invertible")
+    if (
+        not np.issubdtype(position_r.dtype, np.integer)
+        or position_r.shape != hamiltonian.r_vectors.shape
+        or not np.array_equal(position_r, hamiltonian.r_vectors)
+    ):
+        raise IntegrationError("Wannier90 TB position R vectors do not match the HR snapshot")
+    expected = (hamiltonian.nrpts, 3, hamiltonian.num_wann, hamiltonian.num_wann)
+    if positions.shape != expected or not (
+        np.all(np.isfinite(positions.real)) and np.all(np.isfinite(positions.imag))
+    ):
+        raise IntegrationError(f"Wannier90 TB position array must have shape {expected} and finite values")
+
+    if hamiltonian.wsvec_shifts is not None:
+        try:
+            saved_shifts = np.asarray(imported.auxiliary_arrays["position_operator_wsvec_shifts"], dtype=np.int64)
+            saved_counts = np.asarray(imported.auxiliary_arrays["position_operator_wsvec_shift_counts"], dtype=np.int64)
+        except (KeyError, TypeError, ValueError, OverflowError) as exc:
+            raise IntegrationError(f"Wannier90 TB position WSVEC arrays are missing: {exc}") from exc
+        if (
+            saved_shifts.shape != hamiltonian._wsvec_shift_array.shape
+            or saved_counts.shape != hamiltonian._wsvec_shift_counts.shape
+            or not np.array_equal(saved_shifts, hamiltonian._wsvec_shift_array)
+            or not np.array_equal(saved_counts, hamiltonian._wsvec_shift_counts)
+        ):
+            raise IntegrationError("Wannier90 TB position WSVEC arrays do not match the HR snapshot")
+    elif (
+        "position_operator_wsvec_shifts" in imported.auxiliary_arrays
+        or "position_operator_wsvec_shift_counts" in imported.auxiliary_arrays
+    ):
+        raise IntegrationError(
+            "Wannier90 TB position WSVEC arrays are present without HR WSVEC translation data"
+        )
+    return Wannier90TB(
+        hamiltonian=hamiltonian,
+        lattice_vectors_angstrom=lattice,
+        position_matrices_angstrom=positions,
+        source_path=imported.metadata.get("source_path"),
+    )
+
+
 def from_pythtb(
     model: Any,
     *,
@@ -1699,6 +1950,8 @@ __all__ = [
     "Wannier90HR",
     "Wannier90TB",
     "from_external_matrix",
+    "reconstruct_wannier90_hr",
+    "reconstruct_wannier90_tb",
     "from_kwant",
     "parse_wannier90_hr",
     "parse_wannier90_tb",
