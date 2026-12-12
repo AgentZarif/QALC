@@ -58,6 +58,20 @@ The default bind address is `127.0.0.1:8000`. The interactive API documentation 
 The service is a local research/development API, not a hardened public server. It does not provide authentication, rate limiting, TLS termination, durable job scheduling, or production resource isolation. Keep the default loopback bind unless those controls have been added and reviewed.
 
 
+## Evaluate a saved model
+
+Compute eigenpairs from a saved bundle, or reconstruct a Wannier90 real-space model and evaluate it at a new reduced-coordinate k-point:
+
+```bash
+qalc evaluate model.qalc
+qalc evaluate wannier90.qalc --k-point 0.25,0,0 --eigenpairs 8
+qalc evaluate model.qalc --which LA --eigenpairs 4 --output spectrum.json
+```
+
+Without `--k-point`, QALC solves the validated matrix stored in the bundle, including a generalized `H c = E S c` problem when an overlap matrix is present. With `--k-point`, the current implementation reconstructs a serialized Wannier90 HR or combined TB source snapshot, verifies that it reproduces the originally imported matrix, and computes a new Bloch matrix. Combined TB bundles also report the Frobenius norms of their three Cartesian Bloch position-operator components.
+
+This command does not convert energy units or infer missing basis labels. New-k-point reconstruction is currently supported for Wannier90 snapshots; finite Kwant and generic matrix imports are evaluated at their stored matrix only. PythTB source reconstruction is not yet exposed on the `main` branch.
+
 ## Export matrices for other software
 
 Export a validated bundle as dense NumPy H/S, SciPy sparse CSR NPZ, or Matrix Market coordinate matrices:
@@ -184,6 +198,7 @@ Use the built-in help for the exact options available in the installed version:
 qalc --help
 qalc import --help
 qalc inspect --help
+qalc evaluate --help
 qalc export --help
 ```
 

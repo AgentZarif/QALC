@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.0 development — source-model reconstruction and evaluation
+
+- Preserve numeric Wannier90 HR real-space hopping matrices, R vectors, degeneracies and optional WSVEC translations in typed auxiliary arrays with a versioned source-snapshot descriptor.
+- Reconstruct and verify Wannier90 HR and combined TB models from `.qalc` bundles, including Cartesian position-operator arrays.
+- Add `qalc evaluate` for stored finite/generalized matrices and new reduced k-points from serialized Wannier90 source models; PythTB new-k evaluation is not yet implemented on `main`.
+
+
 ## 2.0.0 development — sparse and Matrix Market matrix interchange
 
 - Add `qalc import --matrix-format scipy_sparse_npz` for validated CSR/CSC sparse matrices and `--matrix-format matrix_market` for square coordinate-format matrices.

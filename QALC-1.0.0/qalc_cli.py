@@ -166,6 +166,40 @@ def build_parser() -> argparse.ArgumentParser:
         help="maximum expanded archive size accepted when loading",
     )
 
+    evaluate = commands.add_parser(
+        "evaluate",
+        help="solve a saved matrix or evaluate a reconstructed source model",
+    )
+    evaluate.add_argument("bundle", type=Path, help="path to a validated .qalc bundle")
+    evaluate.add_argument(
+        "--k-point",
+        help="new reduced-coordinate k-point for reconstructable Wannier90 bundles",
+    )
+    evaluate.add_argument(
+        "--eigenpairs",
+        type=int,
+        help="number of eigenpairs to compute (default: min(6, dimension))",
+    )
+    evaluate.add_argument(
+        "--which",
+        choices=("SA", "LA", "SM", "LM"),
+        default="SA",
+        help="eigenvalue selection (default: smallest algebraic)",
+    )
+    evaluate.add_argument("--sigma", type=float, help="optional shift for shift-invert selection")
+    evaluate.add_argument(
+        "--output",
+        type=Path,
+        default=Path("-"),
+        help="write the JSON report to this path; '-' writes to stdout",
+    )
+    evaluate.add_argument(
+        "--max-uncompressed-bytes",
+        type=int,
+        default=256 * 1024 * 1024,
+        help="maximum expanded archive size accepted when loading",
+    )
+
     export = commands.add_parser(
         "export",
         help="export a validated .qalc bundle to a standard matrix format",
@@ -780,6 +814,123 @@ def _inspect_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def _evaluate_command(args: argparse.Namespace) -> int:
+    """Evaluate a stored matrix or reconstruct a Wannier90 model at a new k-point."""
+    from qalc_bundle import load_model_bundle
+    from qalc_integrations import (
+        from_external_matrix,
+        reconstruct_wannier90_hr,
+        reconstruct_wannier90_tb,
+    )
+
+    imported = load_model_bundle(
+        args.bundle,
+        max_uncompressed_bytes=args.max_uncompressed_bytes,
+    )
+    provider = imported.metadata.get("provider")
+    point = _parse_k_point(args.k_point)
+    evaluation = imported
+    evaluation_mode = "stored_import_matrix"
+    position_operator = None
+
+    if point is not None:
+        if provider != "Wannier90":
+            raise ValueError(
+                "--k-point is currently supported only for reconstructable Wannier90 bundles"
+            )
+        if len(point) != 3:
+            raise ValueError("Wannier90 --k-point must contain exactly three reduced coordinates")
+        if imported.metadata.get("source_format") == "seedname_tb.dat":
+            restored_tb = reconstruct_wannier90_tb(imported)
+            matrix = restored_tb.hamiltonian.bloch_hamiltonian(point)
+            position_operator = restored_tb.position_operator_bloch(point)
+        else:
+            restored_hr = reconstruct_wannier90_hr(imported)
+            matrix = restored_hr.bloch_hamiltonian(point)
+        evaluation_mode = "reconstructed_source_model_at_k_point"
+        evaluation = from_external_matrix(
+            matrix,
+            provider=str(provider),
+            name=imported.hamiltonian.name,
+            metadata={
+                "energy_unit": imported.metadata.get("energy_unit", "eV"),
+                "basis_order": imported.metadata.get(
+                    "basis_order",
+                    imported.metadata.get("basis", "Wannier function order"),
+                ),
+                "k_point_reduced": point,
+                "source_bundle": str(args.bundle),
+                "evaluation_mode": evaluation_mode,
+            },
+        )
+
+    hamiltonian = evaluation.hamiltonian
+    dimension = hamiltonian.dimension
+    count = min(6, dimension) if args.eigenpairs is None else args.eigenpairs
+    if (
+        isinstance(count, bool)
+        or not isinstance(count, int)
+        or count < 1
+        or count > dimension
+    ):
+        raise ValueError(f"--eigenpairs must be an integer between 1 and {dimension}")
+    if args.sigma is not None and not math.isfinite(args.sigma):
+        raise ValueError("--sigma must be finite")
+
+    result = hamiltonian.eigenpairs(
+        k=count,
+        which=args.which,
+        sigma=args.sigma,
+    )
+    matrix_csr = hamiltonian.assemble(format="csr")
+    report: dict[str, Any] = {
+        "status": "evaluated",
+        "bundle": str(args.bundle),
+        "provider": provider,
+        "name": hamiltonian.name,
+        "evaluation_mode": evaluation_mode,
+        "k_point_reduced": (
+            point if point is not None else imported.metadata.get("k_point_reduced")
+        ),
+        "dimension": dimension,
+        "energy_unit": evaluation.metadata.get(
+            "energy_unit",
+            "not supplied; QALC performs no unit conversion",
+        ),
+        "basis_order": evaluation.metadata.get(
+            "basis_order",
+            evaluation.metadata.get("basis", "not supplied by the source bundle"),
+        ),
+        "generalized_eigenproblem": hamiltonian.generalized,
+        "matrix": {
+            "storage": "CSR",
+            "nonzero_entries": int(matrix_csr.nnz),
+            "hermiticity_residual": evaluation.validation.hermiticity_residual,
+        },
+        "eigensolver": {
+            "method": result.method,
+            "which": args.which,
+            "sigma": args.sigma,
+            "eigenpairs_returned": int(result.eigenvalues.size),
+            "eigenvalues": [float(value) for value in result.eigenvalues],
+            "residuals": [float(value) for value in result.residuals],
+            "orthogonality_residual": result.orthogonality_residual,
+        },
+    }
+    if position_operator is not None:
+        report["position_operator"] = {
+            "meaning": "Bloch position-operator matrices in Cartesian x, y, z components",
+            "length_unit": "Angstrom",
+            "shape": list(position_operator.shape),
+            "component_frobenius_norms": [
+                float(np.linalg.norm(component, ord="fro"))
+                for component in position_operator
+            ],
+        }
+    _write_json(report, args.output)
+    return 0
+
+
 def _staging_path(destination: Path) -> Path:
     """Create a temporary sibling path with the destination's file suffix."""
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -984,6 +1135,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _inspect_command(args)
         except Exception as exc:
             sys.stderr.write(f"QALC inspection error: {exc}\n")
+            return 2
+    if args.command == "evaluate":
+        try:
+            return _evaluate_command(args)
+        except Exception as exc:
+            sys.stderr.write(f"QALC evaluation error: {exc}\n")
             return 2
     if args.command == "export":
         try:
