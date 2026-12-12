@@ -2110,7 +2110,8 @@ def reconstruct_pythtb_model(
         model = TBModel(lattice=lattice, spinful=spinful)
         if position_diagonal is not None:
             model.assume_position_operator_diagonal = position_diagonal
-        model.set_onsite(onsite, mode="set")
+        onsite_values = onsite if spinful else np.asarray(onsite.real, dtype=np.float64)
+        model.set_onsite(onsite_values, mode="set")
 
         if hopping_count:
             for index in range(hopping_count):
