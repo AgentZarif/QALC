@@ -106,7 +106,7 @@ jobs:
           import qalc_integrations
           print("Installed-wheel imports passed")
           PY
-          python - <<'PY'
+          /tmp/qalc-wheel-smoke/bin/python - <<'PY'
           import numpy as np
           h = np.asarray([[1.0, 0.1j], [-0.1j, 2.0]], dtype=np.complex128)
           s = np.asarray([[1.0, 0.02], [0.02, 1.1]], dtype=np.float64)
@@ -117,7 +117,7 @@ jobs:
           /tmp/qalc-wheel-smoke/bin/qalc export /tmp/qalc-package-source.qalc --matrix-format scipy_sparse_npz --output /tmp/qalc-package-H.npz --overlap-output /tmp/qalc-package-S.npz
           /tmp/qalc-wheel-smoke/bin/qalc import --provider matrix --matrix-format scipy_sparse_npz --input /tmp/qalc-package-H.npz --overlap-input /tmp/qalc-package-S.npz --output /tmp/qalc-package-roundtrip.qalc
           /tmp/qalc-wheel-smoke/bin/qalc evaluate /tmp/qalc-package-roundtrip.qalc --eigenpairs 2 --output /tmp/qalc-package-after.json
-          python - <<'PY'
+          /tmp/qalc-wheel-smoke/bin/python - <<'PY'
           import json
           import numpy as np
           before = json.loads(open("/tmp/qalc-package-before.json", encoding="utf-8").read())
@@ -145,7 +145,7 @@ jobs:
           /tmp/qalc-wheel-smoke/bin/qalc export /tmp/qalc-sdist-source.qalc --matrix-format scipy_sparse_npz --output /tmp/qalc-sdist-H.npz --overlap-output /tmp/qalc-sdist-S.npz
           /tmp/qalc-wheel-smoke/bin/qalc import --provider matrix --matrix-format scipy_sparse_npz --input /tmp/qalc-sdist-H.npz --overlap-input /tmp/qalc-sdist-S.npz --output /tmp/qalc-sdist-roundtrip.qalc
           /tmp/qalc-wheel-smoke/bin/qalc evaluate /tmp/qalc-sdist-roundtrip.qalc --eigenpairs 2 --output /tmp/qalc-sdist-after.json
-          python - <<'PY'
+          /tmp/qalc-wheel-smoke/bin/python - <<'PY'
           import json
           import numpy as np
           before = json.loads(open("/tmp/qalc-sdist-before.json", encoding="utf-8").read())
