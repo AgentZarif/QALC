@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.0 development — installed distribution round-trip and TBmodels cross-validation
+
+- Extend packaging CI to exercise the installed wheel and source distribution through generalized complex H/S import, evaluation, sparse CSR export, re-import and re-evaluation; assert eigenvalues are preserved within 1e-12.
+- Add pinned TBmodels 1.4.3 cross-reader checks for silicon Wannier90 HR and spin-orbit-coupled CrI3 HR+WSVEC, comparing full complex Bloch matrices and eigenvalues at six generic k-points per model.
+- Record that both implementations read the same Wannier90 data: agreement validates interoperability, not independent DFT or experimental accuracy.
+- Harden sparse CSC archive reconstruction against duplicate-entry overflow and test valid CSC conversion and overflow rejection.
+- Main CI run 48983204035 passed all 10 jobs; each Python 3.10–3.13 suite ran 415 tests (15 skipped).
+
 ## 2.0.0 development — numeric PythTB source reconstruction
 
 - Preserve numeric PythTB onsite and hopping amplitudes, orbital pairs, lattice translations, geometry and spin layout in a versioned auxiliary-array source snapshot.
