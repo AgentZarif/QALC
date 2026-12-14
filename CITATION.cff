@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use QALC, please cite the exact release and repository state used."
+type: software
+title: "QALC — Quantum Ab-initio Lattice Calculator"
+authors:
+  - family-names: Zarif
+    given-names: Hasanul H.
+  - name: "QALC Contributors"
+repository-code: "https://github.com/AgentZarif/QALC"
+license: MIT
+keywords:
+  - computational physics
+  - quantum lattice models
+  - numerical methods
+  - scientific software
+abstract: >-
+  A research prototype for finite quantum Hamiltonians and computational
+  lattice-model investigations, with numerical-validation and reproducibility
+  work.
