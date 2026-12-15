@@ -68,6 +68,38 @@ The CI tests verify small-chain reference spectra and a 48,620-dimensional
 sector with sparse Lanczos; CI timings are not published as hardware-independent
 performance results.
 
+## Ground-state observables and entanglement
+
+The ED model accepts a normalized pure-state vector in the exact sector basis.
+It does not silently normalize arbitrary input. The API now provides:
+
+- \`spin_expectation(state, i, component)\` for local spin expectation values;
+- \`spin_correlation(state, i, j, component)\` and
+  \`spin_dot_correlation(state, i, j)\`;
+- \`spin_correlation_matrix(state, component)\`;
+- \`reduced_density_matrix(state, subsystem_sites)\`, which traces out the
+  complement and respects the requested subsystem-site ordering;
+- \`entanglement_spectrum(state, subsystem_sites)\` and
+  \`entanglement_entropy(state, subsystem_sites, base=2)\`.
+
+For fixed total \(S^z\), one-point x/y magnetizations vanish within the selected
+sector. For distinct sites, the x and y two-point correlators are equal in this
+sector because the pair-creation and pair-annihilation parts leave the sector.
+The code computes the remaining spin-exchange matrix elements exactly.
+
+The reduced density matrix is dense. Its default maximum dimension is 1024
+(\(2^{10}\)); increasing the guard is the caller's responsibility. The
+implementation groups amplitudes by traced-out environment configurations
+and does not construct a full \(2^N\)-component state vector.
+
+For a two-site antiferromagnetic singlet, the tests verify
+\(\langle S_i^\alpha S_j^\alpha\rangle=-1/4\) for each component,
+\(\langle \mathbf S_i\cdot\mathbf S_j\rangle=-3/4\), and one-site entropy
+\(S_A=\log_2 2=1\) bit. The benchmark example now prints half-chain entropy
+and nearest-neighbour spin-dot correlations alongside its resource statistics.
+These observables make matched ED/DMRG validation possible; no DMRG results are
+claimed by this package at this stage.
+
 ## Why the 14–20-site rule is not universal
 
 The Hilbert-space wall depends on local dimension and conserved quantities.

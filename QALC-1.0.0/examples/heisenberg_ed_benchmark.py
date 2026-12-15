@@ -37,6 +37,16 @@ def main() -> int:
     started = perf_counter()
     ground = model.lowest_eigenpairs(tolerance=args.tolerance)
     solve_seconds = perf_counter() - started
+    ground_state = ground.eigenvectors[:, 0]
+    half_chain = tuple(range(args.sites // 2))
+    half_chain_entropy_bits = model.entanglement_entropy(
+        ground_state,
+        half_chain,
+    )
+    nearest_neighbour_correlations = [
+        model.spin_dot_correlation(ground_state, i, i + 1)
+        for i in range(args.sites - 1)
+    ]
 
     print(
         json.dumps(
@@ -57,6 +67,9 @@ def main() -> int:
                 "ground_state_solve_seconds": solve_seconds,
                 "ground_state_energy": float(ground.eigenvalues[0]),
                 "relative_eigenpair_residual": float(ground.residuals[0]),
+                "half_chain_sites": list(half_chain),
+                "half_chain_von_neumann_entropy_bits": half_chain_entropy_bits,
+                "nearest_neighbour_spin_dot_correlations": nearest_neighbour_correlations,
                 "eigensolver": ground.method,
                 "interpretation": (
                     "Exact diagonalization in the selected fixed-Sz sector; "
