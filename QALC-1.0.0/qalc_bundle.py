@@ -80,6 +80,12 @@ def _sha256(payload: bytes) -> str:
     return sha256(payload).hexdigest()
 
 
+def _manifest_sha256(manifest: dict[str, Any]) -> str:
+    """Hash canonical manifest content while excluding its integrity block."""
+    payload = {key: value for key, value in manifest.items() if key != "integrity"}
+    return _sha256(_strict_json_bytes(payload))
+
+
 def _auxiliary_npz_bytes(array: np.ndarray) -> bytes:
     buffer = BytesIO()
     np.savez_compressed(buffer, data=np.asarray(array))
@@ -314,6 +320,7 @@ def save_model_bundle(
                 "overlap_sha256": None if overlap_bytes is None else _sha256(overlap_bytes),
             },
         }
+        manifest["integrity"]["manifest_sha256"] = _manifest_sha256(manifest)
         manifest_bytes = _strict_json_bytes(manifest)
         if len(manifest_bytes) > _MAX_MANIFEST_BYTES:
             raise BundleError("bundle manifest exceeds the 1 MiB safety limit")
@@ -448,7 +455,17 @@ def load_model_bundle(
             integrity = manifest.get("integrity")
             if not isinstance(model_info, dict) or not isinstance(metadata, dict) or not isinstance(integrity, dict):
                 raise BundleError("bundle manifest is missing model, metadata, or integrity objects")
-            if "metadata_sha256" in integrity:
+            if "manifest_sha256" in integrity:
+                manifest_digest = integrity["manifest_sha256"]
+                if not isinstance(manifest_digest, str) or not re.fullmatch(
+                    r"[0-9a-f]{64}", manifest_digest
+                ):
+                    raise BundleError("invalid manifest checksum")
+                if manifest_digest != _manifest_sha256(manifest):
+                    raise BundleError("manifest checksum mismatch")
+            elif "metadata_sha256" in integrity:
+                # Read compatibility for version-2 bundles saved before the
+                # full-manifest checksum was introduced.
                 metadata_digest = integrity["metadata_sha256"]
                 if not isinstance(metadata_digest, str) or not re.fullmatch(
                     r"[0-9a-f]{64}", metadata_digest

@@ -1,6 +1,6 @@
 # Portable QALC model bundles (QALC 2.0 development)
 
-A QALC bundle is a versioned, checksummed ZIP file with the extension `.qalc`. Version 2 stores the assembled sparse Hamiltonian, an optional overlap matrix, import metadata, source validation report, and optional typed auxiliary arrays. Newly saved bundles also include a SHA-256 digest of canonical JSON metadata; the loader verifies it before accepting provenance. For backward compatibility, version-1 bundles and earlier version-2 bundles without this digest remain readable. The loader also reads version-1 bundles. Loading reconstructs the QALC Hamiltonian and performs fresh Hermiticity and overlap positive-definiteness audits.
+A QALC bundle is a versioned, checksummed ZIP file with the extension `.qalc`. Version 2 stores the assembled sparse Hamiltonian, an optional overlap matrix, import metadata, source validation report, and optional typed auxiliary arrays. Newly saved bundles also include a SHA-256 digest of the canonical manifest content, excluding the integrity block itself. The digest covers model descriptors, provenance metadata, source validation and auxiliary-array declarations. The loader verifies it before accepting the manifest. For backward compatibility, version-1 bundles, earlier version-2 bundles with a metadata-only digest, and earlier version-2 bundles without a manifest digest remain readable. The loader also reads version-1 bundles. Loading reconstructs the QALC Hamiltonian and performs fresh Hermiticity and overlap positive-definiteness audits.
 
 ## Save and reopen an imported model
 
@@ -23,12 +23,12 @@ print(reopened.hamiltonian.eigenpairs(k=min(6, reopened.hamiltonian.dimension)).
 
 The bundle currently contains:
 
-- `manifest.json`: bundle schema version, model name/dimension, source metadata, previous validation summary, a canonical metadata SHA-256 digest, and matrix/auxiliary SHA-256 digests;
+- `manifest.json`: bundle schema version, model name/dimension, source metadata, previous validation summary, a canonical whole-manifest SHA-256 digest (excluding the integrity block), and matrix/auxiliary SHA-256 digests;
 - `hamiltonian.npz`: assembled Hamiltonian stored as SciPy CSR sparse data;
 - `overlap.npz`: optional generalized-eigenproblem overlap matrix \(S\).
 - `auxiliary/<name>.npz`: optional named numeric arrays, each checksummed and described by shape/dtype in the manifest; used by the Wannier90 TB adapter to retain position-operator components and R vectors.
 
-Core matrix member names are fixed; auxiliary array members must match the manifest's strict `auxiliary/<name>.npz` pattern. The loader rejects duplicate or undeclared members, unsupported schema versions, stale metadata or payload checksums, dimension mismatches, malformed CSR indices/pointers, invalid dtypes/shapes, non-Hermitian matrices and overlap matrices that fail positive-definiteness validation. The default expanded-size limit is 256 MiB for the outer archive, each nested payload, and the combined auxiliary-array data; the saver enforces the same limits so it cannot create a bundle that the default loader rejects solely for size.
+Core matrix member names are fixed; auxiliary array members must match the manifest's strict `auxiliary/<name>.npz` pattern. The loader rejects duplicate or undeclared members, unsupported schema versions, stale manifest or payload checksums, dimension mismatches, malformed CSR indices/pointers, invalid dtypes/shapes, non-Hermitian matrices and overlap matrices that fail positive-definiteness validation. The default expanded-size limit is 256 MiB for the outer archive, each nested payload, and the combined auxiliary-array data; the saver enforces the same limits so it cannot create a bundle that the default loader rejects solely for size.
 
 ## What is and is not preserved
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.0 development — complete manifest integrity
+
+- Strengthen the new-bundle checksum from provenance metadata alone to the canonical manifest (excluding the integrity block), covering model descriptors, provenance, source-validation metadata and auxiliary-array declarations.
+- Keep compatibility with version-1 bundles, earlier version-2 metadata-checksum bundles, and version-2 bundles predating metadata checksums.
+- Add regressions for modified provenance and modified model-name rejection.
+
+
 ## 2.0.0 development — Matrix Market integer duplicate safety
 
 - Promote Matrix Market values to QALC's complex128 numerical type before COO-to-CSR conversion, preventing duplicate integer coordinates from silently wrapping during int64 coalescing.

@@ -124,6 +124,7 @@ class BundleRoundTripTests(unittest.TestCase):
             manifest = json.loads(entries["manifest.json"])
             manifest["format_version"] = 1
             manifest.pop("auxiliary_arrays", None)
+            manifest["integrity"].pop("manifest_sha256", None)
             manifest["integrity"].pop("metadata_sha256", None)
             entries["manifest.json"] = json.dumps(manifest).encode("utf-8")
             with ZipFile(path, "w", compression=ZIP_STORED) as archive:
@@ -257,6 +258,26 @@ class BundleRoundTripTests(unittest.TestCase):
         self.assertTrue(loaded.validation.valid)
 
 
+    def test_loader_remains_compatible_with_version_two_metadata_checksum(self) -> None:
+        imported = _imported_with_overlap()
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "metadata_checksum_v2.qalc"
+            save_model_bundle(imported, path)
+            with ZipFile(path, "r") as archive:
+                manifest = json.loads(archive.read("manifest.json"))
+            manifest["integrity"].pop("manifest_sha256", None)
+            canonical_metadata = json.dumps(
+                imported.metadata,
+                ensure_ascii=False,
+                allow_nan=False,
+                sort_keys=True,
+                separators=(",", ":"),
+            ).encode("utf-8")
+            manifest["integrity"]["metadata_sha256"] = sha256(canonical_metadata).hexdigest()
+            _replace_bundle_manifest(path, json.dumps(manifest).encode("utf-8"))
+            loaded = load_model_bundle(path)
+        self.assertEqual(loaded.metadata, imported.metadata)
+
     def test_loader_remains_compatible_with_legacy_version_two_without_metadata_checksum(self) -> None:
         original = _imported_with_overlap()
         with tempfile.TemporaryDirectory() as temporary:
@@ -264,6 +285,7 @@ class BundleRoundTripTests(unittest.TestCase):
             save_model_bundle(original, path)
             with ZipFile(path, "r") as archive:
                 manifest = json.loads(archive.read("manifest.json"))
+            manifest["integrity"].pop("manifest_sha256", None)
             manifest["integrity"].pop("metadata_sha256", None)
             _replace_bundle_manifest(path, json.dumps(manifest).encode("utf-8"))
             loaded = load_model_bundle(path)
@@ -273,17 +295,17 @@ class BundleRoundTripTests(unittest.TestCase):
             original.hamiltonian.assemble(format="dense"),
         )
 
-    def test_bundle_records_canonical_metadata_checksum(self) -> None:
+    def test_bundle_records_canonical_manifest_checksum(self) -> None:
         imported = _imported_with_overlap()
         with tempfile.TemporaryDirectory() as temporary:
-            path = Path(temporary) / "metadata_checksum.qalc"
+            path = Path(temporary) / "manifest_checksum.qalc"
             save_model_bundle(imported, path)
             with ZipFile(path, "r") as archive:
                 manifest = json.loads(archive.read("manifest.json"))
-        digest = manifest["integrity"]["metadata_sha256"]
+        digest = manifest["integrity"]["manifest_sha256"]
         self.assertRegex(digest, r"^[0-9a-f]{64}$")
 
-    def test_loader_rejects_modified_metadata_with_stale_checksum(self) -> None:
+    def test_loader_rejects_modified_metadata_with_stale_manifest_checksum(self) -> None:
         imported = _imported_with_overlap()
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "modified_metadata.qalc"
@@ -292,7 +314,19 @@ class BundleRoundTripTests(unittest.TestCase):
                 manifest = json.loads(archive.read("manifest.json"))
             manifest["metadata"]["provider"] = "silently modified provider"
             _replace_bundle_manifest(path, json.dumps(manifest).encode("utf-8"))
-            with self.assertRaisesRegex(BundleError, "metadata checksum mismatch"):
+            with self.assertRaisesRegex(BundleError, "manifest checksum mismatch"):
+                load_model_bundle(path)
+
+    def test_loader_rejects_modified_model_name_with_stale_manifest_checksum(self) -> None:
+        imported = _imported_with_overlap()
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "modified_model_name.qalc"
+            save_model_bundle(imported, path)
+            with ZipFile(path, "r") as archive:
+                manifest = json.loads(archive.read("manifest.json"))
+            manifest["model"]["name"] = "silently renamed model"
+            _replace_bundle_manifest(path, json.dumps(manifest).encode("utf-8"))
+            with self.assertRaisesRegex(BundleError, "manifest checksum mismatch"):
                 load_model_bundle(path)
 
 
