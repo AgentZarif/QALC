@@ -150,6 +150,54 @@ class SpinSectorBasis:
             raise ManyBodyError("state does not belong to this fixed-Sz sector") from exc
 
 
+def _normalized_state_vector(state: Any, dimension: int) -> np.ndarray:
+    """Validate a pure state without silently renormalizing caller input."""
+    try:
+        vector = np.asarray(state, dtype=np.complex128)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ManyBodyError("state must be a finite numeric vector") from exc
+    if vector.shape != (dimension,):
+        raise ManyBodyError(
+            f"state must have shape ({dimension},), got {vector.shape}"
+        )
+    if not np.all(np.isfinite(vector.real)) or not np.all(np.isfinite(vector.imag)):
+        raise ManyBodyError("state must contain only finite amplitudes")
+    norm = float(np.vdot(vector, vector).real)
+    if not math.isfinite(norm) or not math.isclose(
+        norm, 1.0, rel_tol=1.0e-8, abs_tol=1.0e-10
+    ):
+        raise ManyBodyError(
+            f"state must be normalized (squared norm is {norm:.12g}); "
+            "QALC does not silently renormalize states"
+        )
+    return vector
+
+
+def _subsystem_sites(n_sites: int, sites: Any) -> tuple[int, ...]:
+    """Validate and preserve the requested subsystem site ordering."""
+    if isinstance(sites, (str, bytes)):
+        raise ManyBodyError("subsystem_sites must be a sequence of site indices")
+    try:
+        values = tuple(sites)
+    except TypeError as exc:
+        raise ManyBodyError(
+            "subsystem_sites must be a sequence of site indices"
+        ) from exc
+    clean: list[int] = []
+    for value in values:
+        if isinstance(value, (bool, np.bool_)) or not isinstance(
+            value, (int, np.integer)
+        ):
+            raise ManyBodyError("subsystem site indices must be integers")
+        index = int(value)
+        if index < 0 or index >= n_sites:
+            raise ManyBodyError("subsystem site index is outside the chain")
+        if index in clean:
+            raise ManyBodyError("subsystem site indices must be unique")
+        clean.append(index)
+    return tuple(clean)
+
+
 class HeisenbergChainED:
     r"""Build the spin-1/2 XXZ chain in one fixed-Sz sector.
 
@@ -288,6 +336,209 @@ class HeisenbergChainED:
     def dense_matrix_bytes(self) -> int:
         """Bytes required for a dense complex128 copy of the sector matrix."""
         return int(self.dimension) * int(self.dimension) * np.dtype(np.complex128).itemsize
+
+    def spin_expectation(
+        self,
+        state: Any,
+        site: int,
+        component: str = "z",
+    ) -> float:
+        """Return <S^component_site> for a normalized fixed-Sz pure state.
+
+        The x and y expectations vanish identically inside a fixed-total-Sz
+        sector because these single-spin operators leave that sector.
+        """
+        site_index = _integer(site, "site", minimum=0)
+        if site_index >= self.n_sites:
+            raise ManyBodyError("site is outside the chain")
+        if component not in {"x", "y", "z"}:
+            raise ManyBodyError("component must be one of 'x', 'y', or 'z'")
+        vector = _normalized_state_vector(state, self.dimension)
+        if component in {"x", "y"}:
+            return 0.0
+        probabilities = np.abs(vector) ** 2
+        magnetization = 0.0
+        for index, raw_state in enumerate(self.basis._states):
+            spin_z = 0.5 if (int(raw_state) >> site_index) & 1 else -0.5
+            magnetization += float(probabilities[index]) * spin_z
+        return float(magnetization)
+
+    def spin_correlation(
+        self,
+        state: Any,
+        site_i: int,
+        site_j: int,
+        component: str = "z",
+    ) -> float:
+        """Return <S_i^component S_j^component> in the fixed-Sz sector.
+
+        For distinct sites, the x- and y-correlators have identical matrix
+        elements within a fixed-Sz sector: pair-creation/annihilation terms
+        leave the sector and the spin-exchange terms each contribute 1/4.
+        """
+        i = _integer(site_i, "site_i", minimum=0)
+        j = _integer(site_j, "site_j", minimum=0)
+        if i >= self.n_sites or j >= self.n_sites:
+            raise ManyBodyError("correlation site is outside the chain")
+        if component not in {"x", "y", "z"}:
+            raise ManyBodyError("component must be one of 'x', 'y', or 'z'")
+        vector = _normalized_state_vector(state, self.dimension)
+        if i == j:
+            return 0.25
+        if component == "z":
+            probabilities = np.abs(vector) ** 2
+            result = 0.0
+            for index, raw_state in enumerate(self.basis._states):
+                state_bits = int(raw_state)
+                spin_i = 0.5 if (state_bits >> i) & 1 else -0.5
+                spin_j = 0.5 if (state_bits >> j) & 1 else -0.5
+                result += float(probabilities[index]) * spin_i * spin_j
+            return float(result)
+
+        flip_mask = (1 << i) | (1 << j)
+        result = 0.0j
+        for row, raw_state in enumerate(self.basis._states):
+            state_bits = int(raw_state)
+            if ((state_bits >> i) & 1) == ((state_bits >> j) & 1):
+                continue
+            column = self.basis._state_to_index[state_bits ^ flip_mask]
+            result += 0.25 * np.conjugate(vector[row]) * vector[column]
+        return float(result.real)
+
+    def spin_dot_correlation(
+        self,
+        state: Any,
+        site_i: int,
+        site_j: int,
+    ) -> float:
+        """Return <S_i · S_j> using the fixed-Sz identity xx = yy."""
+        xx = self.spin_correlation(state, site_i, site_j, "x")
+        zz = self.spin_correlation(state, site_i, site_j, "z")
+        return float(2.0 * xx + zz)
+
+    def spin_correlation_matrix(
+        self,
+        state: Any,
+        component: str = "z",
+    ) -> np.ndarray:
+        """Return the symmetric site-by-site correlation matrix."""
+        vector = _normalized_state_vector(state, self.dimension)
+        result = np.empty((self.n_sites, self.n_sites), dtype=np.float64)
+        for i in range(self.n_sites):
+            for j in range(i, self.n_sites):
+                value = self.spin_correlation(vector, i, j, component)
+                result[i, j] = value
+                result[j, i] = value
+        return result
+
+    def reduced_density_matrix(
+        self,
+        state: Any,
+        subsystem_sites: Any,
+        *,
+        max_subsystem_dimension: int = 1024,
+    ) -> np.ndarray:
+        """Return rho_A after tracing out all sites outside subsystem A.
+
+        The subsystem basis follows the order of subsystem_sites, with its
+        first listed site stored in bit zero. The density matrix is dense and
+        guarded by max_subsystem_dimension. Construction groups amplitudes by
+        environment bit pattern, so it does not allocate a full 2**N state
+        vector for this symmetry-restricted basis.
+        """
+        sites = _subsystem_sites(self.n_sites, subsystem_sites)
+        maximum = _integer(
+            max_subsystem_dimension,
+            "max_subsystem_dimension",
+        )
+        dimension = 1 << len(sites)
+        if dimension > maximum:
+            raise ManyBodyError(
+                f"subsystem dimension {dimension:,} exceeds "
+                f"max_subsystem_dimension={maximum:,}"
+            )
+        vector = _normalized_state_vector(state, self.dimension)
+        selected = set(sites)
+        complement = tuple(
+            site for site in range(self.n_sites) if site not in selected
+        )
+        groups: dict[int, list[tuple[int, complex]]] = {}
+        for basis_index, raw_state in enumerate(self.basis._states):
+            state_bits = int(raw_state)
+            subsystem_index = sum(
+                ((state_bits >> site) & 1) << position
+                for position, site in enumerate(sites)
+            )
+            environment_index = sum(
+                ((state_bits >> site) & 1) << position
+                for position, site in enumerate(complement)
+            )
+            groups.setdefault(environment_index, []).append(
+                (subsystem_index, complex(vector[basis_index]))
+            )
+
+        density = np.zeros((dimension, dimension), dtype=np.complex128)
+        for amplitudes in groups.values():
+            indices = np.fromiter(
+                (item[0] for item in amplitudes),
+                dtype=np.int64,
+                count=len(amplitudes),
+            )
+            values = np.fromiter(
+                (item[1] for item in amplitudes),
+                dtype=np.complex128,
+                count=len(amplitudes),
+            )
+            density[np.ix_(indices, indices)] += np.outer(
+                values,
+                values.conjugate(),
+            )
+        density = 0.5 * (density + density.conjugate().T)
+        trace = float(np.trace(density).real)
+        if not math.isclose(trace, 1.0, rel_tol=1.0e-8, abs_tol=1.0e-10):
+            raise ManyBodyError(
+                f"reduced density matrix trace is {trace:.12g}, expected 1"
+            )
+        return density
+
+    def entanglement_spectrum(
+        self,
+        state: Any,
+        subsystem_sites: Any,
+        *,
+        max_subsystem_dimension: int = 1024,
+    ) -> np.ndarray:
+        """Return reduced-density-matrix eigenvalues in descending order."""
+        density = self.reduced_density_matrix(
+            state,
+            subsystem_sites,
+            max_subsystem_dimension=max_subsystem_dimension,
+        )
+        values = np.linalg.eigvalsh(density)
+        values = np.clip(values, 0.0, 1.0)
+        return np.asarray(values[::-1], dtype=np.float64)
+
+    def entanglement_entropy(
+        self,
+        state: Any,
+        subsystem_sites: Any,
+        *,
+        base: float = 2.0,
+        max_subsystem_dimension: int = 1024,
+    ) -> float:
+        """Return von Neumann entropy S_A = -Tr(rho_A log_base rho_A)."""
+        logarithm_base = _finite_real(base, "base")
+        if logarithm_base <= 0.0 or math.isclose(logarithm_base, 1.0):
+            raise ManyBodyError("entropy logarithm base must be positive and not 1")
+        spectrum = self.entanglement_spectrum(
+            state,
+            subsystem_sites,
+            max_subsystem_dimension=max_subsystem_dimension,
+        )
+        positive = spectrum[spectrum > 0.0]
+        if positive.size == 0:
+            return 0.0
+        return float(-np.sum(positive * np.log(positive)) / math.log(logarithm_base))
 
     def lowest_eigenpairs(
         self,
