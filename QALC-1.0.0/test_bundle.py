@@ -124,6 +124,7 @@ class BundleRoundTripTests(unittest.TestCase):
             manifest = json.loads(entries["manifest.json"])
             manifest["format_version"] = 1
             manifest.pop("auxiliary_arrays", None)
+            manifest["integrity"].pop("metadata_sha256", None)
             entries["manifest.json"] = json.dumps(manifest).encode("utf-8")
             with ZipFile(path, "w", compression=ZIP_STORED) as archive:
                 for name, payload in entries.items():
@@ -254,6 +255,45 @@ class BundleRoundTripTests(unittest.TestCase):
             save_model_bundle(imported, path, overwrite=True)
             loaded = load_model_bundle(path)
         self.assertTrue(loaded.validation.valid)
+
+
+    def test_loader_remains_compatible_with_legacy_version_two_without_metadata_checksum(self) -> None:
+        original = _imported_with_overlap()
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "legacy_v2.qalc"
+            save_model_bundle(original, path)
+            with ZipFile(path, "r") as archive:
+                manifest = json.loads(archive.read("manifest.json"))
+            manifest["integrity"].pop("metadata_sha256", None)
+            _replace_bundle_manifest(path, json.dumps(manifest).encode("utf-8"))
+            loaded = load_model_bundle(path)
+        self.assertEqual(loaded.metadata, original.metadata)
+        np.testing.assert_allclose(
+            loaded.hamiltonian.assemble(format="dense"),
+            original.hamiltonian.assemble(format="dense"),
+        )
+
+    def test_bundle_records_canonical_metadata_checksum(self) -> None:
+        imported = _imported_with_overlap()
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "metadata_checksum.qalc"
+            save_model_bundle(imported, path)
+            with ZipFile(path, "r") as archive:
+                manifest = json.loads(archive.read("manifest.json"))
+        digest = manifest["integrity"]["metadata_sha256"]
+        self.assertRegex(digest, r"^[0-9a-f]{64}$")
+
+    def test_loader_rejects_modified_metadata_with_stale_checksum(self) -> None:
+        imported = _imported_with_overlap()
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "modified_metadata.qalc"
+            save_model_bundle(imported, path)
+            with ZipFile(path, "r") as archive:
+                manifest = json.loads(archive.read("manifest.json"))
+            manifest["metadata"]["provider"] = "silently modified provider"
+            _replace_bundle_manifest(path, json.dumps(manifest).encode("utf-8"))
+            with self.assertRaisesRegex(BundleError, "metadata checksum mismatch"):
+                load_model_bundle(path)
 
 
 class BundleRejectionTests(unittest.TestCase):

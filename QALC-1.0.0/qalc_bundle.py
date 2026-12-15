@@ -294,6 +294,7 @@ def save_model_bundle(
                     f"the default {DEFAULT_MAX_UNCOMPRESSED_BYTES}-byte nested-payload limit"
                 )
 
+        metadata_bytes = _strict_json_bytes(dict(imported.metadata))
         manifest: dict[str, Any] = {
             "format": BUNDLE_FORMAT,
             "format_version": BUNDLE_FORMAT_VERSION,
@@ -308,6 +309,7 @@ def save_model_bundle(
             "auxiliary_arrays": auxiliary_specs,
             "source_validation": validation.to_dict(),
             "integrity": {
+                "metadata_sha256": _sha256(metadata_bytes),
                 "hamiltonian_sha256": _sha256(matrix_bytes),
                 "overlap_sha256": None if overlap_bytes is None else _sha256(overlap_bytes),
             },
@@ -446,6 +448,15 @@ def load_model_bundle(
             integrity = manifest.get("integrity")
             if not isinstance(model_info, dict) or not isinstance(metadata, dict) or not isinstance(integrity, dict):
                 raise BundleError("bundle manifest is missing model, metadata, or integrity objects")
+            if "metadata_sha256" in integrity:
+                metadata_digest = integrity["metadata_sha256"]
+                if not isinstance(metadata_digest, str) or not re.fullmatch(
+                    r"[0-9a-f]{64}", metadata_digest
+                ):
+                    raise BundleError("invalid metadata checksum")
+                if metadata_digest != _sha256(_strict_json_bytes(metadata)):
+                    raise BundleError("metadata checksum mismatch")
+
             auxiliary_manifest = manifest.get(
                 "auxiliary_arrays",
                 {} if format_version == 1 else None,

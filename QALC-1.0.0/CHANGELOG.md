@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.0 development — provenance integrity and platform portability
+
+- Add a canonical SHA-256 checksum for JSON provenance metadata in newly saved `.qalc` bundles; reject stale or malformed metadata digests before accepting provenance.
+- Preserve compatibility with version-1 bundles and earlier version-2 bundles that predate the metadata digest.
+- Add Windows and macOS CI coverage for Hamiltonian operations, external adapters, bundle persistence and CLI workflows; both portability jobs passed in run 49467155229.
+- Record that the portability checks cover core runtime paths, while the full optional-provider reference suite remains Ubuntu-hosted.
+
+
 ## 2.0.0 development — installed distribution round-trip and TBmodels cross-validation
 
 - Extend packaging CI to exercise the installed wheel and source distribution through generalized complex H/S import, evaluation, sparse CSR export, re-import and re-evaluation; assert eigenvalues are preserved within 1e-12.
