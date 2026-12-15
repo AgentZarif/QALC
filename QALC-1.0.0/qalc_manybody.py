@@ -337,6 +337,65 @@ class HeisenbergChainED:
         """Bytes required for a dense complex128 copy of the sector matrix."""
         return int(self.dimension) * int(self.dimension) * np.dtype(np.complex128).itemsize
 
+    def energy_expectation(self, state: Any) -> float:
+        """Return the real expectation value <psi|H|psi> in this sector."""
+        vector = _normalized_state_vector(state, self.dimension)
+        action = self.hamiltonian.assemble(format="csr") @ vector
+        expectation = np.vdot(vector, action)
+        scale = max(1.0, abs(float(expectation.real)))
+        if abs(float(expectation.imag)) > 1.0e-10 * scale:
+            raise ManyBodyError(
+                "energy expectation has a significant imaginary component"
+            )
+        return float(expectation.real)
+
+    def energy_variance(self, state: Any) -> float:
+        """Return <H^2> - <H>^2, a nonnegative eigenstate-convergence metric."""
+        vector = _normalized_state_vector(state, self.dimension)
+        action = self.hamiltonian.assemble(format="csr") @ vector
+        expectation = np.vdot(vector, action)
+        if abs(float(expectation.imag)) > 1.0e-10 * max(
+            1.0, abs(float(expectation.real))
+        ):
+            raise ManyBodyError(
+                "energy expectation has a significant imaginary component"
+            )
+        second_moment = float(np.vdot(action, action).real)
+        variance = second_moment - float(expectation.real) ** 2
+        scale = max(1.0, abs(second_moment), float(expectation.real) ** 2)
+        if variance < -1.0e-10 * scale:
+            raise ManyBodyError(
+                f"computed energy variance is significantly negative ({variance:.12g})"
+            )
+        return float(max(0.0, variance))
+
+    def entanglement_profile(
+        self,
+        state: Any,
+        *,
+        max_subsystem_dimension: int = 1024,
+    ) -> np.ndarray:
+        """Return all contiguous open-chain bipartition entropies in bits.
+
+        For each cut, the smaller side is used to construct the reduced
+        density matrix; the entropy is identical for a pure state and its
+        complement. The output has N-1 entries for cuts after sites 0..N-2.
+        """
+        vector = _normalized_state_vector(state, self.dimension)
+        profile = np.empty(max(0, self.n_sites - 1), dtype=np.float64)
+        for cut in range(1, self.n_sites):
+            if cut <= self.n_sites - cut:
+                subsystem = tuple(range(cut))
+            else:
+                subsystem = tuple(range(cut, self.n_sites))
+            profile[cut - 1] = self.entanglement_entropy(
+                vector,
+                subsystem,
+                base=2.0,
+                max_subsystem_dimension=max_subsystem_dimension,
+            )
+        return profile
+
     def spin_expectation(
         self,
         state: Any,
