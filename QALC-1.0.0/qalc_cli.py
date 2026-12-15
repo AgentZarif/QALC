@@ -573,7 +573,27 @@ def _load_matrix_market_file(
     try:
         from scipy import io as scipy_io
         from scipy import sparse as scipy_sparse
-        matrix = scipy_io.mmread(path)
+        if banner[3] == "integer":
+            # SciPy releases differ in when Matrix Market duplicate coordinates
+            # are coalesced. Older mmread versions can sum them in int64 before
+            # returning a COO matrix, silently wrapping large integer sums.
+            # Change only the numeric field declaration in a temporary stream
+            # so all versions parse and coalesce in float64/complex128 space.
+            with tempfile.TemporaryFile(mode="w+b") as normalized:
+                with path.open("rb") as source:
+                    source.readline()
+                    normalized.write(
+                        f"%%MatrixMarket matrix coordinate real {banner[4]}\n".encode("ascii")
+                    )
+                    while True:
+                        chunk = source.read(1024 * 1024)
+                        if not chunk:
+                            break
+                        normalized.write(chunk)
+                normalized.seek(0)
+                matrix = scipy_io.mmread(normalized)
+        else:
+            matrix = scipy_io.mmread(path)
     except (OSError, ValueError, TypeError, OverflowError) as exc:
         raise ValueError(f"could not parse Matrix Market input {path}: {exc}") from exc
     if not scipy_sparse.issparse(matrix):

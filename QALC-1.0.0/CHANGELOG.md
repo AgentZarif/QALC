@@ -15,8 +15,8 @@
 
 ## 2.0.0 development — Matrix Market integer duplicate safety
 
-- Promote Matrix Market values to QALC's complex128 numerical type before COO-to-CSR conversion, preventing duplicate integer coordinates from silently wrapping during int64 coalescing.
-- Reject non-finite results after duplicate coalescing and add a regression for a duplicate integer coordinate summing to 2**63.
+- Normalize integer Matrix Market input to a real-valued parse stream before calling SciPy, because older SciPy releases coalesce duplicate COO coordinates in int64 during `mmread` itself. The source file is left unchanged and large files are copied to a temporary stream in bounded chunks.
+- Promote values to QALC's complex128 numerical type before CSR conversion, reject non-finite duplicate sums, and test a duplicate integer coordinate summing to 2**63 across both current and minimum SciPy versions.
 
 
 ## 2.0.0 development — provenance integrity and platform portability
