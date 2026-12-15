@@ -47,6 +47,8 @@ def main() -> int:
         model.spin_dot_correlation(ground_state, i, i + 1)
         for i in range(args.sites - 1)
     ]
+    entanglement_profile = model.entanglement_profile(ground_state)
+    energy_variance = model.energy_variance(ground_state)
 
     print(
         json.dumps(
@@ -67,8 +69,10 @@ def main() -> int:
                 "ground_state_solve_seconds": solve_seconds,
                 "ground_state_energy": float(ground.eigenvalues[0]),
                 "relative_eigenpair_residual": float(ground.residuals[0]),
+                "energy_variance": energy_variance,
                 "half_chain_sites": list(half_chain),
                 "half_chain_von_neumann_entropy_bits": half_chain_entropy_bits,
+                "contiguous_bipartition_entanglement_profile_bits": entanglement_profile.tolist(),
                 "nearest_neighbour_spin_dot_correlations": nearest_neighbour_correlations,
                 "eigensolver": ground.method,
                 "interpretation": (

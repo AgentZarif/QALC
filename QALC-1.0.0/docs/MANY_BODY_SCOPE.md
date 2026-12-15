@@ -82,6 +82,20 @@ It does not silently normalize arbitrary input. The API now provides:
 - \`entanglement_spectrum(state, subsystem_sites)\` and
   \`entanglement_entropy(state, subsystem_sites, base=2)\`.
 
+The API also provides `energy_expectation(state)` and
+`energy_variance(state)` for energy and eigenstate-convergence checks, plus
+`entanglement_profile(state)` for entropy across every contiguous open-chain
+cut. The energy variance is evaluated as
+`<H^2> - <H>^2 = ||H|psi>||^2 - <H>^2`. It is zero for an exact eigenstate
+up to floating-point error and positive for a generic superposition of
+eigenstates. It is useful when checking convergence of approximate variational
+states, but does not replace energy and observable comparisons.
+
+For a pure state, each cut's entropy can be calculated from the smaller side,
+using equality of the two complementary entropies. The benchmark example now
+prints energy variance, the full contiguous-cut entropy profile, half-chain
+entropy, and nearest-neighbour spin-dot correlations.
+
 For fixed total \(S^z\), one-point x/y magnetizations vanish within the selected
 sector. For distinct sites, the x and y two-point correlators are equal in this
 sector because the pair-creation and pair-annihilation parts leave the sector.
