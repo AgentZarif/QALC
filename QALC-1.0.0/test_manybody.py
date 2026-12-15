@@ -238,5 +238,38 @@ class ManyBodyObservableTests(unittest.TestCase):
         )
 
 
+class ManyBodyConvergenceDiagnosticTests(unittest.TestCase):
+    def test_singlet_has_exact_energy_and_zero_variance(self) -> None:
+        model = HeisenbergChainED(2, n_up=1)
+        ground = model.lowest_eigenpairs(k=2).eigenvectors[:, 0]
+        self.assertAlmostEqual(model.energy_expectation(ground), -0.75, places=12)
+        self.assertLess(model.energy_variance(ground), 1e-12)
+
+    def test_non_eigenstate_has_positive_energy_variance(self) -> None:
+        model = HeisenbergChainED(2, n_up=1)
+        basis_state = np.asarray([1.0 + 0.0j, 0.0 + 0.0j])
+        self.assertAlmostEqual(model.energy_expectation(basis_state), -0.25, places=12)
+        self.assertAlmostEqual(model.energy_variance(basis_state), 0.25, places=12)
+
+    def test_entanglement_profile_uses_pure_state_complement_symmetry(self) -> None:
+        model = HeisenbergChainED(6, n_up=3)
+        ground = model.lowest_eigenpairs().eigenvectors[:, 0]
+        profile = model.entanglement_profile(ground)
+        self.assertEqual(profile.shape, (5,))
+        np.testing.assert_allclose(profile, profile[::-1], atol=1e-10)
+        self.assertAlmostEqual(
+            profile[2],
+            model.entanglement_entropy(ground, [0, 1, 2]),
+            places=12,
+        )
+
+    def test_convergence_diagnostics_reject_unnormalized_state(self) -> None:
+        model = HeisenbergChainED(2, n_up=1)
+        with self.assertRaisesRegex(ManyBodyError, "normalized"):
+            model.energy_expectation([2.0, 0.0])
+        with self.assertRaisesRegex(ManyBodyError, "normalized"):
+            model.energy_variance([2.0, 0.0])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
