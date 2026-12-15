@@ -1,0 +1,141 @@
+# Many-body exact diagonalization: scope and next steps
+
+## Why this is a separate layer
+
+QALC's existing SiteBasis describes one-particle states (site × orbital/spin
+labels). It is not the tensor product of local spin or occupation states.
+Similarly, the generic sparse Hamiltonian can hold any finite matrix, but it
+does not by itself construct a many-body Fock basis, apply creation/annihilation
+operators, or store a tensor-network state.
+
+The new qalc_manybody.py module is an intentionally narrow first many-body
+step. It implements spin-1/2 nearest-neighbour XXZ chains in a fixed total
+magnetization sector. It is separate from the one-particle basis and returns a
+validated sparse QALC Hamiltonian, so QALC's existing sparse Lanczos solver
+can be reused without conflating the two basis concepts.
+
+## Implemented model
+
+For local spin operators with \(\hbar=1\),
+
+\[
+H = \sum_{\langle i,j\rangle}
+\left[J_{xy}(S_i^xS_j^x+S_i^yS_j^y)+J_zS_i^zS_j^z\right]
++h_z\sum_iS_i^z.
+\]
+
+The basis fixes \(N_\uparrow\), with each bit representing one up spin.
+Therefore,
+
+\[
+\dim\mathcal H_{N_\uparrow}=\binom{N}{N_\uparrow},
+\qquad
+S^z_{\mathrm{tot}}=N_\uparrow-\frac{N}{2}.
+\]
+
+The exchange convention gives an off-diagonal spin-swap matrix element
+\(J_{xy}/2\) and a diagonal bond contribution \(J_z/4\) for parallel spins
+or \(-J_z/4\) for antiparallel spins. The uniform longitudinal field is
+constant within a fixed-\(S^z\) sector.
+
+Open chains are the default. Periodic chains add one closing bond and require
+at least three sites so that the graph does not contain ambiguous duplicate
+bonds. The default sector is the one nearest to zero magnetization.
+
+## Resource guards and benchmark output
+
+The default maximum basis dimension is 250,000 states. This is a deliberate
+safety guard, not a universal exact-diagonalization limit. Users can raise it
+explicitly after checking available memory. The builder reports:
+
+- the exact sector dimension and number of nonzero matrix elements;
+- the actual CSR data/index/row-pointer array bytes;
+- the size of a hypothetical dense complex128 matrix;
+- model-build and eigensolver wall times;
+- the ground-state energy and normalized eigenpair residual.
+
+The CSR byte count is only matrix-array storage. It does not include Python's
+basis lookup dictionary, Lanczos work vectors, sparse-factorization workspace,
+allocator overhead, or process peak RSS. Do not label it as total memory use.
+
+Run a reproducible example from the project directory:
+
+    python -m examples.heisenberg_ed_benchmark --sites 18 --n-up 9
+
+The same command can be used with several sizes and sectors to measure how
+the actual runtime and CSR storage scale on the machine performing the run.
+The CI tests verify small-chain reference spectra and a 48,620-dimensional
+sector with sparse Lanczos; CI timings are not published as hardware-independent
+performance results.
+
+## Why the 14–20-site rule is not universal
+
+The Hilbert-space wall depends on local dimension and conserved quantities.
+For a spin-1/2 Heisenberg chain in a fixed-\(S^z\) sector, the dimension is
+\(\binom{N}{N_\uparrow}\). For the spin-conserving Hubbard model in a sector
+with fixed \(N_\uparrow,N_\downarrow\), it is
+\(\binom{N}{N_\uparrow}\binom{N}{N_\downarrow}\). At half filling, a 14-site
+Hubbard sector with seven up and seven down electrons has 11,778,624 states,
+whereas the 20-site balanced Heisenberg sector has 184,756 states. Sparse
+matrix structure, nonzero count, symmetries, requested observables, and
+available memory also matter. Site count alone is therefore an inadequate
+benchmark specification.
+
+The helper hubbard_sector_dimension currently reports this combinatorial
+dimension only. It does not construct or solve a Hubbard Hamiltonian.
+
+## Relationship to MPS, DMRG, and PEPS
+
+Exact diagonalization (ED) is a valuable reference for small systems: it gives
+the full spectrum when requested and numerically controlled low eigenpairs,
+and it can validate approximate methods on matched finite models. It does not
+remain efficient as the relevant many-body sector grows exponentially.
+
+Matrix product states (MPS) provide a compressed representation particularly
+effective for many one-dimensional low-energy states. DMRG is commonly
+understood as a variational optimization within the MPS family. The area-law
+picture explains why modest bond dimensions can work well for many gapped
+one-dimensional ground states; critical systems can have logarithmic
+corrections, and highly entangled excited states or real-time dynamics can
+require rapidly growing bond dimensions. Area-law behaviour is a useful guide,
+not a guarantee that any calculation is cheap or accurate.
+
+PEPS is a natural tensor-network family for two-dimensional lattices, but its
+contraction and optimization are substantially more demanding than the
+one-dimensional MPS/DMRG workflow. A 4 x L cylinder represented as a
+snake-ordered MPS is a useful later comparison, but its entanglement cost
+grows with cylinder width. It should not be presented as a PEPS calculation.
+
+## Benchmark plan
+
+A defensible ED-versus-DMRG benchmark should use identical Hamiltonian
+conventions, coupling values, boundaries, and quantum-number sectors.
+
+1. Start with the isotropic spin-1/2 Heisenberg chain, Jxy=Jz=1, open
+   boundaries, and the lowest-energy state in the same total-Sz sector.
+2. Compare ground-state energy per site, energy variance or residual,
+   selected spin correlations, convergence against DMRG bond dimension and
+   discarded weight, wall time, and measured peak memory.
+3. Use ED only where the selected sector remains manageable. Increase chain
+   length and DMRG bond dimension separately; report the hardware and software
+   versions so timing comparisons are interpretable.
+4. Only after the 1D comparison is validated, add the 1D Hubbard chain with
+   fermionic sign tests, then move to a narrow 2D cylinder. Treat PEPS as a
+   separate backend with separate contraction and convergence diagnostics.
+
+QALC currently implements the spin-chain ED reference only. There is no MPS,
+DMRG, PEPS, Hubbard solver, or ED-versus-DMRG performance result in the
+repository yet. Those are future engineering tasks, not existing capabilities.
+
+## References
+
+- U. Schollwöck, "The density-matrix renormalization group in the age of
+  matrix product states," Annals of Physics 326 (2011), 96–192,
+  doi:10.1016/j.aop.2010.09.012.
+- M. C. Bañuls, "Tensor Network Algorithms: a Route Map," Annual Review of
+  Condensed Matter Physics 14 (2023), 173–197,
+  doi:10.1146/annurev-conmatphys-040721-022705.
+- M. Innerberger et al., "Electron-light interaction in nonequilibrium: exact
+  diagonalization for time-dependent Hubbard Hamiltonians," Computer Physics
+  Communications 252 (2020), 107055,
+  doi:10.1016/j.cpc.2020.107055.

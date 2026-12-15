@@ -23,6 +23,7 @@ import test_stage6
 import test_surface_topology
 import test_hamiltonian
 import test_modeling
+import test_manybody
 import test_basis
 import test_physics
 import test_symmetry
@@ -246,6 +247,7 @@ def _build_unified_suite() -> unittest.TestSuite:
         test_surface_topology,
         test_hamiltonian,
         test_modeling,
+        test_manybody,
         test_basis,
         test_physics,
         test_symmetry,

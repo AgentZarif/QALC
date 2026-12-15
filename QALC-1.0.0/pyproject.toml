@@ -51,6 +51,7 @@ py-modules = [
   "qalc_integrations",
   "qalc_bundle",
   "qalc_modeling",
+  "qalc_manybody",
   "qalc_basis",
   "qalc_physics",
   "qalc_symmetry",
