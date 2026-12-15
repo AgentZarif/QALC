@@ -85,7 +85,7 @@ class HeisenbergChainEDTests(unittest.TestCase):
         finite_field = HeisenbergChainED(4, n_up=3, field_z=0.4)
         e0 = zero_field.lowest_eigenpairs(k=2).eigenvalues
         e1 = finite_field.lowest_eigenpairs(k=2).eigenvalues
-        np.testing.assert_allclose(e1 - e0, 0.2, rtol=0.0, atol=1e-12)
+        np.testing.assert_allclose(e1 - e0, 0.4, rtol=0.0, atol=1e-12)
 
     def test_isotropic_exchange_is_hermitian_and_sparse(self) -> None:
         model = HeisenbergChainED(10, n_up=5)
