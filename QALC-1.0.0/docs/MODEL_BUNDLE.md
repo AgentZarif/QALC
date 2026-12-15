@@ -1,6 +1,6 @@
 # Portable QALC model bundles (QALC 2.0 development)
 
-A QALC bundle is a versioned, checksummed ZIP file with the extension `.qalc`. Version 2 stores the assembled sparse Hamiltonian, an optional overlap matrix, import metadata, source validation report, and optional typed auxiliary arrays. Newly saved bundles also include a SHA-256 digest of the canonical manifest content, excluding the integrity block itself. The digest covers model descriptors, provenance metadata, source validation and auxiliary-array declarations. The loader verifies it before accepting the manifest. For backward compatibility, version-1 bundles, earlier version-2 bundles with a metadata-only digest, and earlier version-2 bundles without a manifest digest remain readable. The loader also reads version-1 bundles. Loading reconstructs the QALC Hamiltonian and performs fresh Hermiticity and overlap positive-definiteness audits.
+A QALC bundle is a versioned, checksummed ZIP file with the extension `.qalc`. Version 2 stores the assembled sparse Hamiltonian, an optional overlap matrix, import metadata, source validation report, and optional typed auxiliary arrays. Newly saved bundles also include a SHA-256 digest of the canonical manifest content, excluding the integrity block itself. The digest covers model descriptors, provenance metadata, source validation and auxiliary-array declarations. The loader verifies it before accepting the manifest. For backward compatibility, version-1 bundles, earlier version-2 bundles with a metadata-only digest, and earlier version-2 bundles without a manifest digest remain readable. Loading reconstructs the QALC Hamiltonian and performs fresh Hermiticity and overlap positive-definiteness audits.
 
 ## Save and reopen an imported model
 
@@ -38,6 +38,6 @@ For a WSVEC-corrected Wannier90 TB import, the auxiliary members also retain the
 
 The bundle does not recreate an upstream Wannier90 or Kwant object, reconstruct geometry not supplied to QALC, or infer missing units, orbital centres, boundary conditions, lead definitions or physical observables. Lattice vectors and position matrices are retained only when an adapter explicitly supplies them. A single imported Wannier90 Bloch matrix remains a single-k-point matrix after bundling; it does not become a full Brillouin-zone model.
 
-The saved validation report is provenance. Loading recomputes validation from the stored matrices and does not trust the saved report as proof.
+The saved validation report is provenance. Loading recomputes validation from the stored matrices and does not trust the saved report as proof. The manifest SHA-256 value is an unkeyed integrity check: it can detect stale or accidental changes, but it is not a digital signature and cannot authenticate a bundle against an actor who can rewrite both the manifest and its digest.
 
 See [External integrations](EXTERNAL_INTEGRATIONS.md) and the [QALC 2.0 roadmap](ROADMAP_2.0.md).
