@@ -118,5 +118,125 @@ class HeisenbergChainEDTests(unittest.TestCase):
             HeisenbergChainED(4, periodic=1)
 
 
+class ManyBodyObservableTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.model = HeisenbergChainED(2, n_up=1)
+        result = self.model.lowest_eigenpairs(k=2)
+        self.singlet = result.eigenvectors[:, 0]
+
+    def test_two_site_singlet_correlations_match_spin_algebra(self) -> None:
+        for component in ("x", "y", "z"):
+            with self.subTest(component=component):
+                self.assertAlmostEqual(
+                    self.model.spin_correlation(self.singlet, 0, 1, component),
+                    -0.25,
+                    places=12,
+                )
+        self.assertAlmostEqual(
+            self.model.spin_dot_correlation(self.singlet, 0, 1),
+            -0.75,
+            places=12,
+        )
+        self.assertAlmostEqual(self.model.spin_expectation(self.singlet, 0, "z"), 0.0)
+        self.assertAlmostEqual(self.model.spin_expectation(self.singlet, 1, "x"), 0.0)
+
+    def test_correlation_matrix_is_symmetric_and_has_spin_half_diagonal(self) -> None:
+        matrix = self.model.spin_correlation_matrix(self.singlet, "z")
+        np.testing.assert_allclose(matrix, matrix.T, atol=1e-14)
+        np.testing.assert_allclose(np.diag(matrix), [0.25, 0.25], atol=1e-14)
+        self.assertAlmostEqual(matrix[0, 1], -0.25, places=12)
+
+    def test_singlet_one_site_density_matrix_and_entropy(self) -> None:
+        density = self.model.reduced_density_matrix(self.singlet, [0])
+        np.testing.assert_allclose(
+            density,
+            0.5 * np.eye(2, dtype=np.complex128),
+            atol=1e-12,
+        )
+        self.assertAlmostEqual(float(np.trace(density).real), 1.0, places=12)
+        self.assertAlmostEqual(
+            self.model.entanglement_entropy(self.singlet, [0]),
+            1.0,
+            places=12,
+        )
+        self.assertAlmostEqual(
+            self.model.entanglement_entropy(self.singlet, [0], base=np.e),
+            np.log(2.0),
+            places=12,
+        )
+
+    def test_full_system_is_pure_and_empty_subsystem_has_zero_entropy(self) -> None:
+        full_density = self.model.reduced_density_matrix(self.singlet, [0, 1])
+        self.assertEqual(np.linalg.matrix_rank(full_density, tol=1e-10), 1)
+        self.assertAlmostEqual(
+            self.model.entanglement_entropy(self.singlet, [0, 1]),
+            0.0,
+            places=12,
+        )
+        self.assertAlmostEqual(
+            self.model.entanglement_entropy(self.singlet, []),
+            0.0,
+            places=12,
+        )
+
+    def test_reduced_density_matrix_respects_requested_site_order(self) -> None:
+        rho_01 = self.model.reduced_density_matrix(self.singlet, [0, 1])
+        rho_10 = self.model.reduced_density_matrix(self.singlet, [1, 0])
+        permutation = np.asarray([0, 2, 1, 3])
+        np.testing.assert_allclose(
+            rho_10,
+            rho_01[np.ix_(permutation, permutation)],
+            atol=1e-12,
+        )
+
+    def test_fully_polarized_product_state_has_zero_entropy(self) -> None:
+        polarized = HeisenbergChainED(4, n_up=4)
+        state = np.asarray([1.0 + 0.0j])
+        self.assertAlmostEqual(
+            polarized.entanglement_entropy(state, [0, 2]),
+            0.0,
+        )
+        self.assertAlmostEqual(
+            polarized.spin_dot_correlation(state, 0, 1),
+            0.25,
+        )
+
+    def test_observables_reject_bad_state_and_subsystem(self) -> None:
+        with self.assertRaisesRegex(ManyBodyError, "normalized"):
+            self.model.entanglement_entropy([2.0, 0.0], [0])
+        with self.assertRaises(ManyBodyError):
+            self.model.spin_correlation(self.singlet, 0, 2)
+        with self.assertRaises(ManyBodyError):
+            self.model.spin_correlation(self.singlet, 0, 1, "q")
+        for sites in ([0, 0], [2], ["0"], 1):
+            with self.subTest(sites=sites):
+                with self.assertRaises(ManyBodyError):
+                    self.model.reduced_density_matrix(self.singlet, sites)
+
+    def test_subsystem_dimension_guard_and_entropy_base(self) -> None:
+        with self.assertRaisesRegex(ManyBodyError, "exceeds"):
+            self.model.reduced_density_matrix(
+                self.singlet,
+                [0, 1],
+                max_subsystem_dimension=2,
+            )
+        with self.assertRaises(ManyBodyError):
+            self.model.entanglement_entropy(self.singlet, [0], base=1.0)
+        with self.assertRaises(ManyBodyError):
+            self.model.entanglement_entropy(self.singlet, [0], base=0.0)
+
+    def test_six_site_ground_state_has_nontrivial_half_chain_entropy(self) -> None:
+        model = HeisenbergChainED(6, n_up=3)
+        ground = model.lowest_eigenpairs().eigenvectors[:, 0]
+        entropy = model.entanglement_entropy(ground, [0, 1, 2])
+        self.assertGreater(entropy, 0.5)
+        self.assertLess(entropy, 2.0)
+        self.assertAlmostEqual(
+            model.spin_dot_correlation(ground, 0, 1),
+            model.spin_dot_correlation(ground, 4, 5),
+            places=10,
+        )
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
