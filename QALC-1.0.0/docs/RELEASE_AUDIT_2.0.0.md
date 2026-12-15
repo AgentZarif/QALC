@@ -1,21 +1,23 @@
 # QALC 2.0.0 — preliminary release audit
 
-**Audit date:** 2026-12-07  
+**Audit date:** 2026-12-15  
 **Audit status:** Development checkpoint; not release approval  
 **Package version:** 1.0.0 (unchanged)  
 **Target:** 2.0.0 external-model interoperability
 
 This document records the present evidence for the QALC 2.0.0 engineering gates. A passing CI run does not by itself approve a release. The package remains version 1.0.0 until the remaining scientific, interoperability and distribution questions are closed and a final release decision is made.
 
-## Current main-branch evidence — 2026-12-12
+## Current main-branch evidence — 2026-12-15
 
-**Fully tested main commit:** [`0346351`](https://github.com/AgentZarif/QALC/commit/034635127ba3ffc8857d4960f5af184b2a919816)  
-**CI result:** [10/10 jobs passed](https://github.com/AgentZarif/QALC/actions/runs/48983204035).  
+**Fully tested main commit:** [`54fbab0`](https://github.com/AgentZarif/QALC/commit/54fbab0dd4b53366dd4fa0ea4c76341d0576181f)  
+**CI result:** [12/12 jobs passed](https://github.com/AgentZarif/QALC/actions/runs/49467452910).  
 **Audit scope:** Development checkpoint, not release approval. Package version remains 1.0.0.
 
-The Python 3.10, 3.11, 3.12 and 3.13 regression suites each ran **415 tests** (15 skipped in the dependency-light matrix). Dedicated live checks passed for Kwant (3), PythTB (7), Wannier90 (7), WannierBerri (5), and TBmodels (2). The package job verified **326 source-distribution entries** and **45 wheel entries**, installed both distributions in isolated environments, and completed generalized-H/S import → evaluate → sparse export → re-import → evaluate from both installations.
+The Python 3.10, 3.11, 3.12 and 3.13 regression suites each ran **418 tests** (15 skipped in the dependency-light matrix). Dedicated live checks passed for Kwant (3), PythTB (7), Wannier90 (7), WannierBerri (5), and TBmodels (2). The package job verified **326 source-distribution entries** and **45 wheel entries**, installed both distributions in isolated environments, and completed generalized-H/S import → evaluate → sparse export → re-import → evaluate from both installations.
 
 TBmodels compared full complex H(k) matrices and eigenvalues at six generic k-points for silicon (8 Wannier functions) and spin-orbit-coupled CrI3 HR+WSVEC (56 spinor Wannier functions, 83 R vectors). Maximum matrix/spectrum differences were 4.4409111567e-15/7.1054273576e-15 eV for silicon and 3.55271370824e-15/1.24344978758e-14 eV for CrI3. These are independent-reader checks of the same input files, not independent DFT or experimental validation.
+
+Windows and macOS each passed a dedicated Python 3.12 portability job. Each installed QALC in editable mode, smoke-tested the CLI, and passed **141 tests** covering Hamiltonian operations, external adapters, `.qalc` bundle persistence and CLI import/export. This establishes targeted core-path portability. Full optional-provider live checks and standalone wheel/sdist installation tests remain Ubuntu-hosted.
 
 The implemented CLI workflow now comprises:
 
@@ -25,7 +27,9 @@ The implemented CLI workflow now comprises:
 
 Source-model snapshots are numeric and deliberately bounded. Wannier90 HR/TB preserve hopping, degeneracy, translation and available position-operator information. PythTB preserves materialized numeric onsite/hopping data and geometry; source callables and symbolic expressions are not serialized. Kwant remains a finalized finite-matrix import: source Python, lead objects, lead modes and translational symmetry are not reconstructed.
 
-**Release decision remains open.** The current run exercises Ubuntu-hosted package build/install; Windows/macOS packaging has not been established by this run. Multi-file export is staged per destination, but several replacements are not one transaction. The source bundle remains the complete artifact because matrix exports omit source snapshots and arbitrary auxiliary arrays. These limits, additional provider/reference coverage and final release engineering review remain part of the 2.0.0 gate. Package version remains 1.0.0; no 2.0.0 tag or release is approved.
+Newly saved version-2 `.qalc` bundles include a SHA-256 checksum of canonical JSON provenance metadata. The loader checks this digest when present and retains compatibility with version-1 and earlier version-2 bundles that predate it. This checksum detects stale or accidental modification; it is not a digital signature or proof of authorship.
+
+**Release decision remains open.** The Windows/macOS jobs establish targeted core-path portability, but the complete optional-provider reference suite and isolated wheel/sdist installation checks remain Ubuntu-hosted. Multi-file export is staged per destination, but several replacements are not one transaction. The source bundle remains the complete artifact because matrix exports omit source snapshots and arbitrary auxiliary arrays. Additional provider/reference coverage and final release engineering review remain part of the 2.0.0 gate. Package version remains 1.0.0; no 2.0.0 tag or release is approved.
 
 ## Executive result
 
@@ -71,6 +75,7 @@ The test also derives a write_ndegen_applied=true expanded TB file from the pinn
 | Independent matrix/spectrum reference checks | **Passed for current fixtures** | Silicon: 8 bands at 190 k-points, max energy error 1.45211321421e-05 eV; LaCoO3/WSVEC: 1 band at 371 k-points, max energy error 2.42905052357e-05 eV, Hermiticity residual 8.9e-17, eigenpair residual 2.23e-17. Fe: 18 raw bands at 37 points compared against WannierBerri 26.11, max energy difference 6.03961325396e-14 eV; weighted real-space and directly evaluated Bloch matrices match at printed precision. The Fe result is an independent-reader cross-check on the same Wannier model, not an external DFT/experimental reference. Te adds a 24-band, 37-point spectral check with maximum Bloch-matrix difference 9.76998110138e-15 eV and maximum band-energy difference 1.86517468137e-14 eV; this too is an independent-reader check on the same Wannier model, not an external DFT/experimental reference. PythTB matrices are compared with the upstream API; Kwant matrices/spectra with analytic references. |
 | Bloch position-operator interoperability | **Passed for pinned Fe and Te models** | All 3 Cartesian position components compare in convention II. Real-space operator blocks match the independent WannierBerri reader at printed precision; raw Bloch sums agree within 5.55111773712e-16 Angstrom; Hermitian-projected Bloch matrices agree within 5.55111512313e-16 Angstrom. The raw sum's anti-Hermitian residual reaches 0.138875428406 Angstrom; QALC now projects onto the Hermitian part by default and retains `hermitian=False` for raw diagnostics. Its opt-in convention-II to convention-I conversion also matches WannierBerri within 2.72351585728e-16 Angstrom. |
 | Preserve QALC 1.0 regression behavior | **Passed on fully tested main commit** | Python 3.10–3.13 each ran 415 tests (15 optional checks skipped in the dependency-light matrix). The 10-job run also passed live Kwant (3), PythTB (7), Wannier90 (7), WannierBerri (5), and TBmodels (2) checks. |
+| Windows/macOS core-path portability | **Passed for targeted suites** | Python 3.12 editable installs, CLI smoke tests and 141 tests each passed on Windows and macOS; optional-provider live checks and wheel/sdist install tests remain Ubuntu-hosted. |
 | Python API and user documentation state physics boundaries | **Passed for current documented features** | CLI, external integration, bundle and roadmap docs distinguish matrix import from reconstruction of source models or automatic topology computation. QALC is not represented as a DFT/Hartree–Fock package. |
 | Build source and wheel distributions | **Passed** | CI built one `qalc_research_prototype-1.0.0.tar.gz` and one `qalc_research_prototype-1.0.0-py3-none-any.whl`. |
 | Verify packaged file contents | **Passed for checked files** | The sdist contained 326 entries, including the CLI, integration modules, tests, documentation and runnable examples. The wheel contained 45 entries, including the CLI and runtime integration/bundle modules. |

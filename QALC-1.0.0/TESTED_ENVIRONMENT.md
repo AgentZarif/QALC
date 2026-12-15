@@ -1,12 +1,18 @@
 # Tested environment
 
-## QALC 2.0 current main-branch interoperability validation — 2026-12-12
+## QALC 2.0 current main-branch interoperability validation — 2026-12-15
 
-Code commit [`0346351`](https://github.com/AgentZarif/QALC/commit/034635127ba3ffc8857d4960f5af184b2a919816) passed all 10 jobs in [GitHub Actions run 48983204035](https://github.com/AgentZarif/QALC/actions/runs/48983204035). Each Python 3.10–3.13 regression job ran **415 tests** (15 skipped). Dedicated live checks passed for Kwant (3), PythTB 2.x (7), Wannier90 (7), WannierBerri (5), and TBmodels (2). The TBmodels tests compare full H(k) and spectra at six generic k-points for silicon and spin-orbit-coupled CrI3 HR+WSVEC; this cross-checks two readers of the same data, not independent DFT/experimental accuracy.
+Code commit [`54fbab0`](https://github.com/AgentZarif/QALC/commit/54fbab0dd4b53366dd4fa0ea4c76341d0576181f) passed all **12 jobs** in [GitHub Actions run 49467452910](https://github.com/AgentZarif/QALC/actions/runs/49467452910).
 
-The package job verified 326 source-distribution entries and 45 wheel entries. Both distributions were installed in isolated environments and passed generalized complex H/S import → evaluate → sparse export → re-import → evaluate, with pre/post eigenvalues agreeing within 1e-12. This workflow run uses Ubuntu; Windows/macOS packaging compatibility is not established by this run.
+The Python 3.10, 3.11, 3.12 and 3.13 regression suites each ran **418 tests** (15 skipped in the dependency-light matrix). Dedicated live checks passed for Kwant (3), PythTB 2.x (7), Wannier90 (7), WannierBerri (5), and TBmodels (2). The package job verified 326 source-distribution entries and 45 wheel entries, installed both distributions in isolated environments, and completed generalized complex H/S import → evaluate → sparse export → re-import → evaluate.
 
-Interoperability paths now tested on `main` include dense H/S NPZ, SciPy sparse CSR/CSC NPZ, Matrix Market coordinate H/S, and `.qalc` save/load. Complex generalized H/S matrices are exported and re-imported through QALC in sparse NPZ and Matrix Market formats, with matrix and generalized-eigenvalue comparisons. Ordinary H-only sparse import/export is also covered.
+Windows and macOS each passed a dedicated Python 3.12 portability job. Each job installed QALC in editable mode, smoke-tested the installed CLI, and ran **141 tests** covering the Hamiltonian, external integrations, bundle persistence and CLI import/export. The complete optional-provider reference suite and wheel/sdist installation smoke remain Ubuntu-hosted; the Windows/macOS result is targeted core-path portability evidence, not a claim that every optional provider has been tested on all operating systems.
+
+Newly saved version-2 `.qalc` bundles now include a SHA-256 checksum of canonical JSON provenance metadata. Loading rejects malformed or stale metadata digests. Regression tests verify tamper detection and continued loading of version-1 and earlier version-2 bundles that do not contain the new digest.
+
+The TBmodels checks compare full H(k) matrices and spectra at six generic k-points for silicon and spin-orbit-coupled CrI3 HR+WSVEC. These are independent-reader checks on the same source files, not independent DFT or experimental validation.
+
+Interoperability paths tested on `main` include dense H/S NPZ, SciPy sparse CSR/CSC NPZ, Matrix Market coordinate H/S, and `.qalc` save/load. Complex generalized H/S matrices are exported and re-imported through QALC in sparse NPZ and Matrix Market formats, with matrix and generalized-eigenvalue comparisons. Ordinary H-only sparse import/export is also covered.
 
 `qalc evaluate` is tested on stored generalized matrix bundles and on reconstructed Wannier90/PythTB periodic source models at new k-points. Numeric source-model round trips verify the reconstructed Bloch matrices; PythTB live tests include scalar parameter materialization, spinful matrix hoppings and mixed open/periodic geometry. These tests do not serialize arbitrary user callables or symbolic source expressions.
 
