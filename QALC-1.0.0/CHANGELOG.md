@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.0 development — minimum dependency compatibility gate
+
+- Add a dedicated Python 3.10 CI job that installs the declared minimum NumPy, SciPy, SymPy, Matplotlib, FastAPI, Pydantic, Uvicorn and HTTPX versions, verifies their exact installed versions, smoke-tests the CLI and runs the full regression suite.
+
+
 ## 2.0.0 development — complete manifest integrity
 
 - Strengthen the new-bundle checksum from provenance metadata alone to the canonical manifest (excluding the integrity block), covering model descriptors, provenance, source-validation metadata and auxiliary-array declarations.
