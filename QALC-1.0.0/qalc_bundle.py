@@ -300,7 +300,6 @@ def save_model_bundle(
                     f"the default {DEFAULT_MAX_UNCOMPRESSED_BYTES}-byte nested-payload limit"
                 )
 
-        metadata_bytes = _strict_json_bytes(dict(imported.metadata))
         manifest: dict[str, Any] = {
             "format": BUNDLE_FORMAT,
             "format_version": BUNDLE_FORMAT_VERSION,
@@ -315,7 +314,6 @@ def save_model_bundle(
             "auxiliary_arrays": auxiliary_specs,
             "source_validation": validation.to_dict(),
             "integrity": {
-                "metadata_sha256": _sha256(metadata_bytes),
                 "hamiltonian_sha256": _sha256(matrix_bytes),
                 "overlap_sha256": None if overlap_bytes is None else _sha256(overlap_bytes),
             },

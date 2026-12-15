@@ -304,6 +304,7 @@ class BundleRoundTripTests(unittest.TestCase):
                 manifest = json.loads(archive.read("manifest.json"))
         digest = manifest["integrity"]["manifest_sha256"]
         self.assertRegex(digest, r"^[0-9a-f]{64}$")
+        self.assertNotIn("metadata_sha256", manifest["integrity"])
 
     def test_loader_rejects_modified_metadata_with_stale_manifest_checksum(self) -> None:
         imported = _imported_with_overlap()
