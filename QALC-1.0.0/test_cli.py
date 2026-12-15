@@ -155,18 +155,19 @@ class QALCCLITests(unittest.TestCase):
     def test_matrix_market_integer_duplicate_coordinates_do_not_wrap(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             source = Path(temporary) / "duplicate-integer.mtx"
-            source.write_text(
+            source_text = (
                 "%%MatrixMarket matrix coordinate integer general\n"
                 "2 2 3\n"
                 "1 1 9223372036854775807\n"
                 "1 1 1\n"
-                "2 2 1\n",
-                encoding="ascii",
+                "2 2 1\n"
             )
+            source.write_text(source_text, encoding="ascii")
             matrix = qalc_cli._load_matrix_market_file(
                 source,
                 max_file_bytes=4096,
             )
+            self.assertEqual(source.read_text(encoding="ascii"), source_text)
 
         # The duplicate sum is 2**63. Coalescing in int64 would wrap it to
         # -2**63 before QALC's complex128 conversion.
