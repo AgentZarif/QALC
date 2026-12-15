@@ -342,6 +342,8 @@ class HeisenbergChainED:
         vector = _normalized_state_vector(state, self.dimension)
         action = self.hamiltonian.assemble(format="csr") @ vector
         expectation = np.vdot(vector, action)
+        if not np.isfinite(expectation.real) or not np.isfinite(expectation.imag):
+            raise ManyBodyError("energy expectation is non-finite")
         scale = max(1.0, abs(float(expectation.real)))
         if abs(float(expectation.imag)) > 1.0e-10 * scale:
             raise ManyBodyError(
@@ -354,6 +356,8 @@ class HeisenbergChainED:
         vector = _normalized_state_vector(state, self.dimension)
         action = self.hamiltonian.assemble(format="csr") @ vector
         expectation = np.vdot(vector, action)
+        if not np.isfinite(expectation.real) or not np.isfinite(expectation.imag):
+            raise ManyBodyError("energy expectation is non-finite")
         if abs(float(expectation.imag)) > 1.0e-10 * max(
             1.0, abs(float(expectation.real))
         ):
@@ -361,6 +365,8 @@ class HeisenbergChainED:
                 "energy expectation has a significant imaginary component"
             )
         second_moment = float(np.vdot(action, action).real)
+        if not math.isfinite(second_moment):
+            raise ManyBodyError("energy second moment is non-finite")
         variance = second_moment - float(expectation.real) ** 2
         scale = max(1.0, abs(second_moment), float(expectation.real) ** 2)
         if variance < -1.0e-10 * scale:
@@ -410,7 +416,7 @@ class HeisenbergChainED:
         site_index = _integer(site, "site", minimum=0)
         if site_index >= self.n_sites:
             raise ManyBodyError("site is outside the chain")
-        if component not in {"x", "y", "z"}:
+        if not isinstance(component, str) or component not in {"x", "y", "z"}:
             raise ManyBodyError("component must be one of 'x', 'y', or 'z'")
         vector = _normalized_state_vector(state, self.dimension)
         if component in {"x", "y"}:
@@ -439,7 +445,7 @@ class HeisenbergChainED:
         j = _integer(site_j, "site_j", minimum=0)
         if i >= self.n_sites or j >= self.n_sites:
             raise ManyBodyError("correlation site is outside the chain")
-        if component not in {"x", "y", "z"}:
+        if not isinstance(component, str) or component not in {"x", "y", "z"}:
             raise ManyBodyError("component must be one of 'x', 'y', or 'z'")
         vector = _normalized_state_vector(state, self.dimension)
         if i == j:

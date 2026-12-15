@@ -208,6 +208,8 @@ class ManyBodyObservableTests(unittest.TestCase):
             self.model.spin_correlation(self.singlet, 0, 2)
         with self.assertRaises(ManyBodyError):
             self.model.spin_correlation(self.singlet, 0, 1, "q")
+        with self.assertRaises(ManyBodyError):
+            self.model.spin_correlation(self.singlet, 0, 1, [])
         for sites in ([0, 0], [2], ["0"], 1):
             with self.subTest(sites=sites):
                 with self.assertRaises(ManyBodyError):
