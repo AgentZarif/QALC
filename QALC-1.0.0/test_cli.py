@@ -152,6 +152,29 @@ class QALCCLITests(unittest.TestCase):
         result = imported.hamiltonian.eigenpairs(k=2)
         self.assertLess(float(np.max(result.residuals)), 1e-12)
 
+    def test_matrix_market_integer_duplicate_coordinates_do_not_wrap(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary) / "duplicate-integer.mtx"
+            source.write_text(
+                "%%MatrixMarket matrix coordinate integer general\n"
+                "2 2 3\n"
+                "1 1 9223372036854775807\n"
+                "1 1 1\n"
+                "2 2 1\n",
+                encoding="ascii",
+            )
+            matrix = qalc_cli._load_matrix_market_file(
+                source,
+                max_file_bytes=4096,
+            )
+
+        # The duplicate sum is 2**63. Coalescing in int64 would wrap it to
+        # -2**63 before QALC's complex128 conversion.
+        self.assertEqual(matrix.dtype, np.dtype(np.complex128))
+        self.assertEqual(matrix[0, 0], complex(2**63))
+        self.assertGreater(matrix[0, 0].real, 0.0)
+        self.assertEqual(matrix[1, 1], 1.0 + 0.0j)
+
     def test_matrix_market_import_rejects_array_format_before_loading(self) -> None:
         from scipy import io as scipy_io
 

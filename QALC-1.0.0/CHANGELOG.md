@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.0 development — Matrix Market integer duplicate safety
+
+- Promote Matrix Market values to QALC's complex128 numerical type before COO-to-CSR conversion, preventing duplicate integer coordinates from silently wrapping during int64 coalescing.
+- Reject non-finite results after duplicate coalescing and add a regression for a duplicate integer coordinate summing to 2**63.
+
+
 ## 2.0.0 development — provenance integrity and platform portability
 
 - Add a canonical SHA-256 checksum for JSON provenance metadata in newly saved `.qalc` bundles; reject stale or malformed metadata digests before accepting provenance.

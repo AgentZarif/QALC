@@ -578,21 +578,27 @@ def _load_matrix_market_file(
         raise ValueError(f"could not parse Matrix Market input {path}: {exc}") from exc
     if not scipy_sparse.issparse(matrix):
         raise ValueError("Matrix Market input must be a coordinate sparse matrix")
-    matrix = scipy_sparse.csr_matrix(matrix)
     if matrix.shape != (rows, columns):
         raise ValueError(
             f"Matrix Market parsed shape {matrix.shape} does not match header {(rows, columns)}"
         )
     if not np.all(np.isfinite(matrix.data)):
         raise ValueError("Matrix Market input contains non-finite stored values")
-    matrix.sum_duplicates()
+
+    # Promote before CSR conversion: COO -> CSR coalesces duplicate coordinates.
+    # For an integer Matrix Market file, doing this in int64 can wrap silently.
+    with np.errstate(over="ignore", invalid="ignore"):
+        matrix = scipy_sparse.csr_matrix(
+            matrix.astype(np.complex128, copy=False)
+        )
+        matrix.sum_duplicates()
     matrix.eliminate_zeros()
     matrix.sort_indices()
     if not np.all(np.isfinite(matrix.data)):
         raise ValueError(
             "Matrix Market input contains non-finite values after duplicate entries were combined"
         )
-    return matrix.astype(np.complex128, copy=False)
+    return matrix
 
 
 def _import_command(args: argparse.Namespace) -> int:
