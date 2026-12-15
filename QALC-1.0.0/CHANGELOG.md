@@ -3,6 +3,7 @@
 ## 2.0.0 development — minimum dependency compatibility gate
 
 - Add a dedicated Python 3.10 CI job that installs the declared minimum NumPy, SciPy, SymPy, Matplotlib, FastAPI, Pydantic, Uvicorn and HTTPX versions, verifies their exact installed versions, smoke-tests the CLI and runs the full regression suite.
+- Raise the Pydantic lower bound to 2.0.2 because FastAPI 0.110.0 excludes Pydantic 2.0.0 and 2.0.1; the first jointly compatible minimum is 2.0.2.
 
 
 ## 2.0.0 development — complete manifest integrity
