@@ -5,6 +5,8 @@ from __future__ import annotations
 import importlib.util
 import unittest
 
+import numpy as np
+
 from qalc_manybody import HeisenbergChainED, ManyBodyError
 from qalc_tensornetwork import (
     QuimbBackendUnavailableError,
@@ -61,7 +63,14 @@ class QuimbBridgeValidationTests(unittest.TestCase):
 class QuimbDMRGIntegrationTests(unittest.TestCase):
     def test_small_chain_matches_fixed_sector_exact_diagonalization(self) -> None:
         model = HeisenbergChainED(4, 2, exchange_xy=1.0, exchange_z=1.0)
-        exact_energy = float(model.lowest_eigenpairs(k=1).eigenvalues[0])
+        exact_eigenpair = model.lowest_eigenpairs(k=1)
+        exact_energy = float(exact_eigenpair.eigenvalues[0])
+        exact_state = exact_eigenpair.eigenvectors[:, 0]
+        exact_correlations = tuple(
+            model.spin_dot_correlation(exact_state, site, site + 1)
+            for site in range(model.n_sites - 1)
+        )
+        exact_entropy_profile = model.entanglement_profile(exact_state)
 
         result = run_quimb_dmrg(
             model,
@@ -76,10 +85,26 @@ class QuimbDMRGIntegrationTests(unittest.TestCase):
         self.assertTrue(result.energy_history)
         self.assertLess(abs(result.total_sz_expectation), 1.0e-8)
         self.assertGreaterEqual(result.sweep_count, 1)
+        np.testing.assert_allclose(
+            result.spin_dot_correlations, exact_correlations, rtol=0.0, atol=1.0e-8
+        )
+        np.testing.assert_allclose(
+            result.entanglement_profile_bits,
+            exact_entropy_profile,
+            rtol=0.0,
+            atol=1.0e-8,
+        )
 
     def test_six_site_energy_matches_exact_diagonalization(self) -> None:
         model = HeisenbergChainED(6, 3)
-        exact_energy = float(model.lowest_eigenpairs(k=1).eigenvalues[0])
+        exact_eigenpair = model.lowest_eigenpairs(k=1)
+        exact_energy = float(exact_eigenpair.eigenvalues[0])
+        exact_state = exact_eigenpair.eigenvectors[:, 0]
+        exact_correlations = tuple(
+            model.spin_dot_correlation(exact_state, site, site + 1)
+            for site in range(model.n_sites - 1)
+        )
+        exact_entropy_profile = model.entanglement_profile(exact_state)
         result = run_quimb_dmrg(
             model,
             bond_dimensions=(4, 8, 16),
@@ -92,6 +117,15 @@ class QuimbDMRGIntegrationTests(unittest.TestCase):
         self.assertGreaterEqual(result.energy, exact_energy - 1.0e-9)
         self.assertLess(abs(result.energy - exact_energy), 1.0e-7)
         self.assertLess(abs(result.total_sz_expectation), 1.0e-8)
+        np.testing.assert_allclose(
+            result.spin_dot_correlations, exact_correlations, rtol=0.0, atol=1.0e-7
+        )
+        np.testing.assert_allclose(
+            result.entanglement_profile_bits,
+            exact_entropy_profile,
+            rtol=0.0,
+            atol=1.0e-7,
+        )
 
 
 if __name__ == "__main__":

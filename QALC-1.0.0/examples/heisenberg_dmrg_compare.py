@@ -22,6 +22,12 @@ def main() -> None:
 
     model = HeisenbergChainED(args.sites, args.sites // 2)
     exact = model.lowest_eigenpairs(k=1)
+    exact_state = exact.eigenvectors[:, 0]
+    exact_correlations = [
+        model.spin_dot_correlation(exact_state, site, site + 1)
+        for site in range(model.n_sites - 1)
+    ]
+    exact_entropy_profile = model.entanglement_profile(exact_state)
     dmrg = run_quimb_dmrg(
         model,
         bond_dimensions=tuple(args.bond_dimensions),
@@ -40,6 +46,8 @@ def main() -> None:
         "exact_diagonalization": {
             "sector_dimension": model.dimension,
             "ground_energy": exact_energy,
+            "nearest_neighbour_spin_dot_correlations": exact_correlations,
+            "contiguous_cut_entanglement_profile_bits": exact_entropy_profile.tolist(),
         },
         "quimb_dmrg": {
             "backend": "DMRG2",
@@ -53,8 +61,20 @@ def main() -> None:
             "tolerance": dmrg.tolerance,
             "max_sweeps": dmrg.max_sweeps,
             "total_sz_expectation": dmrg.total_sz_expectation,
+            "nearest_neighbour_spin_dot_correlations": list(dmrg.spin_dot_correlations),
+            "contiguous_cut_entanglement_profile_bits": list(dmrg.entanglement_profile_bits),
         },
         "absolute_energy_difference": abs(dmrg.energy - exact_energy),
+        "maximum_absolute_spin_correlation_difference": max(
+            abs(a - b)
+            for a, b in zip(dmrg.spin_dot_correlations, exact_correlations)
+        ),
+        "maximum_absolute_entanglement_entropy_difference_bits": max(
+            abs(a - float(b))
+            for a, b in zip(
+                dmrg.entanglement_profile_bits, exact_entropy_profile
+            )
+        ),
         "energy_difference_per_site": (dmrg.energy - exact_energy) / model.n_sites,
         "interpretation": (
             "A small-system agreement check only; this does not establish a "

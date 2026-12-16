@@ -161,9 +161,11 @@ conventions, coupling values, boundaries, and quantum-number sectors.
 
 1. Start with the isotropic spin-1/2 Heisenberg chain, Jxy=Jz=1, open
    boundaries, and the lowest-energy state in the same total-Sz sector.
-2. Compare ground-state energy per site, energy variance or residual,
-   selected spin correlations, convergence against DMRG bond dimension and
-   discarded weight, wall time, and measured peak memory.
+2. Compare ground-state energy per site, selected spin correlations and
+   entanglement profiles (now implemented for the initial isotropic-chain
+   bridge), then add a validated energy-variance or residual diagnostic.
+   Track convergence against DMRG bond dimension and discarded weight, wall
+   time, and measured peak memory.
 3. Use ED only where the selected sector remains manageable. Increase chain
    length and DMRG bond dimension separately; report the hardware and software
    versions so timing comparisons are interpretable.
@@ -177,14 +179,22 @@ QALC provides the spin-chain ED reference plus an optional Quimb DMRG2 adapter.
 The adapter currently accepts only even-length, open-boundary, zero-field,
 isotropic antiferromagnetic spin-1/2 chains in the balanced total-Sz=0 sector.
 It initializes Quimb from a Néel product state, records the DMRG energy history,
-and reports the final total-Sz expectation as a diagnostic. It is not a
-symmetry-blocked U(1) MPS implementation, so this expectation must not be
-confused with a structural quantum-number constraint.
+measures the total-Sz expectation, adjacent-bond spin-dot correlations, and
+the entropy at every contiguous open-chain cut. The correlation and entropy
+observables are evaluated directly as MPS contractions (two-site reduced
+expectations and Schmidt spectra), not by expanding the full state vector.
+The adapter compares those quantities with the ED reference in the example
+and integration tests. It is not a symmetry-blocked U(1) MPS implementation,
+so the measured magnetization must not be confused with a structural
+quantum-number constraint.
 
 Install the optional dependency on Python 3.11 or newer with
 `python -m pip install -e ".[tensornetwork]"`, then run
 `python -m examples.heisenberg_dmrg_compare --sites 10`. The CI integration
-test compares small Quimb DMRG2 energies with QALC fixed-sector ED energies.
+tests compare Quimb DMRG2 ground-state energies, adjacent-bond spin-dot
+correlations, and all contiguous-cut entropies with QALC fixed-sector ED for
+small chains. Energy variance is still not exposed by this adapter; it remains
+a future convergence diagnostic rather than an inferred or fabricated value.
 
 There is still no native QALC MPS type, general anisotropic/finite-field DMRG
 adapter, Hubbard Hamiltonian or fermionic operator algebra, PEPS solver, or
