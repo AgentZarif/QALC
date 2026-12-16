@@ -4,7 +4,7 @@
 
 QALC is a modular computational-physics prototype for finite quantum Hamiltonians. It provides a symbolic-law verifier, numerical sentinels, sparse tight-binding Hamiltonian builders, Cayley time propagation, selected real-space topological diagnostics, idealized Mackay icosahedral cluster models, a curved-surface spin-texture model, reproducible research sweeps, and a small local FastAPI service.
 
-> **Important scope statement:** Despite the project's historical name, this release is **not an ab-initio electronic-structure package**. It does not implement self-consistent density-functional theory (DFT), Hartree–Fock, atomic pseudopotentials, structural relaxation, or a materials database. The current Hamiltonians are analytic/model tight-binding constructions. An unreleased many-body preview on main adds fixed-sector spin-1/2 XXZ-chain exact diagonalization; it does not yet implement Hubbard, MPS/DMRG, or PEPS. See [many-body scope](docs/MANY_BODY_SCOPE.md) and [Scientific scope](docs/SCIENTIFIC_SCOPE.md) before interpreting results.
+> **Important scope statement:** Despite the project's historical name, this release is **not an ab-initio electronic-structure package**. It does not implement self-consistent density-functional theory (DFT), Hartree–Fock, atomic pseudopotentials, structural relaxation, or a materials database. The current Hamiltonians are analytic/model tight-binding constructions. An unreleased many-body preview on main adds fixed-sector spin-1/2 XXZ-chain exact diagonalization plus an optional, narrowly scoped Quimb DMRG2 bridge for even, open, zero-field isotropic antiferromagnetic chains; it does not implement Hubbard or PEPS. See [many-body scope](docs/MANY_BODY_SCOPE.md) and [Scientific scope](docs/SCIENTIFIC_SCOPE.md) before interpreting results.
 > **BdG scope:** The BdG layer supports a documented particle-first Nambu convention, spinless Kitaev-chain benchmarks, and basis-aware static spin-singlet/spin-triplet pairing matrices. It is not a self-consistent superconducting or interacting many-body solver; pairing amplitudes are supplied by the user.
 
 
@@ -42,7 +42,9 @@ The 2.0 interoperability work is under active development on `main`; the release
 - `qalc_transfer_matrix.py` — column-block BdG strip construction and QR-stabilized quasi-1D Lyapunov/localization-length calculations.
 - `qalc_anderson_perturbation.py` — exact real Kitaev-to-Anderson similarity reduction and generic-energy weak-disorder Born/Thouless predictions for iid and correlated disorder.
 - `qalc_modeling.py` — finite graph geometries, rectangular 1D–3D lattices, single-orbital and block onsite/hopping terms, coordinate operators, and graph tight-binding builders.
-- `qalc_manybody.py` — unreleased fixed-magnetization spin-1/2 XXZ-chain exact diagonalization, combinatorial sector estimates, and sparse-resource reporting; no tensor-network or Hubbard solver yet.
+- `qalc_manybody.py` — unreleased fixed-magnetization spin-1/2 XXZ-chain exact diagonalization, combinatorial sector estimates, and sparse-resource reporting.
+- `qalc_tensornetwork.py` — optional Quimb DMRG2 adapter for a narrowly specified isotropic antiferromagnetic spin chain; Quimb is not a core dependency and the adapter is not a generic MPS/DMRG solver.
+- `examples/heisenberg_dmrg_compare.py` — reproducible small-system comparison of QALC exact diagonalization and the optional Quimb DMRG backend.
 - `topology.py` — occupied projectors, Bott index, local Chern marker routines, spectral localizer, and benchmark models.
 - `spinful.py` — Rashba, Kane–Mele, Haldane-type terms, symmetry checks, and spin-Bott diagnostics.
 - `clusters.py`, `stage6_sweep.py` — idealized Mackay icosahedra, Peierls-field model, and finite-cluster sweep.
@@ -86,6 +88,8 @@ qalc --help
 ```
 
 See [the CLI guide](docs/CLI.md) for simulation, external import, `.qalc` inspection, dense/sparse/Matrix Market export, and model evaluation at stored or new reciprocal-space k-points.
+
+The optional DMRG integration requires Python 3.11 or newer and Quimb. Install it with `python -m pip install -e ".[tensornetwork]"`, then run `python -m examples.heisenberg_dmrg_compare --sites 10`. The bridge currently accepts only even open chains with Jxy=Jz>0, zero field, and the balanced Sz=0 sector.
 
 If you do not need editable installation, the source files can be run directly from the project directory after installing `requirements.txt`.
 

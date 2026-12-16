@@ -1,0 +1,68 @@
+"""Compare QALC fixed-sector ED with the optional Quimb two-site DMRG bridge."""
+
+from __future__ import annotations
+
+import argparse
+import json
+
+from qalc_manybody import HeisenbergChainED
+from qalc_tensornetwork import run_quimb_dmrg
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--sites", type=int, default=10)
+    parser.add_argument(
+        "--bond-dimensions", type=int, nargs="+", default=[4, 8, 16, 32]
+    )
+    parser.add_argument("--cutoff", type=float, default=1.0e-10)
+    parser.add_argument("--tolerance", type=float, default=1.0e-10)
+    parser.add_argument("--max-sweeps", type=int, default=8)
+    args = parser.parse_args()
+
+    model = HeisenbergChainED(args.sites, args.sites // 2)
+    exact = model.lowest_eigenpairs(k=1)
+    dmrg = run_quimb_dmrg(
+        model,
+        bond_dimensions=tuple(args.bond_dimensions),
+        cutoff=args.cutoff,
+        tolerance=args.tolerance,
+        max_sweeps=args.max_sweeps,
+    )
+    exact_energy = float(exact.eigenvalues[0])
+    output = {
+        "model": "spin-1/2 isotropic antiferromagnetic Heisenberg chain",
+        "sites": model.n_sites,
+        "n_up": model.n_up,
+        "boundary_conditions": "open",
+        "exchange_xy": model.exchange_xy,
+        "exchange_z": model.exchange_z,
+        "exact_diagonalization": {
+            "sector_dimension": model.dimension,
+            "ground_energy": exact_energy,
+        },
+        "quimb_dmrg": {
+            "backend": "DMRG2",
+            "version": dmrg.quimb_version,
+            "ground_energy": dmrg.energy,
+            "converged": dmrg.converged,
+            "energy_history": list(dmrg.energy_history),
+            "sweep_count": dmrg.sweep_count,
+            "bond_dimensions": list(dmrg.bond_dimensions),
+            "cutoff": dmrg.cutoff,
+            "tolerance": dmrg.tolerance,
+            "max_sweeps": dmrg.max_sweeps,
+            "total_sz_expectation": dmrg.total_sz_expectation,
+        },
+        "absolute_energy_difference": abs(dmrg.energy - exact_energy),
+        "energy_difference_per_site": (dmrg.energy - exact_energy) / model.n_sites,
+        "interpretation": (
+            "A small-system agreement check only; this does not establish a "
+            "hardware-independent performance advantage or a general DMRG capability."
+        ),
+    }
+    print(json.dumps(output, indent=2, sort_keys=True, allow_nan=False))
+
+
+if __name__ == "__main__":
+    main()

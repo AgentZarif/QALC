@@ -111,8 +111,10 @@ For a two-site antiferromagnetic singlet, the tests verify
 \(\langle \mathbf S_i\cdot\mathbf S_j\rangle=-3/4\), and one-site entropy
 \(S_A=\log_2 2=1\) bit. The benchmark example now prints half-chain entropy
 and nearest-neighbour spin-dot correlations alongside its resource statistics.
-These observables make matched ED/DMRG validation possible; no DMRG results are
-claimed by this package at this stage.
+These observables make matched ED/DMRG validation possible. An optional,
+narrow Quimb bridge is provided for an initial ED-versus-DMRG comparison; the
+bridge delegates tensor-network optimization to Quimb and is not an original
+QALC DMRG algorithm.
 
 ## Why the 14–20-site rule is not universal
 
@@ -165,16 +167,34 @@ conventions, coupling values, boundaries, and quantum-number sectors.
 3. Use ED only where the selected sector remains manageable. Increase chain
    length and DMRG bond dimension separately; report the hardware and software
    versions so timing comparisons are interpretable.
-4. Only after the 1D comparison is validated, add the 1D Hubbard chain with
-   fermionic sign tests, then move to a narrow 2D cylinder. Treat PEPS as a
+4. After the isotropic-chain integration test, extend the adapter only with
+   independent validation for XXZ couplings and nonzero fields, including an
+   explicit sector-selection strategy. Then add the 1D Hubbard chain with
+   fermionic sign tests, and only later a narrow 2D cylinder. Treat PEPS as a
    separate backend with separate contraction and convergence diagnostics.
 
-QALC currently implements the spin-chain ED reference only. There is no MPS,
-DMRG, PEPS, Hubbard solver, or ED-versus-DMRG performance result in the
-repository yet. Those are future engineering tasks, not existing capabilities.
+QALC provides the spin-chain ED reference plus an optional Quimb DMRG2 adapter.
+The adapter currently accepts only even-length, open-boundary, zero-field,
+isotropic antiferromagnetic spin-1/2 chains in the balanced total-Sz=0 sector.
+It initializes Quimb from a Néel product state, records the DMRG energy history,
+and reports the final total-Sz expectation as a diagnostic. It is not a
+symmetry-blocked U(1) MPS implementation, so this expectation must not be
+confused with a structural quantum-number constraint.
+
+Install the optional dependency on Python 3.11 or newer with
+`python -m pip install -e ".[tensornetwork]"`, then run
+`python -m examples.heisenberg_dmrg_compare --sites 10`. The CI integration
+test compares small Quimb DMRG2 energies with QALC fixed-sector ED energies.
+
+There is still no native QALC MPS type, general anisotropic/finite-field DMRG
+adapter, Hubbard Hamiltonian or fermionic operator algebra, PEPS solver, or
+2D tensor-network implementation. The bridge is a controlled interoperability
+layer, not an original DMRG method.
 
 ## References
 
+- Quimb documentation, 1D algorithms and tensor-network DMRG API:
+  https://quimb.readthedocs.io/en/latest/tensor/tensor-1d.html
 - U. Schollwöck, "The density-matrix renormalization group in the age of
   matrix product states," Annals of Physics 326 (2011), 96–192,
   doi:10.1016/j.aop.2010.09.012.

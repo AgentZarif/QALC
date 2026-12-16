@@ -24,6 +24,7 @@ import test_surface_topology
 import test_hamiltonian
 import test_modeling
 import test_manybody
+import test_quimb_dmrg
 import test_basis
 import test_physics
 import test_symmetry
