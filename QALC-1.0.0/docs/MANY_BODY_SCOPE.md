@@ -194,8 +194,10 @@ Install the optional dependency on Python 3.11 or newer with
 `python -m examples.heisenberg_dmrg_compare --sites 10`. The CI integration
 tests compare Quimb DMRG2 ground-state energies, adjacent-bond spin-dot
 correlations, and all contiguous-cut entropies with QALC fixed-sector ED for
-small chains. Energy variance is still not exposed by this adapter; it remains
-a future convergence diagnostic rather than an inferred or fabricated value.
+small chains. Energy variance is now evaluated as
+`<H^2> - <H>^2` using an MPS/MPO contraction. It is reported explicitly and
+tested against small-system exact ground states; it should be used alongside,
+not instead of, the DMRG convergence flag and independent observable checks.
 
 There is still no native QALC MPS type, general anisotropic/finite-field DMRG
 adapter, Hubbard Hamiltonian or fermionic operator algebra, PEPS solver, or

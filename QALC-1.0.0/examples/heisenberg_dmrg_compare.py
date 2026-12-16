@@ -53,6 +53,8 @@ def main() -> None:
             "backend": "DMRG2",
             "version": dmrg.quimb_version,
             "ground_energy": dmrg.energy,
+            "state_energy_expectation": dmrg.state_energy_expectation,
+            "energy_variance": dmrg.energy_variance,
             "converged": dmrg.converged,
             "energy_history": list(dmrg.energy_history),
             "sweep_count": dmrg.sweep_count,

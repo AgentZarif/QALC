@@ -82,6 +82,9 @@ class QuimbDMRGIntegrationTests(unittest.TestCase):
 
         self.assertTrue(result.converged, result.energy_history)
         self.assertLess(abs(result.energy - exact_energy), 1.0e-8)
+        self.assertLess(abs(result.state_energy_expectation - exact_energy), 1.0e-8)
+        self.assertLess(abs(result.state_energy_expectation - result.energy), 1.0e-8)
+        self.assertLess(result.energy_variance, 1.0e-8)
         self.assertTrue(result.energy_history)
         self.assertLess(abs(result.total_sz_expectation), 1.0e-8)
         self.assertGreaterEqual(result.sweep_count, 1)
@@ -116,6 +119,10 @@ class QuimbDMRGIntegrationTests(unittest.TestCase):
         # energy except by negligible floating-point error.
         self.assertGreaterEqual(result.energy, exact_energy - 1.0e-9)
         self.assertLess(abs(result.energy - exact_energy), 1.0e-7)
+        self.assertLess(abs(result.state_energy_expectation - exact_energy), 1.0e-7)
+        self.assertLess(abs(result.state_energy_expectation - result.energy), 1.0e-8)
+        self.assertLess(result.energy_variance, 1.0e-7)
+        self.assertGreaterEqual(result.energy_variance, 0.0)
         self.assertLess(abs(result.total_sz_expectation), 1.0e-8)
         np.testing.assert_allclose(
             result.spin_dot_correlations, exact_correlations, rtol=0.0, atol=1.0e-7
