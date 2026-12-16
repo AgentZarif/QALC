@@ -222,18 +222,18 @@ def run_quimb_dmrg(
             raise ManyBodyError("Quimb returned a complex spin correlation")
         spin_dot_values.append(float(value.real))
 
-    # Schmidt values are singular values s_alpha; the probabilities are
-    # normalized squared singular values p_alpha = |s_alpha|**2.
+    # Quimb's schmidt_values() returns the squared Schmidt singular values,
+    # i.e. the reduced-density-matrix weights. Normalize them directly.
     entropy_values: list[float] = []
     for cut in range(1, model.n_sites):
-        singular_values = np.asarray(
+        schmidt_weights = np.asarray(
             dmrg.state.schmidt_values(cut), dtype=np.float64
         )
-        if singular_values.ndim != 1 or singular_values.size == 0:
-            raise ManyBodyError("Quimb returned malformed Schmidt values")
-        if not np.all(np.isfinite(singular_values)):
-            raise ManyBodyError("Quimb returned non-finite Schmidt values")
-        probabilities = np.square(np.abs(singular_values))
+        if schmidt_weights.ndim != 1 or schmidt_weights.size == 0:
+            raise ManyBodyError("Quimb returned malformed Schmidt weights")
+        if not np.all(np.isfinite(schmidt_weights)):
+            raise ManyBodyError("Quimb returned non-finite Schmidt weights")
+        probabilities = np.abs(schmidt_weights)
         probability_sum = float(np.sum(probabilities))
         if not math.isfinite(probability_sum) or probability_sum <= 0.0:
             raise ManyBodyError("Quimb returned a zero-norm Schmidt spectrum")

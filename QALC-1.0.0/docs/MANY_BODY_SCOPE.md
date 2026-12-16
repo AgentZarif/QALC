@@ -182,7 +182,8 @@ It initializes Quimb from a Néel product state, records the DMRG energy history
 measures the total-Sz expectation, adjacent-bond spin-dot correlations, and
 the entropy at every contiguous open-chain cut. The correlation and entropy
 observables are evaluated directly as MPS contractions (two-site reduced
-expectations and Schmidt spectra), not by expanding the full state vector.
+expectations and Quimb's squared Schmidt weights), not by expanding the full
+state vector.
 The adapter compares those quantities with the ED reference in the example
 and integration tests. It is not a symmetry-blocked U(1) MPS implementation,
 so the measured magnetization must not be confused with a structural
