@@ -86,3 +86,4 @@ include qalc_engines/superatom_ti/UPSTREAM.md qalc_engines/superatom_ti/LICENSE
 include test_superatom_toolkit.py test_superatom_integration.py
 
 include examples/superatom_ti_study.json docs/QALC_3.0_SUPERATOM_INTEGRATION.md
+include qalc_engines/qalc_core_adapter.py

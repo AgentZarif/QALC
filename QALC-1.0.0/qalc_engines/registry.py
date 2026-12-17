@@ -21,8 +21,8 @@ _ENGINE_INFO: dict[str, dict[str, Any]] = {
             "external Wannier90, PythTB and Kwant models",
             "generic dense/sparse Hermitian H/S matrix models",
         ],
-        "operations": ["models", "run", "import", "inspect", "evaluate", "export"],
-        "common_engine_run": False,
+        "operations": ["simulate", "models", "run", "import", "inspect", "evaluate", "export"],
+        "common_engine_run": True,
         "entrypoint": "existing qalc command family",
         "scientific_scope": (
             "QALC model-Hamiltonian calculations; not self-consistent DFT or Hartree-Fock."

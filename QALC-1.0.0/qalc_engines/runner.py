@@ -47,10 +47,9 @@ def run_engine(engine_id: str, config: Mapping[str, Any]) -> dict[str, Any]:
     """Run an engine through the common QALC JSON-result interface."""
     key = canonical_engine_id(engine_id)
     if key == "qalc-core":
-        raise EngineError(
-            "QALC Core uses its established qalc run/import/inspect/evaluate/export "
-            "commands; the common engine-run interface is currently for superatom-ti."
-        )
+        from .qalc_core_adapter import run_qalc_core
+
+        return run_qalc_core(config)
     if key == "superatom-ti":
         from .superatom_adapter import run_superatom
 

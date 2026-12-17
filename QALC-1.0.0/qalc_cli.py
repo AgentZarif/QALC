@@ -71,7 +71,7 @@ def build_parser() -> argparse.ArgumentParser:
     engine_info.add_argument("engine_id", help="registered engine identifier")
     engine_info.add_argument("--json", action="store_true", help="print engine metadata as JSON")
     engine_run = engine_actions.add_parser("run", help="execute a versioned engine configuration")
-    engine_run.add_argument("engine_id", choices=("superatom-ti", "superatom"), help="engine to execute")
+    engine_run.add_argument("engine_id", choices=("qalc-core", "superatom-ti", "superatom"), help="engine to execute")
     engine_run.add_argument("--config", type=Path, required=True, help="engine configuration JSON file")
     engine_run.add_argument(
         "--output", type=Path, default=Path("-"),

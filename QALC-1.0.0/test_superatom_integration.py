@@ -73,6 +73,22 @@ class EngineRegistryTests(unittest.TestCase):
         with self.assertRaises(EngineError):
             get_engine_info("not-a-real-engine")
 
+    def test_qalc_core_uses_native_simulation_inside_common_envelope(self) -> None:
+        config = {"model": "periodic_chain", "n_sites": 8, "steps": 3, "dt": 0.02}
+        info = get_engine_info("qalc-core")
+        self.assertTrue(info["common_engine_run"])
+        result = run_engine("qalc-core", config)
+        self.assertEqual(result["schema"], "qalc.engine-run-result")
+        self.assertEqual(result["engine"]["id"], "qalc-core")
+        self.assertEqual(result["native_result"]["schema"], "qalc-core.simulation-result")
+        self.assertTrue(result["native_result"]["report"]["completed"])
+        self.assertEqual(result["provenance"]["input_configuration"]["model"], "periodic_chain")
+        json.dumps(result, allow_nan=False)
+
+    def test_qalc_core_rejects_invalid_simulation_configuration(self) -> None:
+        with self.assertRaises(EngineError):
+            run_engine("qalc-core", {"model": "not-a-qalc-model"})
+
 
 class SuperatomEngineAdapterTests(unittest.TestCase):
     @unittest.skipUnless(
