@@ -89,7 +89,50 @@ The response explicitly reports the full 3D topological invariant as undefined i
 
 At the texture's gap-closing values, the API responds with HTTP 422 rather than returning an invariant for a gapless line bundle.
 
-## Error behaviour
+## QALC 3.0 multi-engine endpoints (development preview)
+
+The QALC 3.0 integration branch adds a common engine catalog and execution interface to the local service:
+
+- `GET /engines` lists registered first-party engines and their supported operations.
+- `GET /engines/{engine_id}` returns one engine's model scope, version and optional-dependency status.
+- `POST /engines/{engine_id}/run` validates an engine-specific JSON configuration and returns the common `qalc.engine-run-result` version-1 envelope.
+
+Example QALC Core request:
+
+```bash
+curl -X POST http://127.0.0.1:8000/engines/qalc-core/run \
+  -H "Content-Type: application/json" \
+  -d '{"model":"periodic_chain","n_sites":8,"steps":3,"dt":0.02}'
+```
+
+Example Superatom request using the version-1 workflow schema:
+
+```bash
+curl -X POST http://127.0.0.1:8000/engines/superatom-ti/run \
+  -H "Content-Type: application/json" \
+  --data-binary @examples/superatom_ti_study.json
+```
+
+The outer envelope is common, but the native result schemas remain engine-specific: `qalc-core.simulation-result` and `superatom.run-results`. A Superatom execution requires the optional `qalc[superatom]` dependencies. The API performs no automatic unit conversion and preserves the native report. Invalid engine IDs return HTTP 404; invalid configurations or unavailable optional dependencies return HTTP 422 with a structured reason.
+
+This interface is synchronous and intended for loopback research use. Long-running scans occupy the request worker; this is not a durable job queue or a production execution service. See [the QALC 3.0 architecture](QALC_3.0_SUPERATOM_INTEGRATION.md) for boundaries and release gates.
+
+## `POST /experiments/run` — multi-engine experiment (QALC 3.0 preview)
+
+Submit a version-1 `qalc.experiment` manifest containing a list of independent tasks. Each task names an engine and supplies that engine's native configuration. QALC executes tasks concurrently with a bounded worker pool and returns one `qalc.experiment-run-result` report.
+
+Example:
+
+```bash
+curl -X POST http://127.0.0.1:8000/experiments/run \
+  -H "Content-Type: application/json" \
+  --data-binary @examples/multi_engine_experiment.json
+```
+
+The report preserves the input task order and includes task-level results/errors, durations, input fingerprint and result fingerprints. Machine-readable draft-2020-12 contracts are provided in [`qalc-experiment-v1.schema.json`](schemas/qalc-experiment-v1.schema.json) and [`qalc-experiment-run-result-v1.schema.json`](schemas/qalc-experiment-run-result-v1.schema.json). A scientifically valid run of both engines is demonstrated by the example manifest. Tasks are independent in schema v1: they run together but do not consume one another's outputs. A task may expand a Cartesian grid using a `sweep` map from existing JSON Pointer paths to scalar value arrays; each expanded point has a stable ID and recorded override values. Cross-engine dataflow is reserved for a future typed-artifact/DAG layer.
+
+The route runs synchronously in the local API worker. There is no durable job queue, crash recovery or remote scheduler yet. Invalid manifests return HTTP 422; valid manifests return an experiment report even when one or more individual tasks fail.
+
 
 - HTTP 422 is returned for schema errors, invalid physical parameters, incompatible initial-state dimensions, sentinel halts, non-finite inputs, and surface-texture gap closures.
 - Sentinel errors include a machine-readable code and physical/numerical reason.

@@ -89,6 +89,44 @@ An optional `--metadata-output` JSON sidecar records the source provider, model 
 
 The exporter refuses to overwrite its source bundle, rejects colliding output paths, checks filename suffixes and requires explicit `--overwrite` for existing destinations.
 
+## QALC 3.0 multi-engine preview
+
+The QALC 3.0 integration branch adds a common engine registry while retaining the existing QALC Core command family.
+
+List the registered engines and inspect the Superatom engine contract:
+
+```bash
+qalc engines --json
+qalc engine info superatom-ti --json
+```
+
+Install the optional Superatom dependencies from the QALC project root:
+
+```bash
+python -m pip install -e ".[superatom]"
+```
+
+Run either engine through the common interface. QALC Core uses the same request schema as `POST /simulate`; Superatom uses its native version-1 study configuration:
+
+```bash
+qalc engine run qalc-core --config examples/periodic_chain_request.json --output results/core-study.json
+qalc engine run superatom-ti --config examples/superatom_ti_study.json --output results/superatom-study.json
+```
+
+Both results use schema `qalc.engine-run-result` version 1. Their native payloads remain engine-specific: `qalc-core.simulation-result` for Core and the complete `superatom.run-results` report for Superatom. The adapter preserves units, basis/radial-grid conventions, provenance and scientific warnings; it does not convert units or silently create a QALC `.qalc` Hamiltonian bundle. The same registry and dispatch are exposed by the local API as `GET /engines`, `GET /engines/{id}`, and `POST /engines/{id}/run`. The original `qalc run/import/inspect/evaluate/export` commands remain supported.
+
+Run a joint experiment from one manifest:
+
+```bash
+qalc experiment run --config examples/multi_engine_experiment.json --output results/joint-study.json
+```
+
+The version-1 `qalc.experiment` manifest contains metadata, an execution policy and a list of independent engine tasks. A task may also define a Cartesian `sweep` object whose keys are JSON Pointers to existing configuration fields and whose values are arrays of scalar overrides. Machine-readable JSON Schemas for the input manifest and result report are in [`docs/schemas/`](schemas/). The default worker count is 2; the current limit is 4 workers and 16 tasks. Results retain manifest order even when tasks finish in a different order. Each task has its own status, timings, result SHA-256 and native-preserving engine result. A failed task does not delete successful task outputs; the report status becomes `partial_failure` or `failed`, and the CLI returns exit code 1 after writing the report.
+
+Sweep expansion produces stable task IDs (`<task-id>-0001`, etc.) and records each point's applied overrides. The current task cap of 16 applies after expansion. Schema v1 runs independent tasks concurrently. It does not yet support task dependencies, cross-engine artifact passing, checkpoint/resume or a durable job queue. Thread-pool execution is synchronous and bounded; it is suitable for small local research experiments, not a replacement for a distributed HPC scheduler.
+
+This is experimental QALC 3.0 development on `qalc-3.0.0/superatom-integration`, not a released feature. See the [product vision and technical roadmap](QALC_3.0_RESEARCH_PLATFORM_ROADMAP.md) and [architecture/release gates](QALC_3.0_SUPERATOM_INTEGRATION.md).
+
 ## Scope
 
 The CLI exposes the three models supported by the current `/simulate` service. It does not make QALC an ab-initio DFT/Hartree–Fock package, and it does not expose every research-stage driver as a stable command. The research sweep scripts remain documented separately so their parameters and output contracts can mature before they are promoted to a public CLI.

@@ -1,5 +1,24 @@
 # Changelog
 
+## 3.0.0 development — reproducible multi-engine experiments (unreleased)
+
+- Add the versioned `qalc.experiment` schema, bounded concurrent runner and Cartesian JSON-Pointer parameter sweeps for independent QALC Core and Superatom tasks.
+- Add `qalc experiment run` and `POST /experiments/run` so both specialist engines can run inside one experiment manifest.
+- Preserve manifest task order, native engine result envelopes, per-task status/timing, sweep coordinates, per-task configuration hashes, partial failures, the complete input manifest, runtime metadata, input SHA-256 and result SHA-256.
+- Add a joint-engine example manifest and concurrency, partial-failure, CLI and API regressions.
+- Document the broader research-platform roadmap, typed scientific artifact layer, dependency-aware workflows and long-term researcher workspace.
+- Experiment schema v1 does not imply physical coupling or task-to-task dependencies; durable scheduling, checkpoint/resume and cross-engine artifact exchange remain future milestones.
+
+## 3.0.0 development — unified QALC and Superatom engines (unreleased)
+
+- Add a multi-engine registry for QALC Core and the maintained Superatom TI Toolkit.
+- Vendor Superatom TI Toolkit 0.14.0 from a pinned upstream commit under `qalc_engines.superatom_ti`, preserving its MIT license and upstream provenance while excluding historical research archives.
+- Add a QALC adapter that executes Superatom's public workflow API and wraps the complete native `superatom.run-results` report in a versioned `qalc.engine-run-result` envelope.
+- Expose engine catalog, metadata and execution through the local FastAPI service (`GET /engines`, `GET /engines/{engine_id}`, `POST /engines/{engine_id}/run`), alongside the unified CLI.
+- Add `qalc engines`, `qalc engine info`, and `qalc engine run` commands; dispatch both QALC Core simulation requests and Superatom researcher-study configurations through one versioned result envelope, while retaining each engine’s native result schema and the standalone Superatom package/CLI.
+- Keep QALC `.qalc` Hamiltonian bundles separate from Superatom solver-result reports; do not infer unit conversions or represent radial eigenstates as generic Hamiltonian matrices.
+- Add upstream-toolkit and cross-engine parity regressions plus an isolated CI job. These changes are experimental and do not constitute a QALC 3.0.0 release.
+
 ## 2.0.0 release candidate — 2026-12-17
 
 QALC 2.0.0 is an interoperability release, not a self-consistent ab-initio electronic-structure package.

@@ -18,7 +18,32 @@ The Kitaev–Anderson transfer-matrix mapping and generic weak-disorder Born coe
 
 ## Interoperability status
 
-The 2.0 interoperability work is under active development on `main`; the released package version remains **1.0.0**. The current workflow includes dense/sparse/Matrix Market H/S import/export, and `qalc evaluate` for stored matrices plus reconstructed numeric Wannier90/PythTB periodic models. It does not turn QALC into a DFT or self-consistent ab-initio package. See the [2.0 roadmap](docs/ROADMAP_2.0.md), [release audit](docs/RELEASE_AUDIT_2.0.0.md), and [CLI guide](docs/CLI.md) for evidence and limitations.
+QALC 2.0.0 remains a release candidate focused on external-model interoperability; it is not a self-consistent DFT or Hartree–Fock package. A separate `qalc-3.0.0/superatom-integration` branch is prototyping a multi-engine architecture that brings the maintained Superatom TI Toolkit into the `qalc` application without combining its physics model with QALC’s tight-binding models. This 3.0.0 work is experimental and is not part of the 2.0.0 release candidate.
+
+## QALC 3.0 multi-engine preview
+
+QALC 3.0 development introduces a first-party engine registry. The original QALC finite/model-Hamiltonian workflows remain available as the QALC Core engine; the maintained Superatom continuum spherical hard-wall TI solver is available as a separate `superatom-ti` engine.
+
+On the integration branch, install the optional solver dependencies and discover the engines:
+
+```bash
+python -m pip install -e ".[superatom]"
+qalc engines --json
+qalc engine info superatom-ti --json
+```
+
+Run either engine through the same command surface. QALC Core accepts the existing `POST /simulate` request shape:
+
+```bash
+qalc engine run qalc-core --config examples/periodic_chain_request.json --output results/core-study.json
+qalc engine run superatom-ti --config examples/superatom_ti_study.json --output results/superatom-study.json
+```
+
+Both produce the same versioned QALC result envelope while preserving their distinct native result schemas. The Superatom report includes its original configuration fingerprint, units, radial basis ordering, discretization metadata and numerical warnings. The existing `.qalc` format remains for Hamiltonian/overlap model bundles; Superatom run reports are not misrepresented as generic QALC Hamiltonians. No automatic unit conversion is performed.
+
+The same registry and dispatch are exposed by QALC’s local API as `GET /engines`, `GET /engines/{id}`, and `POST /engines/{id}/run`. Experiment manifests and result contracts are versioned in [`docs/schemas/`](docs/schemas/). The vendored implementation is pinned to [Superatom upstream commit 932e743](https://github.com/AgentZarif/superatom-paper-research/commit/932e7433a593336c39f877d2f19c5cc9b5536728) and keeps its own MIT notice. Its standalone repository and `superatom-ti` / `spherical-ti` commands remain separate and usable. The historical spherical-jellium/SOC archive is not included in the maintained engine.
+
+Run both engines within one experiment using `qalc experiment run --config examples/multi_engine_experiment.json --output results/joint-study.json`. The current manifest runs independent tasks concurrently and preserves each native report; it does not claim physical coupling between unlike models. See the [QALC 3.0 product vision and technical roadmap](docs/QALC_3.0_RESEARCH_PLATFORM_ROADMAP.md) and [integration contract](docs/QALC_3.0_SUPERATOM_INTEGRATION.md). This is a development preview, not a 3.0.0 release.
 
 ## What is included
 
@@ -49,7 +74,9 @@ The 2.0 interoperability work is under active development on `main`; the release
 - `spinful.py` — Rashba, Kane–Mele, Haldane-type terms, symmetry checks, and spin-Bott diagnostics.
 - `clusters.py`, `stage6_sweep.py` — idealized Mackay icosahedra, Peierls-field model, and finite-cluster sweep.
 - `surface_topology.py`, `stage6_surface_sweep.py` — outer-surface triangulation and a discrete spinor-line-bundle Chern calculation.
-- `qalc_cli.py` — command-line simulation plus `.qalc` import, inspection, H/S matrix export, and stored/new-k model evaluation.
+- `qalc_cli.py` — command-line simulation plus `.qalc` import, inspection, H/S matrix export, stored/new-k evaluation, and a QALC 3.0 engine registry/dispatch preview.
+- `qalc_engines/` — QALC 3.0 engine registry, native-preserving adapters and bounded concurrent multi-engine experiment runner.
+- `examples/multi_engine_experiment.json` — runnable QALC Core + Superatom experiment manifest.
 - `main_api.py` — local FastAPI endpoints (`/health`, `/simulate`).
 - `stage7_figures.py` — generation of the four consolidated figures.
 - `stage11_statistical_audit.py` — auditable Stage 11 post-processing of disorder ensembles, finite-size crossings, uncertainty CSVs/JSON, and figures.
