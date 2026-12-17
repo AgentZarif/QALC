@@ -213,7 +213,7 @@ class ToolkitTests(unittest.TestCase):
 
 
     def test_adaptive_scan_finds_narrow_minimum_missed_by_coarse_grid(self):
-        from superatom_ti.api import _scan_minima, _scan_minima_adaptive
+        from qalc_engines.superatom_ti.api import _scan_minima, _scan_minima_adaptive
 
         center = 0.12345
         width = 1e-4
@@ -487,7 +487,7 @@ class ToolkitTests(unittest.TestCase):
         self.assertTrue(result["regularized_individual_sqrt_branch_changes"])
 
     def test_complex_confluent_divided_difference_matches_nearby_roots(self):
-        from superatom_ti import _exact
+        from qalc_engines.superatom_ti import _exact
 
         critical_value = _exact._confluent_divided_difference(
             0.0, 1, 1, 0.25, 1.0, 1.0, 1.5, -0.25
@@ -618,7 +618,7 @@ class ResearchWorkflowTests(unittest.TestCase):
         }
 
     def test_research_workflow_returns_reproducible_machine_readable_report(self):
-        from superatom_ti import execute_config
+        from qalc_engines.superatom_ti import execute_config
 
         report = execute_config(self.config)
         self.assertEqual(report["schema"], "superatom.run-results")
@@ -638,7 +638,7 @@ class ResearchWorkflowTests(unittest.TestCase):
         self.assertEqual(report["provenance"]["input_configuration"]["schema_version"], 1)
 
     def test_research_workflow_rejects_unknown_keys_and_operations(self):
-        from superatom_ti import WorkflowConfigError, execute_config
+        from qalc_engines.superatom_ti import WorkflowConfigError, execute_config
 
         bad = dict(self.config)
         bad["unexpected"] = True
@@ -651,7 +651,7 @@ class ResearchWorkflowTests(unittest.TestCase):
             execute_config(bad)
 
     def test_research_workflow_rejects_duplicate_ids_and_incomplete_units(self):
-        from superatom_ti import WorkflowConfigError, execute_config
+        from qalc_engines.superatom_ti import WorkflowConfigError, execute_config
 
         bad = json.loads(json.dumps(self.config))
         bad["calculations"][1]["id"] = bad["calculations"][0]["id"]
@@ -664,7 +664,7 @@ class ResearchWorkflowTests(unittest.TestCase):
             execute_config(bad)
 
     def test_research_workflow_supports_model_overrides_and_eigensystems(self):
-        from superatom_ti import execute_config
+        from qalc_engines.superatom_ti import execute_config
 
         config = json.loads(json.dumps(self.config))
         config["calculations"].append({
@@ -701,7 +701,7 @@ class ResearchWorkflowTests(unittest.TestCase):
         )
 
     def test_research_workflow_checks_json_parameter_types(self):
-        from superatom_ti import WorkflowConfigError, execute_config
+        from qalc_engines.superatom_ti import WorkflowConfigError, execute_config
 
         config = json.loads(json.dumps(self.config))
         config["calculations"][0]["parameters"]["j"] = "0.5"
@@ -714,7 +714,7 @@ class ResearchWorkflowTests(unittest.TestCase):
             execute_config(config)
 
     def test_research_workflow_rejects_unknown_or_empty_model_override(self):
-        from superatom_ti import WorkflowConfigError, execute_config
+        from qalc_engines.superatom_ti import WorkflowConfigError, execute_config
 
         config = json.loads(json.dumps(self.config))
         config["calculations"][0]["model_overrides"] = {"mass": 5.0}
@@ -727,7 +727,7 @@ class ResearchWorkflowTests(unittest.TestCase):
             execute_config(config)
 
     def test_research_workflow_runs_stability_and_contour_operations(self):
-        from superatom_ti import execute_config
+        from qalc_engines.superatom_ti import execute_config
 
         config = json.loads(json.dumps(self.config))
         config["calculations"] = [
@@ -756,7 +756,7 @@ class ResearchWorkflowTests(unittest.TestCase):
         self.assertIn("resolution_results", report["calculations"][1]["result"])
 
     def test_research_workflow_reports_numerical_configuration_errors(self):
-        from superatom_ti import WorkflowConfigError, execute_config
+        from qalc_engines.superatom_ti import WorkflowConfigError, execute_config
 
         bad = json.loads(json.dumps(self.config))
         bad["calculations"][0]["parameters"]["parity"] = 0
