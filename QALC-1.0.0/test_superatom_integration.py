@@ -53,6 +53,31 @@ def _config() -> dict:
     }
 
 
+def _experiment_config() -> dict:
+    return {
+        "schema": "qalc.experiment",
+        "schema_version": 1,
+        "experiment": {
+            "id": "qalc-superatom-joint-smoke",
+            "title": "QALC Core and Superatom parallel smoke study",
+            "tags": ["integration", "parallel"],
+        },
+        "execution": {"max_workers": 2},
+        "tasks": [
+            {
+                "id": "core-chain",
+                "engine": "qalc-core",
+                "config": {"model": "periodic_chain", "n_sites": 8, "steps": 3, "dt": 0.02},
+            },
+            {
+                "id": "superatom-residual",
+                "engine": "superatom-ti",
+                "config": _config(),
+            },
+        ],
+    }
+
+
 class MultiEngineAPITests(unittest.TestCase):
     def test_api_lists_and_describes_both_engines(self) -> None:
         response = API_CLIENT.get("/engines")
@@ -85,6 +110,30 @@ class MultiEngineAPITests(unittest.TestCase):
         else:
             self.assertEqual(response.status_code, 422, response.text)
             self.assertIn("qalc[superatom]", response.json()["detail"]["reason"])
+
+    @unittest.skipUnless(
+        superatom_dependencies_available(),
+        "install qalc[superatom] to exercise both engines through the experiment API",
+    )
+    def test_api_runs_both_engines_as_one_experiment(self) -> None:
+        response = API_CLIENT.post("/experiments/run", json=_experiment_config())
+        self.assertEqual(response.status_code, 200, response.text)
+        report = response.json()
+        self.assertEqual(report["schema"], "qalc.experiment-run-result")
+        self.assertEqual(report["status"], "succeeded")
+        self.assertEqual(report["execution"]["task_count"], 2)
+        self.assertEqual(
+            [task["engine_id"] for task in report["tasks"]],
+            ["qalc-core", "superatom-ti"],
+        )
+        self.assertEqual(
+            report["tasks"][0]["result"]["native_result"]["schema"],
+            "qalc-core.simulation-result",
+        )
+        self.assertEqual(
+            report["tasks"][1]["result"]["native_result"]["schema"],
+            "superatom.run-results",
+        )
 
     def test_api_rejects_unknown_engine_and_invalid_core_request(self) -> None:
         unknown = API_CLIENT.get("/engines/not-an-engine")
@@ -233,6 +282,94 @@ class SuperatomUnifiedCLITests(unittest.TestCase):
             payload = json.loads(output_path.read_text(encoding="utf-8"))
             self.assertEqual(payload["schema"], "qalc.engine-run-result")
             self.assertEqual(payload["native_result"]["schema"], "superatom.run-results")
+
+
+class MultiEngineExperimentTests(unittest.TestCase):
+    @unittest.skipUnless(
+        superatom_dependencies_available(),
+        "install qalc[superatom] to run both numerical engines together",
+    )
+    def test_experiment_runs_qalc_core_and_superatom_and_preserves_native_results(self) -> None:
+        report = run_experiment(_experiment_config())
+        self.assertEqual(report["schema"], "qalc.experiment-run-result")
+        self.assertEqual(report["schema_version"], 1)
+        self.assertEqual(report["status"], "succeeded")
+        self.assertEqual(report["execution"]["task_count"], 2)
+        self.assertEqual(report["execution"]["requested_workers"], 2)
+        self.assertEqual(report["provenance"]["task_order"], ["core-chain", "superatom-residual"])
+        self.assertEqual([task["status"] for task in report["tasks"]], ["succeeded", "succeeded"])
+        self.assertEqual(
+            report["tasks"][0]["result"]["native_result"]["schema"],
+            "qalc-core.simulation-result",
+        )
+        self.assertEqual(
+            report["tasks"][1]["result"]["native_result"]["schema"],
+            "superatom.run-results",
+        )
+        self.assertEqual(len(report["provenance"]["input_sha256"]), 64)
+        json.dumps(report, allow_nan=False)
+
+    def test_experiment_runs_tasks_concurrently_and_keeps_input_order(self) -> None:
+        barrier = threading.Barrier(2)
+
+        def concurrent_runner(engine_id, config):
+            barrier.wait(timeout=5)
+            return {"schema": "test.result", "engine_id": engine_id, "config": dict(config)}
+
+        with mock.patch("qalc_engines.workflow.run_engine", side_effect=concurrent_runner):
+            report = run_experiment(_experiment_config())
+
+        self.assertEqual(report["status"], "succeeded")
+        self.assertEqual(report["execution"]["maximum_active_tasks_observed"], 2)
+        self.assertEqual(
+            [task["task_id"] for task in report["tasks"]],
+            ["core-chain", "superatom-residual"],
+        )
+
+    def test_experiment_captures_partial_failure_without_discarding_success(self) -> None:
+        def mixed_runner(engine_id, config):
+            if engine_id == "superatom-ti":
+                raise RuntimeError("intentional test failure")
+            return {"schema": "test.result", "engine_id": engine_id}
+
+        with mock.patch("qalc_engines.workflow.run_engine", side_effect=mixed_runner):
+            report = run_experiment(_experiment_config())
+
+        self.assertEqual(report["status"], "partial_failure")
+        self.assertEqual(report["execution"]["succeeded_tasks"], 1)
+        self.assertEqual(report["execution"]["failed_tasks"], 1)
+        self.assertEqual(report["tasks"][0]["status"], "succeeded")
+        self.assertEqual(report["tasks"][1]["status"], "failed")
+        self.assertEqual(report["tasks"][1]["error"]["type"], "RuntimeError")
+
+    def test_experiment_rejects_duplicate_ids_and_excessive_workers(self) -> None:
+        config = _experiment_config()
+        config["tasks"][1]["id"] = config["tasks"][0]["id"]
+        with self.assertRaisesRegex(EngineError, "duplicate task id"):
+            run_experiment(config)
+        config = _experiment_config()
+        config["execution"]["max_workers"] = 99
+        with self.assertRaisesRegex(EngineError, "max_workers"):
+            run_experiment(config)
+
+    @unittest.skipUnless(
+        superatom_dependencies_available(),
+        "install qalc[superatom] to run the joint-engine CLI test",
+    )
+    def test_cli_runs_joint_multi_engine_experiment(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            config_path = root / "experiment.json"
+            output_path = root / "result.json"
+            config_path.write_text(json.dumps(_experiment_config()), encoding="utf-8")
+            code = qalc_cli.main([
+                "experiment", "run", "--config", str(config_path),
+                "--output", str(output_path),
+            ])
+            self.assertEqual(code, 0)
+            report = json.loads(output_path.read_text(encoding="utf-8"))
+            self.assertEqual(report["status"], "succeeded")
+            self.assertEqual(len(report["tasks"]), 2)
 
 
 def tearDownModule() -> None:

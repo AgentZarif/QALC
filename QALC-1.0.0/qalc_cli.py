@@ -78,6 +78,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="write the versioned QALC engine result JSON; '-' writes to stdout",
     )
 
+    experiment = commands.add_parser("experiment", help="run a reproducible multi-engine experiment")
+    experiment_actions = experiment.add_subparsers(dest="experiment_action", required=True)
+    experiment_run = experiment_actions.add_parser("run", help="execute independent engine tasks concurrently")
+    experiment_run.add_argument("--config", type=Path, required=True, help="QALC experiment JSON file")
+    experiment_run.add_argument(
+        "--output", type=Path, default=Path("-"),
+        help="write the experiment result JSON; '-' writes to stdout",
+    )
+
     run = commands.add_parser("run", help="run a finite-system simulation")
     run.add_argument(
         "--request",
@@ -329,6 +338,16 @@ def _engine_run_command(args: argparse.Namespace) -> int:
     report = run_engine(args.engine_id, config)
     _write_json(report, args.output)
     return 0
+
+
+def _experiment_run_command(args: argparse.Namespace) -> int:
+    """Execute a bounded-concurrency multi-engine experiment."""
+    from qalc_engines import run_experiment
+
+    config = _load_request(args.config)
+    report = run_experiment(config)
+    _write_json(report, args.output)
+    return 0 if report["status"] == "succeeded" else 1
 
 
 def _run_command(args: argparse.Namespace) -> int:
@@ -1247,6 +1266,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             parser.error("an engine action is required")
         except Exception as exc:
             sys.stderr.write(f"QALC engine error: {exc}\n")
+            return 2
+    if args.command == "experiment":
+        try:
+            if args.experiment_action == "run":
+                return _experiment_run_command(args)
+            parser.error("an experiment action is required")
+        except Exception as exc:
+            sys.stderr.write(f"QALC experiment error: {exc}\n")
             return 2
     if args.command == "models":
         if args.json:

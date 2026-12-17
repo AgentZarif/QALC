@@ -344,5 +344,19 @@ def execute_engine_request(
         ) from exc
 
 
+@app.post("/experiments/run")
+def execute_experiment_request(configuration: dict[str, Any]) -> dict[str, Any]:
+    """Run independent multi-engine tasks as one reproducible experiment."""
+    from qalc_engines import EngineError, run_experiment
 
-__all__ = ["SimulationRequest", "app", "health", "simulate", "engine_catalog", "engine_details", "execute_engine_request"]
+    try:
+        return run_experiment(configuration)
+    except (EngineError, ValueError, TypeError, OverflowError) as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "experiment_validation_failed", "reason": str(exc)},
+        ) from exc
+
+
+
+__all__ = ["SimulationRequest", "app", "health", "simulate", "engine_catalog", "engine_details", "execute_engine_request", "execute_experiment_request"]
