@@ -68,7 +68,7 @@ class Stage7APITests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         payload = response.json()
         self.assertEqual(payload["status"], "ok")
-        self.assertEqual(payload["version"], "1.0.0")
+        self.assertEqual(payload["version"], "2.0.0")
         self.assertEqual(payload["units"]["hbar"], 1)
         self.assertIn("surface_texture", payload["available_models"])
 

@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "qalc-research-prototype"
-version = "1.0.0"
-description = "Finite-system tight-binding, BdG, and selected real-space topology diagnostics"
+version = "2.0.0"
+description = "Interoperable finite quantum Hamiltonians and computational-physics research tools"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"

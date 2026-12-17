@@ -186,7 +186,7 @@ def _make_model(request: SimulationRequest) -> tuple[Any, np.ndarray, dict[str, 
 
 app = FastAPI(
     title="QALC — Quantum Ab-Initio Lattice Calculator",
-    version="1.0.0",
+    version="2.0.0",
     description=(
         "Finite, non-periodic quantum simulation API. Units: hbar=1, energy=eV, lengths=lattice units. "
         "Topological outputs state their domain of validity explicitly."

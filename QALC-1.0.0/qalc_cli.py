@@ -51,7 +51,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--version",
         action="version",
-        version="QALC 1.0.0",
+        version="QALC 2.0.0",
     )
     commands = parser.add_subparsers(dest="command", required=True)
 
