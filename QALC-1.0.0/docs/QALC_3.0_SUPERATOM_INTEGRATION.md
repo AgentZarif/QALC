@@ -65,11 +65,13 @@ Proposed CLI:
 
 ```text
 qalc engines --json
+qalc engine info qalc-core --json
 qalc engine info superatom-ti --json
-qalc engine run superatom-ti --config study.json --output results/study.qalc-run.json
+qalc engine run qalc-core --config examples/periodic_chain_request.json --output results/core.qalc-run.json
+qalc engine run superatom-ti --config examples/superatom_ti_study.json --output results/superatom.qalc-run.json
 ```
 
-The original Superatom command `superatom-ti` and its `spherical-ti` compatibility alias remain supported in the standalone repository. The native Python API remains usable upstream. QALC becomes the unified front end, not a forced replacement for the standalone package.
+The original Superatom command `superatom-ti` and its `spherical-ti` compatibility alias remain supported in the standalone repository. The native Python API remains usable upstream. QALC becomes the unified front end, not a forced replacement for the standalone package. QALC Core also supports the common run envelope by validating and dispatching its existing simulation request schema through `main_api.SimulationRequest` and `simulate`.
 
 ## 6. Scientific and numerical boundaries
 

@@ -63,12 +63,6 @@ class EngineRegistryTests(unittest.TestCase):
             superatom_dependencies_available(),
         )
 
-    def test_qalc_core_uses_existing_cli_not_superatom_run_schema(self) -> None:
-        info = get_engine_info("qalc-core")
-        self.assertFalse(info["common_engine_run"])
-        with self.assertRaises(EngineError):
-            run_engine("qalc-core", _config())
-
     def test_unknown_engine_is_rejected(self) -> None:
         with self.assertRaises(EngineError):
             get_engine_info("not-a-real-engine")
@@ -137,6 +131,26 @@ class SuperatomEngineAdapterTests(unittest.TestCase):
 
 
 class SuperatomUnifiedCLITests(unittest.TestCase):
+    def test_engine_run_qalc_core_uses_common_result_envelope(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            config_path = root / "core.json"
+            output_path = root / "results" / "core.json"
+            config_path.write_text(
+                json.dumps({"model": "periodic_chain", "n_sites": 8, "steps": 3, "dt": 0.02}),
+                encoding="utf-8",
+            )
+            code = qalc_cli.main([
+                "engine", "run", "qalc-core",
+                "--config", str(config_path),
+                "--output", str(output_path),
+            ])
+            self.assertEqual(code, 0)
+            result = json.loads(output_path.read_text(encoding="utf-8"))
+            self.assertEqual(result["schema"], "qalc.engine-run-result")
+            self.assertEqual(result["engine"]["id"], "qalc-core")
+            self.assertTrue(result["native_result"]["report"]["completed"])
+
     def test_engines_json_command(self) -> None:
         output = io.StringIO()
         with contextlib.redirect_stdout(output):

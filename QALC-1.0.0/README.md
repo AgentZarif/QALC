@@ -32,13 +32,14 @@ qalc engines --json
 qalc engine info superatom-ti --json
 ```
 
-Run a Superatom configuration through the common QALC command surface:
+Run either engine through the same command surface. QALC Core accepts the existing `POST /simulate` request shape:
 
 ```bash
+qalc engine run qalc-core --config examples/periodic_chain_request.json --output results/core-study.json
 qalc engine run superatom-ti --config examples/superatom_ti_study.json --output results/superatom-study.json
 ```
 
-The QALC result envelope retains the complete native Superatom report, including its original configuration fingerprint, units, basis ordering, discretization metadata and numerical warnings. The existing `.qalc` format remains for Hamiltonian/overlap model bundles; Superatom run reports are not misrepresented as generic QALC Hamiltonians. No automatic unit conversion is performed.
+Both produce the same versioned QALC result envelope while preserving their distinct native result schemas. The Superatom report includes its original configuration fingerprint, units, radial basis ordering, discretization metadata and numerical warnings. The existing `.qalc` format remains for Hamiltonian/overlap model bundles; Superatom run reports are not misrepresented as generic QALC Hamiltonians. No automatic unit conversion is performed.
 
 The vendored implementation is pinned to [Superatom upstream commit 932e743](https://github.com/AgentZarif/superatom-paper-research/commit/932e7433a593336c39f877d2f19c5cc9b5536728) and keeps its own MIT notice. Its standalone repository and `superatom-ti` / `spherical-ti` commands remain separate and usable. The historical spherical-jellium/SOC archive is not included in the maintained engine.
 

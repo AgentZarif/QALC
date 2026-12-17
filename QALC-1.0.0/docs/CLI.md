@@ -106,13 +106,14 @@ Install the optional Superatom dependencies from the QALC project root:
 python -m pip install -e ".[superatom]"
 ```
 
-Run a version-1 Superatom workflow configuration through QALC:
+Run either engine through the common interface. QALC Core uses the same request schema as `POST /simulate`; Superatom uses its native version-1 study configuration:
 
 ```bash
+qalc engine run qalc-core --config examples/periodic_chain_request.json --output results/core-study.json
 qalc engine run superatom-ti --config examples/superatom_ti_study.json --output results/superatom-study.json
 ```
 
-The common result has schema `qalc.engine-run-result` version 1 and contains the complete native `superatom.run-results` report. It preserves native units, radial-grid and eigenvector conventions, provenance and warning text; it does not convert units or silently create a QALC `.qalc` Hamiltonian bundle. The QALC Core engine continues to use the established `qalc run/import/inspect/evaluate/export` commands.
+Both results use schema `qalc.engine-run-result` version 1. Their native payloads remain engine-specific: `qalc-core.simulation-result` for Core and the complete `superatom.run-results` report for Superatom. The adapter preserves units, basis/radial-grid conventions, provenance and scientific warnings; it does not convert units or silently create a QALC `.qalc` Hamiltonian bundle. The original `qalc run/import/inspect/evaluate/export` commands remain supported.
 
 This is experimental QALC 3.0 development on `qalc-3.0.0/superatom-integration`, not a released feature. See [the architecture and release gates](QALC_3.0_SUPERATOM_INTEGRATION.md).
 
