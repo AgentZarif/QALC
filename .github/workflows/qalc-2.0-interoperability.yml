@@ -238,11 +238,27 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -e ".[superatom]"
-      - name: Run upstream toolkit parity and QALC adapter tests
+      - name: Run upstream toolkit parity and QALC adapter/API tests
         run: |
           python -m unittest test_superatom_toolkit test_superatom_integration -v
           qalc engines --json
+          qalc engine info qalc-core --json
           qalc engine info superatom-ti --json
+          qalc engine run qalc-core --config examples/periodic_chain_request.json --output /tmp/qalc-core-engine-run.json
+          qalc engine run superatom-ti --config examples/superatom_ti_study.json --output /tmp/qalc-superatom-engine-run.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          core = json.loads(Path("/tmp/qalc-core-engine-run.json").read_text(encoding="utf-8"))
+          superatom = json.loads(Path("/tmp/qalc-superatom-engine-run.json").read_text(encoding="utf-8"))
+          assert core["schema"] == superatom["schema"] == "qalc.engine-run-result"
+          assert core["engine"]["id"] == "qalc-core"
+          assert superatom["engine"]["id"] == "superatom-ti"
+          assert core["native_result"]["schema"] == "qalc-core.simulation-result"
+          assert superatom["native_result"]["schema"] == "superatom.run-results"
+          print("Both CLI engines produced the common versioned result envelope.")
+          PY
 
   live-quimb-dmrg:
     name: live Quimb DMRG integration

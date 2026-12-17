@@ -29,7 +29,7 @@ QALC's existing engine instead centers on finite/model Hamiltonians, external Wa
 
 - One `qalc` executable and Python package.
 - An engine registry that reports engine identifiers, versions, model families, supported operations and optional requirements.
-- A common configuration dispatch and strict-JSON result envelope, exposed through both the CLI and local HTTP API.
+- A common configuration dispatch and strict-JSON result envelope, exposed through both the CLI and local HTTP API (`GET /engines`, `GET /engines/{engine_id}`, `POST /engines/{engine_id}/run`).
 - Shared provenance, input fingerprints, runtime metadata, output paths and error handling.
 - Common documentation and one release/CI process.
 

@@ -5,6 +5,7 @@
 - Add a multi-engine registry for QALC Core and the maintained Superatom TI Toolkit.
 - Vendor Superatom TI Toolkit 0.14.0 from a pinned upstream commit under `qalc_engines.superatom_ti`, preserving its MIT license and upstream provenance while excluding historical research archives.
 - Add a QALC adapter that executes Superatom's public workflow API and wraps the complete native `superatom.run-results` report in a versioned `qalc.engine-run-result` envelope.
+- Expose engine catalog, metadata and execution through the local FastAPI service (`GET /engines`, `GET /engines/{engine_id}`, `POST /engines/{engine_id}/run`), alongside the unified CLI.
 - Add `qalc engines`, `qalc engine info`, and `qalc engine run` commands; dispatch both QALC Core simulation requests and Superatom researcher-study configurations through one versioned result envelope, while retaining each engine’s native result schema and the standalone Superatom package/CLI.
 - Keep QALC `.qalc` Hamiltonian bundles separate from Superatom solver-result reports; do not infer unit conversions or represent radial eigenstates as generic Hamiltonian matrices.
 - Add upstream-toolkit and cross-engine parity regressions plus an isolated CI job. These changes are experimental and do not constitute a QALC 3.0.0 release.

@@ -232,5 +232,10 @@ class SuperatomUnifiedCLITests(unittest.TestCase):
             self.assertEqual(payload["native_result"]["schema"], "superatom.run-results")
 
 
+def tearDownModule() -> None:
+    """Close the dedicated test client after API adapter coverage."""
+    API_CLIENT.close()
+
+
 if __name__ == "__main__":
     unittest.main()
