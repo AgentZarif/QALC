@@ -89,6 +89,34 @@ The response explicitly reports the full 3D topological invariant as undefined i
 
 At the texture's gap-closing values, the API responds with HTTP 422 rather than returning an invariant for a gapless line bundle.
 
+## QALC 3.0 multi-engine endpoints (development preview)
+
+The QALC 3.0 integration branch adds a common engine catalog and execution interface to the local service:
+
+- `GET /engines` lists registered first-party engines and their supported operations.
+- `GET /engines/{engine_id}` returns one engine's model scope, version and optional-dependency status.
+- `POST /engines/{engine_id}/run` validates an engine-specific JSON configuration and returns the common `qalc.engine-run-result` version-1 envelope.
+
+Example QALC Core request:
+
+```bash
+curl -X POST http://127.0.0.1:8000/engines/qalc-core/run \
+  -H "Content-Type: application/json" \
+  -d '{"model":"periodic_chain","n_sites":8,"steps":3,"dt":0.02}'
+```
+
+Example Superatom request using the version-1 workflow schema:
+
+```bash
+curl -X POST http://127.0.0.1:8000/engines/superatom-ti/run \
+  -H "Content-Type: application/json" \
+  --data-binary @examples/superatom_ti_study.json
+```
+
+The outer envelope is common, but the native result schemas remain engine-specific: `qalc-core.simulation-result` and `superatom.run-results`. A Superatom execution requires the optional `qalc[superatom]` dependencies. The API performs no automatic unit conversion and preserves the native report. Invalid engine IDs return HTTP 404; invalid configurations or unavailable optional dependencies return HTTP 422 with a structured reason.
+
+This interface is synchronous and intended for loopback research use. Long-running scans occupy the request worker; this is not a durable job queue or a production execution service. See [the QALC 3.0 architecture](QALC_3.0_SUPERATOM_INTEGRATION.md) for boundaries and release gates.
+
 ## Error behaviour
 
 - HTTP 422 is returned for schema errors, invalid physical parameters, incompatible initial-state dimensions, sentinel halts, non-finite inputs, and surface-texture gap closures.

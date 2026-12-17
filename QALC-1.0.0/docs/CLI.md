@@ -113,7 +113,7 @@ qalc engine run qalc-core --config examples/periodic_chain_request.json --output
 qalc engine run superatom-ti --config examples/superatom_ti_study.json --output results/superatom-study.json
 ```
 
-Both results use schema `qalc.engine-run-result` version 1. Their native payloads remain engine-specific: `qalc-core.simulation-result` for Core and the complete `superatom.run-results` report for Superatom. The adapter preserves units, basis/radial-grid conventions, provenance and scientific warnings; it does not convert units or silently create a QALC `.qalc` Hamiltonian bundle. The original `qalc run/import/inspect/evaluate/export` commands remain supported.
+Both results use schema `qalc.engine-run-result` version 1. Their native payloads remain engine-specific: `qalc-core.simulation-result` for Core and the complete `superatom.run-results` report for Superatom. The adapter preserves units, basis/radial-grid conventions, provenance and scientific warnings; it does not convert units or silently create a QALC `.qalc` Hamiltonian bundle. The same registry and dispatch are exposed by the local API as `GET /engines`, `GET /engines/{id}`, and `POST /engines/{id}/run`. The original `qalc run/import/inspect/evaluate/export` commands remain supported.
 
 This is experimental QALC 3.0 development on `qalc-3.0.0/superatom-integration`, not a released feature. See [the architecture and release gates](QALC_3.0_SUPERATOM_INTEGRATION.md).
 

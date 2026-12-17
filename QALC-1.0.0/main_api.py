@@ -296,4 +296,53 @@ def simulate(request: SimulationRequest) -> dict[str, Any]:
         ) from exc
 
 
-__all__ = ["SimulationRequest", "app", "health", "simulate"]
+@app.get("/engines")
+def engine_catalog() -> dict[str, Any]:
+    """Return metadata for every registered first-party physics engine."""
+    from qalc_engines import list_engines
+
+    return {"engines": list_engines()}
+
+
+@app.get("/engines/{engine_id}")
+def engine_details(engine_id: str) -> dict[str, Any]:
+    """Return the supported model family, operations and runtime state of an engine."""
+    from qalc_engines import EngineError, get_engine_info
+
+    try:
+        return get_engine_info(engine_id)
+    except EngineError as exc:
+        raise HTTPException(
+            status_code=404,
+            detail={"code": "unknown_engine", "reason": str(exc)},
+        ) from exc
+
+
+@app.post("/engines/{engine_id}/run")
+def execute_engine_request(
+    engine_id: str,
+    configuration: dict[str, Any],
+) -> dict[str, Any]:
+    """Run a registered engine and return the common QALC result envelope."""
+    from qalc_engines import EngineError, run_engine
+    from qalc_engines.registry import canonical_engine_id
+
+    try:
+        canonical_engine_id(engine_id)
+    except EngineError as exc:
+        raise HTTPException(
+            status_code=404,
+            detail={"code": "unknown_engine", "reason": str(exc)},
+        ) from exc
+
+    try:
+        return run_engine(engine_id, configuration)
+    except (EngineError, ValueError, TypeError, OverflowError) as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "engine_execution_failed", "reason": str(exc)},
+        ) from exc
+
+
+
+__all__ = ["SimulationRequest", "app", "health", "simulate", "engine_catalog", "engine_details", "execute_engine_request"]

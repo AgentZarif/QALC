@@ -10,6 +10,8 @@ import unittest
 from pathlib import Path
 
 import qalc_cli
+from fastapi.testclient import TestClient
+from main_api import app
 from qalc_engines import (
     EngineError,
     get_engine_info,
@@ -18,6 +20,9 @@ from qalc_engines import (
     superatom_dependencies_available,
 )
 from qalc_engines.superatom_ti.workflow import execute_config
+
+
+API_CLIENT = TestClient(app)
 
 
 def _config() -> dict:
@@ -43,6 +48,46 @@ def _config() -> dict:
             }
         ],
     }
+
+
+class MultiEngineAPITests(unittest.TestCase):
+    def test_api_lists_and_describes_both_engines(self) -> None:
+        response = API_CLIENT.get("/engines")
+        self.assertEqual(response.status_code, 200, response.text)
+        identifiers = {item["id"] for item in response.json()["engines"]}
+        self.assertEqual(identifiers, {"qalc-core", "superatom-ti"})
+
+        detail = API_CLIENT.get("/engines/qalc-core")
+        self.assertEqual(detail.status_code, 200, detail.text)
+        self.assertTrue(detail.json()["common_engine_run"])
+
+    def test_api_runs_qalc_core_through_common_envelope(self) -> None:
+        response = API_CLIENT.post(
+            "/engines/qalc-core/run",
+            json={"model": "periodic_chain", "n_sites": 8, "steps": 3, "dt": 0.02},
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        result = response.json()
+        self.assertEqual(result["schema"], "qalc.engine-run-result")
+        self.assertEqual(result["engine"]["id"], "qalc-core")
+        self.assertTrue(result["native_result"]["report"]["completed"])
+
+    def test_api_handles_superatom_engine_and_optional_dependency_floor(self) -> None:
+        response = API_CLIENT.post("/engines/superatom-ti/run", json=_config())
+        if superatom_dependencies_available():
+            self.assertEqual(response.status_code, 200, response.text)
+            result = response.json()
+            self.assertEqual(result["engine"]["id"], "superatom-ti")
+            self.assertEqual(result["native_result"]["schema"], "superatom.run-results")
+        else:
+            self.assertEqual(response.status_code, 422, response.text)
+            self.assertIn("qalc[superatom]", response.json()["detail"]["reason"])
+
+    def test_api_rejects_unknown_engine_and_invalid_core_request(self) -> None:
+        unknown = API_CLIENT.get("/engines/not-an-engine")
+        self.assertEqual(unknown.status_code, 404)
+        invalid = API_CLIENT.post("/engines/qalc-core/run", json={"model": "invalid"})
+        self.assertEqual(invalid.status_code, 422)
 
 
 class EngineRegistryTests(unittest.TestCase):
