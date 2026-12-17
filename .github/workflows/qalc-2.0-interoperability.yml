@@ -270,7 +270,13 @@ jobs:
           experiment = json.loads(Path("/tmp/qalc-joint-experiment.json").read_text(encoding="utf-8"))
           assert experiment["schema"] == "qalc.experiment-run-result"
           assert experiment["status"] == "succeeded"
-          assert [task["engine_id"] for task in experiment["tasks"]] == ["qalc-core", "superatom-ti"]
+          assert [task["engine_id"] for task in experiment["tasks"]] == ["qalc-core", "qalc-core", "superatom-ti"]
+          assert experiment["execution"]["task_count"] == 3
+          assert experiment["provenance"]["input_manifest"]["tasks"][0]["sweep"]["/n_sites"] == [16, 24]
+          assert experiment["tasks"][0]["sweep_values"] == {"/n_sites": 16}
+          assert experiment["tasks"][1]["sweep_values"] == {"/n_sites": 24}
+          assert len(experiment["tasks"][0]["config_sha256"]) == 64
+          assert experiment["tasks"][0]["engine_version"] == "2.0.0"
           assert experiment["execution"]["requested_workers"] == 2
           assert experiment["execution"]["effective_workers"] == 2
           print("Both physics engines completed concurrently in one reproducible experiment.")

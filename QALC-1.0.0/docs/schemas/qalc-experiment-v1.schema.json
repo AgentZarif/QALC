@@ -79,6 +79,31 @@
           "config": {
             "type": "object",
             "description": "Native configuration object for the selected engine."
+          },
+          "sweep": {
+            "type": "object",
+            "minProperties": 1,
+            "description": "Optional Cartesian parameter grid. Keys are JSON Pointers to existing fields in config; each value is a non-empty array of scalar overrides.",
+            "additionalProperties": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
           }
         }
       }

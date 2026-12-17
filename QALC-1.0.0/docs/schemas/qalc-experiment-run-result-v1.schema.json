@@ -209,6 +209,26 @@
               },
               "engine_version": {
                 "type": "string"
+              },
+              "sweep_values": {
+                "type": "object",
+                "description": "The JSON Pointer overrides applied to this expanded task, when generated from a sweep.",
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
               }
             }
           },
@@ -269,6 +289,26 @@
               "config_sha256": {
                 "type": "string",
                 "pattern": "^[a-f0-9]{64}$"
+              },
+              "sweep_values": {
+                "type": "object",
+                "description": "The JSON Pointer overrides applied to this expanded task, when generated from a sweep.",
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
               }
             }
           }
