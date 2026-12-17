@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 import hashlib
 import json
+import platform
 import re
 import threading
 import time
@@ -147,24 +148,33 @@ def run_experiment(request: Mapping[str, Any]) -> dict[str, Any]:
         with lock:
             active_tasks += 1
             maximum_active_tasks = max(maximum_active_tasks, active_tasks)
+        task_config_json = _canonical_json(task["config"])
+        task_config_sha256 = hashlib.sha256(task_config_json.encode("utf-8")).hexdigest()
         try:
             native_envelope = run_engine(task["engine"], task["config"])
             result_json = _canonical_json(native_envelope)
-            return {
+            engine_info = native_envelope.get("engine", {})
+            engine_version = engine_info.get("version") if isinstance(engine_info, Mapping) else None
+            record = {
                 "task_id": task["id"],
                 "engine_id": task["engine"],
                 "status": "succeeded",
+                "config_sha256": task_config_sha256,
                 "started_at_utc": started,
                 "finished_at_utc": _utc_now(),
                 "duration_seconds": round(time.perf_counter() - task_clock, 6),
                 "result_sha256": hashlib.sha256(result_json.encode("utf-8")).hexdigest(),
                 "result": native_envelope,
             }
+            if isinstance(engine_version, str):
+                record["engine_version"] = engine_version
+            return record
         except Exception as exc:
             return {
                 "task_id": task["id"],
                 "engine_id": task["engine"],
                 "status": "failed",
+                "config_sha256": task_config_sha256,
                 "started_at_utc": started,
                 "finished_at_utc": _utc_now(),
                 "duration_seconds": round(time.perf_counter() - task_clock, 6),
@@ -207,6 +217,13 @@ def run_experiment(request: Mapping[str, Any]) -> dict[str, Any]:
             "input_schema": EXPERIMENT_SCHEMA,
             "input_schema_version": EXPERIMENT_SCHEMA_VERSION,
             "task_order": [task["id"] for task in tasks],
+            "input_manifest": normalized,
+        },
+        "runtime": {
+            "python_version": platform.python_version(),
+            "python_implementation": platform.python_implementation(),
+            "operating_system": platform.system(),
+            "machine": platform.machine(),
         },
         "tasks": ordered_results,
         "scientific_scope": {
