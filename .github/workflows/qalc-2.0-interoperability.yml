@@ -1,14 +1,19 @@
-name: QALC 2.0 interoperability
+name: QALC interoperability and research platform
 
 on:
   push:
     branches:
       - main
-      - "qalc-3.0.0/**"
   pull_request:
     branches:
       - main
   workflow_dispatch:
+
+# A branch update is validated once via its PR. Superseded commits cancel so
+# the newest scientific workflow is not buried under obsolete full matrices.
+concurrency:
+  group: qalc-validation-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
 
 jobs:
 
@@ -231,7 +236,7 @@ jobs:
           PY
 
   superatom-engine:
-    name: Superatom engine parity and unified CLI
+    name: Multi-engine research workflow, schema and CLI/API
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
