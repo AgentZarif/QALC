@@ -265,7 +265,8 @@ jobs:
           assert experiment["schema"] == "qalc.experiment-run-result"
           assert experiment["status"] == "succeeded"
           assert [task["engine_id"] for task in experiment["tasks"]] == ["qalc-core", "superatom-ti"]
-          assert experiment["execution"]["maximum_active_tasks_observed"] == 2
+          assert experiment["execution"]["requested_workers"] == 2
+          assert experiment["execution"]["effective_workers"] == 2
           print("Both physics engines completed concurrently in one reproducible experiment.")
 
           PY
