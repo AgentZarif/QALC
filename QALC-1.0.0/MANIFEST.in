@@ -87,3 +87,6 @@ include test_superatom_toolkit.py test_superatom_integration.py
 
 include examples/superatom_ti_study.json docs/QALC_3.0_SUPERATOM_INTEGRATION.md
 include qalc_engines/qalc_core_adapter.py
+
+# Multi-engine experiment orchestration and runnable joint-engine example
+include qalc_engines/workflow.py examples/multi_engine_experiment.json

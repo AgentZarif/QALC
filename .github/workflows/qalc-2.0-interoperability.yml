@@ -71,6 +71,8 @@ jobs:
               "qalc_engines/runner.py",
               "qalc_engines/superatom_adapter.py",
               "qalc_engines/qalc_core_adapter.py",
+              "qalc_engines/workflow.py",
+              "qalc_engines/workflow.py",
               "qalc_engines/superatom_ti/__init__.py",
               "qalc_engines/superatom_ti/_exact.py",
               "qalc_engines/superatom_ti/api.py",
@@ -246,6 +248,7 @@ jobs:
           qalc engine info superatom-ti --json
           qalc engine run qalc-core --config examples/periodic_chain_request.json --output /tmp/qalc-core-engine-run.json
           qalc engine run superatom-ti --config examples/superatom_ti_study.json --output /tmp/qalc-superatom-engine-run.json
+          qalc experiment run --config examples/multi_engine_experiment.json --output /tmp/qalc-joint-experiment.json
           python - <<'PY'
           import json
           from pathlib import Path
@@ -258,6 +261,13 @@ jobs:
           assert core["native_result"]["schema"] == "qalc-core.simulation-result"
           assert superatom["native_result"]["schema"] == "superatom.run-results"
           print("Both CLI engines produced the common versioned result envelope.")
+          experiment = json.loads(Path("/tmp/qalc-joint-experiment.json").read_text(encoding="utf-8"))
+          assert experiment["schema"] == "qalc.experiment-run-result"
+          assert experiment["status"] == "succeeded"
+          assert [task["engine_id"] for task in experiment["tasks"]] == ["qalc-core", "superatom-ti"]
+          assert experiment["execution"]["maximum_active_tasks_observed"] == 2
+          print("Both physics engines completed concurrently in one reproducible experiment.")
+
           PY
 
   live-quimb-dmrg:
