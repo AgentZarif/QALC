@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.0.0 development — reproducible multi-engine experiments (unreleased)
+
+- Add the versioned `qalc.experiment` schema and bounded concurrent runner for independent QALC Core and Superatom tasks.
+- Add `qalc experiment run` and `POST /experiments/run` so both specialist engines can run inside one experiment manifest.
+- Preserve manifest task order, native engine result envelopes, per-task status/timing, partial failures, input SHA-256 and result SHA-256.
+- Add a joint-engine example manifest and concurrency, partial-failure, CLI and API regressions.
+- Document the broader research-platform roadmap, typed scientific artifact layer, dependency-aware workflows and long-term researcher workspace.
+- Experiment schema v1 does not imply physical coupling or task-to-task dependencies; durable scheduling, checkpoint/resume and cross-engine artifact exchange remain future milestones.
+
 ## 3.0.0 development — unified QALC and Superatom engines (unreleased)
 
 - Add a multi-engine registry for QALC Core and the maintained Superatom TI Toolkit.

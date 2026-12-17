@@ -43,7 +43,7 @@ Both produce the same versioned QALC result envelope while preserving their dist
 
 The same registry and dispatch are exposed by QALC’s local API as `GET /engines`, `GET /engines/{id}`, and `POST /engines/{id}/run`. The vendored implementation is pinned to [Superatom upstream commit 932e743](https://github.com/AgentZarif/superatom-paper-research/commit/932e7433a593336c39f877d2f19c5cc9b5536728) and keeps its own MIT notice. Its standalone repository and `superatom-ti` / `spherical-ti` commands remain separate and usable. The historical spherical-jellium/SOC archive is not included in the maintained engine.
 
-See the [QALC 3.0 integration contract](docs/QALC_3.0_SUPERATOM_INTEGRATION.md). This is a development preview, not a 3.0.0 release.
+Run both engines within one experiment using `qalc experiment run --config examples/multi_engine_experiment.json --output results/joint-study.json`. The current manifest runs independent tasks concurrently and preserves each native report; it does not claim physical coupling between unlike models. See the [QALC 3.0 product vision and technical roadmap](docs/QALC_3.0_RESEARCH_PLATFORM_ROADMAP.md) and [integration contract](docs/QALC_3.0_SUPERATOM_INTEGRATION.md). This is a development preview, not a 3.0.0 release.
 
 ## What is included
 
@@ -75,7 +75,8 @@ See the [QALC 3.0 integration contract](docs/QALC_3.0_SUPERATOM_INTEGRATION.md).
 - `clusters.py`, `stage6_sweep.py` — idealized Mackay icosahedra, Peierls-field model, and finite-cluster sweep.
 - `surface_topology.py`, `stage6_surface_sweep.py` — outer-surface triangulation and a discrete spinor-line-bundle Chern calculation.
 - `qalc_cli.py` — command-line simulation plus `.qalc` import, inspection, H/S matrix export, stored/new-k evaluation, and a QALC 3.0 engine registry/dispatch preview.
-- `qalc_engines/` — QALC 3.0 first-party engine registry and Superatom TI adapter; the maintained Superatom solver is namespaced under `qalc_engines.superatom_ti`.
+- `qalc_engines/` — QALC 3.0 engine registry, native-preserving adapters and bounded concurrent multi-engine experiment runner.
+- `examples/multi_engine_experiment.json` — runnable QALC Core + Superatom experiment manifest.
 - `main_api.py` — local FastAPI endpoints (`/health`, `/simulate`).
 - `stage7_figures.py` — generation of the four consolidated figures.
 - `stage11_statistical_audit.py` — auditable Stage 11 post-processing of disorder ensembles, finite-size crossings, uncertainty CSVs/JSON, and figures.

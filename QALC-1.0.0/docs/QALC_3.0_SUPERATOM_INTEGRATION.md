@@ -100,4 +100,12 @@ The original Superatom command `superatom-ti` and its `spherical-ti` compatibili
 6. **Packaging and compatibility:** build wheel/sdist; test Python 3.10–3.13; verify declared minimum dependencies; run original QALC and Superatom regression suites.
 7. **Release candidate:** complete an independent integration audit, update README/changelog/citation/release notes, and verify the exact versioned 3.0.0 artifacts before tagging.
 
+## 9. Research-platform direction
+
+The integration goal has expanded from a two-engine wrapper into a research environment. The first orchestration primitive is the versioned `qalc.experiment` manifest: it runs multiple independent engine tasks concurrently and records task-level outcomes in one `qalc.experiment-run-result`. See [the QALC 3.0 product vision and technical roadmap](QALC_3.0_RESEARCH_PLATFORM_ROADMAP.md).
+
+The next architecture layer is a typed scientific-artifact contract for matrices, basis descriptors, eigenpairs, spectra, observables, radial eigensystems and validation reports. Only explicit, validated converters may connect engine outputs to downstream inputs. QALC 3.0 must not infer physical coupling merely because two tasks appear in one manifest.
+
+The present experiment runner is bounded, synchronous and in-memory. It does not yet provide persistent scheduling, checkpoint/resume, dependency-aware DAGs, caching, remote execution or a generic unit-conversion framework. Those are release-planning targets, not existing capabilities.
+
 No QALC 3.0.0 version bump, tag or release should occur until these gates pass.

@@ -115,7 +115,17 @@ qalc engine run superatom-ti --config examples/superatom_ti_study.json --output 
 
 Both results use schema `qalc.engine-run-result` version 1. Their native payloads remain engine-specific: `qalc-core.simulation-result` for Core and the complete `superatom.run-results` report for Superatom. The adapter preserves units, basis/radial-grid conventions, provenance and scientific warnings; it does not convert units or silently create a QALC `.qalc` Hamiltonian bundle. The same registry and dispatch are exposed by the local API as `GET /engines`, `GET /engines/{id}`, and `POST /engines/{id}/run`. The original `qalc run/import/inspect/evaluate/export` commands remain supported.
 
-This is experimental QALC 3.0 development on `qalc-3.0.0/superatom-integration`, not a released feature. See [the architecture and release gates](QALC_3.0_SUPERATOM_INTEGRATION.md).
+Run a joint experiment from one manifest:
+
+```bash
+qalc experiment run --config examples/multi_engine_experiment.json --output results/joint-study.json
+```
+
+The version-1 `qalc.experiment` manifest contains metadata, an execution policy and a list of independent engine tasks. The default worker count is 2; the current limit is 4 workers and 16 tasks. Results retain manifest order even when tasks finish in a different order. Each task has its own status, timings, result SHA-256 and native-preserving engine result. A failed task does not delete successful task outputs; the report status becomes `partial_failure` or `failed`, and the CLI returns exit code 1 after writing the report.
+
+Schema v1 runs independent tasks concurrently. It does not yet support task dependencies, cross-engine artifact passing, checkpoint/resume or a durable job queue. Thread-pool execution is synchronous and bounded; it is suitable for small local research experiments, not a replacement for a distributed HPC scheduler.
+
+This is experimental QALC 3.0 development on `qalc-3.0.0/superatom-integration`, not a released feature. See the [product vision and technical roadmap](QALC_3.0_RESEARCH_PLATFORM_ROADMAP.md) and [architecture/release gates](QALC_3.0_SUPERATOM_INTEGRATION.md).
 
 ## Scope
 

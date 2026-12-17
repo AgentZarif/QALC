@@ -117,7 +117,22 @@ The outer envelope is common, but the native result schemas remain engine-specif
 
 This interface is synchronous and intended for loopback research use. Long-running scans occupy the request worker; this is not a durable job queue or a production execution service. See [the QALC 3.0 architecture](QALC_3.0_SUPERATOM_INTEGRATION.md) for boundaries and release gates.
 
-## Error behaviour
+## `POST /experiments/run` — multi-engine experiment (QALC 3.0 preview)
+
+Submit a version-1 `qalc.experiment` manifest containing a list of independent tasks. Each task names an engine and supplies that engine's native configuration. QALC executes tasks concurrently with a bounded worker pool and returns one `qalc.experiment-run-result` report.
+
+Example:
+
+```bash
+curl -X POST http://127.0.0.1:8000/experiments/run \
+  -H "Content-Type: application/json" \
+  --data-binary @examples/multi_engine_experiment.json
+```
+
+The report preserves the input task order and includes task-level results/errors, durations, input fingerprint and result fingerprints. A scientifically valid run of both engines is demonstrated by the example manifest. Tasks are independent in schema v1: they run together but do not consume one another's outputs. Cross-engine dataflow is reserved for a future typed-artifact/DAG layer.
+
+The route runs synchronously in the local API worker. There is no durable job queue, crash recovery or remote scheduler yet. Invalid manifests return HTTP 422; valid manifests return an experiment report even when one or more individual tasks fail.
+
 
 - HTTP 422 is returned for schema errors, invalid physical parameters, incompatible initial-state dimensions, sentinel halts, non-finite inputs, and surface-texture gap closures.
 - Sentinel errors include a machine-readable code and physical/numerical reason.
