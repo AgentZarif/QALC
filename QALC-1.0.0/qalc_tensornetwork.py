@@ -11,6 +11,7 @@ from dataclasses import dataclass
 import importlib
 import math
 from numbers import Real
+from time import perf_counter
 from typing import Any, Sequence
 
 import numpy as np
@@ -35,6 +36,8 @@ class QuimbDMRGResult:
     spin_dot_correlations: tuple[float, ...]
     entanglement_profile_bits: tuple[float, ...]
     bond_dimensions: tuple[int, ...]
+    observed_bond_dimensions: tuple[int, ...]
+    dmrg_solve_seconds: float
     cutoff: float
     tolerance: float
     max_sweeps: int
@@ -44,6 +47,11 @@ class QuimbDMRGResult:
     def sweep_count(self) -> int:
         """Number of recorded energy updates (Quimb energy-history entries)."""
         return len(self.energy_history)
+
+    @property
+    def max_observed_bond_dimension(self) -> int:
+        """Largest internal bond dimension of the final MPS state."""
+        return max(self.observed_bond_dimensions, default=1)
 
 
 def _positive_real(value: Any, label: str) -> float:
@@ -157,6 +165,7 @@ def run_quimb_dmrg(
         which="SA",
         p0=initial_state,
     )
+    solve_started = perf_counter()
     converged = bool(
         dmrg.solve(
             tol=tolerance_value,
@@ -164,6 +173,29 @@ def run_quimb_dmrg(
             verbosity=verbosity_value,
         )
     )
+    dmrg_solve_seconds = perf_counter() - solve_started
+    if not math.isfinite(dmrg_solve_seconds) or dmrg_solve_seconds < 0.0:
+        raise ManyBodyError("Quimb returned an invalid DMRG solve duration")
+
+    # Keep the configured schedule distinct from the actual final MPS bonds.
+    # bond_sizes() reports the internal dimension of every OBC bond.
+    try:
+        observed_bond_dimensions = tuple(
+            _positive_integer(value, "observed MPS bond dimension")
+            for value in dmrg.state.bond_sizes()
+        )
+    except (AttributeError, TypeError) as exc:
+        raise ManyBodyError(
+            "Quimb did not expose the final MPS bond dimensions"
+        ) from exc
+    if len(observed_bond_dimensions) != model.n_sites - 1:
+        raise ManyBodyError(
+            "Quimb returned an unexpected number of MPS bond dimensions"
+        )
+    if any(value > max(dims) for value in observed_bond_dimensions):
+        raise ManyBodyError(
+            "the observed MPS bond dimension exceeds the configured maximum"
+        )
 
     energy_value = complex(dmrg.energy)
     if not math.isfinite(energy_value.real) or not math.isfinite(
@@ -296,6 +328,8 @@ def run_quimb_dmrg(
         spin_dot_correlations=tuple(spin_dot_values),
         entanglement_profile_bits=tuple(entropy_values),
         bond_dimensions=dims,
+        observed_bond_dimensions=observed_bond_dimensions,
+        dmrg_solve_seconds=float(dmrg_solve_seconds),
         cutoff=cutoff_value,
         tolerance=tolerance_value,
         max_sweeps=sweeps,

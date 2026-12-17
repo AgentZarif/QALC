@@ -165,7 +165,9 @@ conventions, coupling values, boundaries, and quantum-number sectors.
    entanglement profiles (now implemented for the initial isotropic-chain
    bridge), then add a validated energy-variance or residual diagnostic.
    Track convergence against DMRG bond dimension and discarded weight, wall
-   time, and measured peak memory.
+   time, and measured peak memory. The bridge now records actual final bond
+   sizes and solver time, but does not yet record the full sweep-by-sweep
+   discarded-weight history or process peak memory.
 3. Use ED only where the selected sector remains manageable. Increase chain
    length and DMRG bond dimension separately; report the hardware and software
    versions so timing comparisons are interpretable.
@@ -185,7 +187,11 @@ observables are evaluated directly as MPS contractions (two-site reduced
 expectations and Quimb's squared Schmidt weights), not by expanding the full
 state vector.
 The adapter compares those quantities with the ED reference in the example
-and integration tests. It is not a symmetry-blocked U(1) MPS implementation,
+and integration tests. It also records the requested bond-dimension schedule
+separately from the actual final MPS bond size at every cut, and times the
+DMRG solve separately from the full adapter call. These are descriptive
+measurements from the run, not hardware-independent performance claims. It is
+not a symmetry-blocked U(1) MPS implementation,
 so the measured magnetization must not be confused with a structural
 quantum-number constraint.
 

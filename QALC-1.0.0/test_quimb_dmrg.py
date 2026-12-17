@@ -88,6 +88,10 @@ class QuimbDMRGIntegrationTests(unittest.TestCase):
         self.assertTrue(result.energy_history)
         self.assertLess(abs(result.total_sz_expectation), 1.0e-8)
         self.assertGreaterEqual(result.sweep_count, 1)
+        self.assertEqual(len(result.observed_bond_dimensions), model.n_sites - 1)
+        self.assertTrue(all(value >= 1 for value in result.observed_bond_dimensions))
+        self.assertLessEqual(result.max_observed_bond_dimension, 8)
+        self.assertGreaterEqual(result.dmrg_solve_seconds, 0.0)
         np.testing.assert_allclose(
             result.spin_dot_correlations, exact_correlations, rtol=0.0, atol=1.0e-8
         )
@@ -124,6 +128,10 @@ class QuimbDMRGIntegrationTests(unittest.TestCase):
         self.assertLess(result.energy_variance, 1.0e-7)
         self.assertGreaterEqual(result.energy_variance, 0.0)
         self.assertLess(abs(result.total_sz_expectation), 1.0e-8)
+        self.assertEqual(len(result.observed_bond_dimensions), model.n_sites - 1)
+        self.assertTrue(all(value >= 1 for value in result.observed_bond_dimensions))
+        self.assertLessEqual(result.max_observed_bond_dimension, 16)
+        self.assertGreaterEqual(result.dmrg_solve_seconds, 0.0)
         np.testing.assert_allclose(
             result.spin_dot_correlations, exact_correlations, rtol=0.0, atol=1.0e-7
         )
@@ -133,6 +141,37 @@ class QuimbDMRGIntegrationTests(unittest.TestCase):
             rtol=0.0,
             atol=1.0e-7,
         )
+
+    def test_eight_site_chain_matches_energy_and_observable_profiles(self) -> None:
+        model = HeisenbergChainED(8, 4)
+        exact_eigenpair = model.lowest_eigenpairs(k=1)
+        exact_energy = float(exact_eigenpair.eigenvalues[0])
+        exact_state = exact_eigenpair.eigenvectors[:, 0]
+        exact_correlations = tuple(
+            model.spin_dot_correlation(exact_state, site, site + 1)
+            for site in range(model.n_sites - 1)
+        )
+        exact_entropy_profile = model.entanglement_profile(exact_state)
+        result = run_quimb_dmrg(
+            model,
+            bond_dimensions=(4, 8, 16, 32),
+            cutoff=1.0e-11,
+            tolerance=1.0e-10,
+            max_sweeps=10,
+        )
+        self.assertTrue(result.converged, result.energy_history)
+        self.assertLess(abs(result.energy - exact_energy), 1.0e-7)
+        self.assertLess(result.energy_variance, 1.0e-7)
+        np.testing.assert_allclose(
+            result.spin_dot_correlations, exact_correlations, rtol=0.0, atol=1.0e-7
+        )
+        np.testing.assert_allclose(
+            result.entanglement_profile_bits,
+            exact_entropy_profile,
+            rtol=0.0,
+            atol=1.0e-7,
+        )
+        self.assertEqual(len(result.observed_bond_dimensions), model.n_sites - 1)
 
 
 if __name__ == "__main__":
