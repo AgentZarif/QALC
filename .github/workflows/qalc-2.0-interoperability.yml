@@ -22,6 +22,31 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Verify release version metadata
+        run: |
+          python - <<'PY'
+          import re
+          import tomllib
+          from pathlib import Path
+
+          expected = "2.0.0"
+          metadata = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))
+          checks = {
+              "pyproject.toml": metadata["project"]["version"],
+              "VERSION": Path("VERSION").read_text(encoding="utf-8").strip(),
+              "CITATION.cff": re.search(r"(?m)^version: (.+)$", Path("CITATION.cff").read_text(encoding="utf-8")).group(1),
+          }
+          for name, actual in checks.items():
+              if actual != expected:
+                  raise SystemExit(f"{name}: expected {expected}, found {actual}")
+          for name, needle in {
+              "qalc_cli.py": 'version="QALC 2.0.0"',
+              "main_api.py": 'version="2.0.0"',
+          }.items():
+              if needle not in Path(name).read_text(encoding="utf-8"):
+                  raise SystemExit(f"{name} does not report QALC {expected}")
+          print("All source version declarations agree on 2.0.0")
+          PY
       - name: Build source and wheel distributions
         run: |
           python -m pip install --upgrade pip build
@@ -105,7 +130,8 @@ jobs:
       - name: Smoke-test the installed wheel outside the source tree
         run: |
           cd /tmp
-          /tmp/qalc-wheel-smoke/bin/qalc --version
+          test "$(/tmp/qalc-wheel-smoke/bin/qalc --version)" = "QALC 2.0.0"
+          /tmp/qalc-wheel-smoke/bin/python -c "from importlib.metadata import version; assert version('qalc-research-prototype') == '2.0.0'"
           /tmp/qalc-wheel-smoke/bin/qalc --help
           /tmp/qalc-wheel-smoke/bin/qalc models --json
           /tmp/qalc-wheel-smoke/bin/qalc import --help
@@ -144,7 +170,8 @@ jobs:
         run: |
           /tmp/qalc-wheel-smoke/bin/python -m pip install --force-reinstall --no-deps dist/*.tar.gz
           cd /tmp
-          /tmp/qalc-wheel-smoke/bin/qalc --version
+          test "$(/tmp/qalc-wheel-smoke/bin/qalc --version)" = "QALC 2.0.0"
+          /tmp/qalc-wheel-smoke/bin/python -c "from importlib.metadata import version; assert version('qalc-research-prototype') == '2.0.0'"
           /tmp/qalc-wheel-smoke/bin/qalc models --json
           /tmp/qalc-wheel-smoke/bin/qalc import --help
           /tmp/qalc-wheel-smoke/bin/qalc inspect --help
