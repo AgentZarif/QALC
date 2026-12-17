@@ -6,7 +6,9 @@ import contextlib
 import io
 import json
 import tempfile
+import threading
 import unittest
+from unittest import mock
 from pathlib import Path
 
 import qalc_cli
@@ -17,6 +19,7 @@ from qalc_engines import (
     get_engine_info,
     list_engines,
     run_engine,
+    run_experiment,
     superatom_dependencies_available,
 )
 from qalc_engines.superatom_ti.workflow import execute_config
