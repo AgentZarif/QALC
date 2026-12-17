@@ -331,6 +331,10 @@ class MultiEngineExperimentTests(unittest.TestCase):
             "superatom.run-results",
         )
         self.assertEqual(len(report["provenance"]["input_sha256"]), 64)
+        self.assertEqual(report["provenance"]["input_manifest"]["schema"], "qalc.experiment")
+        self.assertEqual(len(report["tasks"][0]["config_sha256"]), 64)
+        self.assertEqual(report["tasks"][0]["engine_version"], "2.0.0")
+        self.assertTrue(report["runtime"]["python_version"])
         json.dumps(report, allow_nan=False)
 
     def test_experiment_runs_tasks_concurrently_and_keeps_input_order(self) -> None:
@@ -365,6 +369,8 @@ class MultiEngineExperimentTests(unittest.TestCase):
         self.assertEqual(report["tasks"][0]["status"], "succeeded")
         self.assertEqual(report["tasks"][1]["status"], "failed")
         self.assertEqual(report["tasks"][1]["error"]["type"], "RuntimeError")
+        self.assertEqual(len(report["provenance"]["input_manifest"]["tasks"]), 2)
+        self.assertEqual(len(report["tasks"][1]["config_sha256"]), 64)
 
     def test_experiment_rejects_duplicate_ids_and_excessive_workers(self) -> None:
         config = _experiment_config()

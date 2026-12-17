@@ -13,7 +13,8 @@
     "execution",
     "provenance",
     "tasks",
-    "scientific_scope"
+    "scientific_scope",
+    "runtime"
   ],
   "properties": {
     "schema": {
@@ -124,7 +125,8 @@
         "input_sha256",
         "input_schema",
         "input_schema_version",
-        "task_order"
+        "task_order",
+        "input_manifest"
       ],
       "properties": {
         "input_sha256": {
@@ -142,6 +144,9 @@
           "items": {
             "type": "string"
           }
+        },
+        "input_manifest": {
+          "$ref": "qalc-experiment-v1.schema.json"
         }
       }
     },
@@ -162,7 +167,8 @@
               "finished_at_utc",
               "duration_seconds",
               "result_sha256",
-              "result"
+              "result",
+              "config_sha256"
             ],
             "properties": {
               "task_id": {
@@ -196,6 +202,13 @@
               "result": {
                 "type": "object",
                 "description": "The common qalc.engine-run-result envelope for this task."
+              },
+              "config_sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "engine_version": {
+                "type": "string"
               }
             }
           },
@@ -209,7 +222,8 @@
               "started_at_utc",
               "finished_at_utc",
               "duration_seconds",
-              "error"
+              "error",
+              "config_sha256"
             ],
             "properties": {
               "task_id": {
@@ -251,6 +265,10 @@
                     "type": "string"
                   }
                 }
+              },
+              "config_sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
               }
             }
           }
@@ -273,6 +291,30 @@
           "const": false
         },
         "note": {
+          "type": "string"
+        }
+      }
+    },
+    "runtime": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "python_version",
+        "python_implementation",
+        "operating_system",
+        "machine"
+      ],
+      "properties": {
+        "python_version": {
+          "type": "string"
+        },
+        "python_implementation": {
+          "type": "string"
+        },
+        "operating_system": {
+          "type": "string"
+        },
+        "machine": {
           "type": "string"
         }
       }

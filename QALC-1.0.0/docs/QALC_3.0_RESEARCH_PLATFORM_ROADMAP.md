@@ -42,7 +42,7 @@ A stable engine contract makes specialist solvers discoverable and executable th
 
 An experiment is a versioned manifest containing multiple engine tasks, execution policy and metadata. QALC should support bounded concurrency, partial-failure reporting, deterministic result ordering, sweeps, replicates and eventually dependency-aware workflows.
 
-**Implemented prototype in this branch:** schema `qalc.experiment` v1 runs independent tasks concurrently in a bounded thread pool. QALC Core and Superatom can be launched within the same experiment. Each task retains its own native result envelope; the experiment records task status, timings, input fingerprint and result fingerprint.
+**Implemented prototype in this branch:** schema `qalc.experiment` v1 runs independent tasks concurrently in a bounded thread pool. QALC Core and Superatom can be launched within the same experiment. Each task retains its own native result envelope; the experiment records task status, timings, a canonical per-task configuration hash and result hash. The complete normalized input manifest is embedded in the report, along with Python/runtime platform metadata, so the report carries the exact submitted configuration rather than only a digest.
 
 **Important boundary:** v1 tasks are independent. They can run at the same time and be inspected together, but this does not claim that one solver's output is a physically valid input to the other.
 
