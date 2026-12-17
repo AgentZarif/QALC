@@ -1,10 +1,10 @@
 # QALC — Quantum Ab-Initio Lattice Calculator
 
-**Stable release · version 1.0.0 · Python 3.10+**
+**Release candidate · version 2.0.0 · Python 3.10+**
 
 QALC is a modular computational-physics prototype for finite quantum Hamiltonians. It provides a symbolic-law verifier, numerical sentinels, sparse tight-binding Hamiltonian builders, Cayley time propagation, selected real-space topological diagnostics, idealized Mackay icosahedral cluster models, a curved-surface spin-texture model, reproducible research sweeps, and a small local FastAPI service.
 
-> **Important scope statement:** Despite the project's historical name, this release is **not an ab-initio electronic-structure package**. It does not implement self-consistent density-functional theory (DFT), Hartree–Fock, atomic pseudopotentials, structural relaxation, or a materials database. The current Hamiltonians are analytic/model tight-binding constructions. An unreleased many-body preview on main adds fixed-sector spin-1/2 XXZ-chain exact diagonalization plus an optional, narrowly scoped Quimb DMRG2 bridge for even, open, zero-field isotropic antiferromagnetic chains; it does not implement Hubbard or PEPS. See [many-body scope](docs/MANY_BODY_SCOPE.md) and [Scientific scope](docs/SCIENTIFIC_SCOPE.md) before interpreting results.
+> **Important scope statement:** Despite the project's historical name, this release is **not an ab-initio electronic-structure package**. It does not implement self-consistent density-functional theory (DFT), Hartree–Fock, atomic pseudopotentials, structural relaxation, or a materials database. The current Hamiltonians are analytic/model tight-binding constructions. The distribution also contains experimental fixed-sector spin-1/2 XXZ-chain exact diagonalization and a narrowly scoped optional Quimb DMRG2 bridge for even, open, zero-field isotropic antiferromagnetic chains. These preview modules are not a general Hubbard, MPS, or PEPS solver. See [many-body scope](docs/MANY_BODY_SCOPE.md) and [Scientific scope](docs/SCIENTIFIC_SCOPE.md) before interpreting results.
 > **BdG scope:** The BdG layer supports a documented particle-first Nambu convention, spinless Kitaev-chain benchmarks, and basis-aware static spin-singlet/spin-triplet pairing matrices. It is not a self-consistent superconducting or interacting many-body solver; pairing amplitudes are supplied by the user.
 
 
@@ -115,7 +115,7 @@ python test_qalc.py
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python test_qalc.py
 ```
 
-The QALC 1.0.0 release baseline contained 284 tests. The current unified acceptance runner executes 447 tests (15 expected skips) across Python 3.10–3.13. The 14-job workflow—including package builds, Windows/macOS portability, live PythTB/Kwant/Wannier90/WannierBerri/TBmodels checks, and the optional Quimb DMRG2 integration—passed on [GitHub Actions run 49986277180](https://github.com/AgentZarif/QALC/actions/runs/49986277180). The official silicon comparison covers eight Wannier bands at 190 k-points, with maximum absolute energy error 1.4522e-5 eV. See `TESTED_ENVIRONMENT.md` and `docs/ROADMAP_2.0.md` for exact protocols and CI records. QALC remains at package version 1.0.0 until the 2.0.0 release gates are complete. The optional `acceleration` extra installs Numba for the Stage 20 weak-disorder benchmark; the NumPy fallback remains available without it.
+The unified acceptance runner executes 447 tests (15 expected skips) across Python 3.10–3.13 and also passes on the declared minimum dependencies. Targeted Windows and macOS jobs each exercise 170 portability tests. The release workflow additionally checks live upstream integrations and isolated source/wheel installations; the versioned 2.0.0 release-candidate run will be recorded in `TESTED_ENVIRONMENT.md` after it passes. The official silicon comparison covers eight Wannier bands at 190 k-points, with maximum absolute energy error 1.4522e-5 eV. See `TESTED_ENVIRONMENT.md` and `docs/ROADMAP_2.0.md` for protocols and limitations. The optional `acceleration` extra installs Numba for the Stage 20 weak-disorder benchmark; the NumPy fallback remains available without it.
 
 ### 3. Start the API
 

@@ -40,6 +40,9 @@ jobs:
 
           expected_source = {
               "README.md",
+              "RELEASE_2.0.0.md",
+              "docs/RELEASE_AUDIT_2.0.0.md",
+              "docs/ROADMAP_2.0.md",
               "LICENSE",
               "MANIFEST.in",
               "qalc_cli.py",

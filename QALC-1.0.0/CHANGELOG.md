@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.0.0 release candidate — 2026-12-17
+
+QALC 2.0.0 is an interoperability release, not a self-consistent ab-initio electronic-structure package.
+
+- Adds import for Wannier90 HR/WSVEC and combined TB, PythTB 2.x periodic/finite models, finalized Kwant finite systems, dense/sparse NumPy and SciPy H/S matrices, and Matrix Market coordinate matrices.
+- Adds .qalc bundle schema v2 with checksummed provenance and typed auxiliary arrays; preserves version-1 bundle loading.
+- Adds CLI import, inspect, export and evaluate workflows, including supported new-k reconstruction from numeric Wannier90 and PythTB snapshots.
+- Preserves explicit basis, unit, parameter, source and validation metadata where providers expose it; rejects unsupported source reconstruction rather than guessing.
+- Includes experimental spin-chain exact diagonalization and a narrowly scoped Quimb DMRG2 comparison bridge; these are not general Hubbard, MPS or PEPS solvers.
+- Keeps Python 3.10+ as the core requirement; PythTB, Numba and Quimb remain optional extras.
+- Extends validation across Python 3.10–3.13, minimum dependencies, Windows/macOS core paths, live upstream providers, and installed source/wheel H/S round trips.
+
 ## 2.0.0 development — minimum dependency compatibility gate
 
 - Add a dedicated Python 3.10 CI job that installs the declared minimum NumPy, SciPy, SymPy, Matplotlib, FastAPI, Pydantic, Uvicorn and HTTPX versions, verifies their exact installed versions, smoke-tests the CLI and runs the full regression suite.
@@ -287,5 +299,4 @@
 
 ## Unreleased
 
-- Added `qalc export` for dense NumPy H/S archives, SciPy sparse CSR NPZ, and Matrix Market coordinate files. Generalized overlap matrices cannot be silently dropped; dense exports have a configurable allocation budget and optional JSON provenance sidecars.
-- Current project scope and known scientific limitations are documented in the README and release audit.
+No unreleased entries.
