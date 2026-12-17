@@ -126,6 +126,7 @@ def _validate_experiment(request: Mapping[str, Any]) -> tuple[dict[str, Any], li
         raise EngineError(f"an experiment may contain at most {MAX_EXPERIMENT_TASKS} tasks")
 
     tasks: list[dict[str, Any]] = []
+    normalized_tasks: list[dict[str, Any]] = []
     identifiers: set[str] = set()
     for index, raw_task in enumerate(raw_tasks):
         task = _require_object(raw_task, f"tasks[{index}]")
@@ -147,6 +148,8 @@ def _validate_experiment(request: Mapping[str, Any]) -> tuple[dict[str, Any], li
             if not sweep_object:
                 raise EngineError(f"tasks[{index}].sweep must contain at least one parameter axis")
             sweep_parameters = {}
+            if not all(isinstance(pointer, str) for pointer in sweep_object):
+                raise EngineError(f"tasks[{index}].sweep keys must be JSON Pointer strings")
             for pointer in sorted(sweep_object):
                 values = sweep_object[pointer]
                 if not isinstance(values, list) or not values:
@@ -244,7 +247,7 @@ def run_experiment(request: Mapping[str, Any]) -> dict[str, Any]:
                 record["engine_version"] = engine_version
             return record
         except Exception as exc:
-            return {
+            record = {
                 "task_id": task["id"],
                 "engine_id": task["engine"],
                 "status": "failed",
@@ -256,6 +259,7 @@ def run_experiment(request: Mapping[str, Any]) -> dict[str, Any]:
             }
             if "sweep_values" in task:
                 record["sweep_values"] = task["sweep_values"]
+            return record
         finally:
             with lock:
                 active_tasks -= 1
