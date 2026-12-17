@@ -85,6 +85,8 @@ jobs:
               "docs/QALC_3.0_RESEARCH_PLATFORM_ROADMAP.md",
               "docs/schemas/qalc-experiment-v1.schema.json",
               "docs/schemas/qalc-experiment-run-result-v1.schema.json",
+              "docs/schemas/qalc-experiment-v1.schema.json",
+              "docs/schemas/qalc-experiment-run-result-v1.schema.json",
               "RELEASE_2.0.0.md",
               "docs/RELEASE_AUDIT_2.0.0.md",
               "docs/ROADMAP_2.0.md",

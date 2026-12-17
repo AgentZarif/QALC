@@ -284,6 +284,30 @@ class SuperatomUnifiedCLITests(unittest.TestCase):
             self.assertEqual(payload["native_result"]["schema"], "superatom.run-results")
 
 
+class ExperimentSchemaContractTests(unittest.TestCase):
+    def test_versioned_json_schemas_match_the_runnable_example(self) -> None:
+        root = Path(__file__).resolve().parent
+        input_schema = json.loads(
+            (root / "docs" / "schemas" / "qalc-experiment-v1.schema.json").read_text(encoding="utf-8")
+        )
+        result_schema = json.loads(
+            (root / "docs" / "schemas" / "qalc-experiment-run-result-v1.schema.json").read_text(encoding="utf-8")
+        )
+        example = json.loads(
+            (root / "examples" / "multi_engine_experiment.json").read_text(encoding="utf-8")
+        )
+        self.assertEqual(input_schema["properties"]["schema"]["const"], "qalc.experiment")
+        self.assertEqual(input_schema["properties"]["schema_version"]["const"], 1)
+        self.assertEqual(result_schema["properties"]["schema"]["const"], "qalc.experiment-run-result")
+        self.assertEqual(result_schema["properties"]["schema_version"]["const"], 1)
+        self.assertEqual(example["schema"], input_schema["properties"]["schema"]["const"])
+        self.assertEqual(example["schema_version"], input_schema["properties"]["schema_version"]["const"])
+        supported = set(input_schema["properties"]["tasks"]["items"]["properties"]["engine"]["enum"])
+        self.assertEqual({task["engine"] for task in example["tasks"]}, supported)
+        self.assertFalse(input_schema["additionalProperties"])
+        self.assertFalse(result_schema["additionalProperties"])
+
+
 class MultiEngineExperimentTests(unittest.TestCase):
     @unittest.skipUnless(
         superatom_dependencies_available(),
