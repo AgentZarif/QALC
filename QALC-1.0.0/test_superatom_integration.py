@@ -302,6 +302,7 @@ class ExperimentSchemaContractTests(unittest.TestCase):
         self.assertEqual(result_schema["properties"]["schema_version"]["const"], 1)
         self.assertEqual(example["schema"], input_schema["properties"]["schema"]["const"])
         self.assertEqual(example["schema_version"], input_schema["properties"]["schema_version"]["const"])
+        self.assertIn("sweep", input_schema["properties"]["tasks"]["items"]["properties"])
         supported = set(input_schema["properties"]["tasks"]["items"]["properties"]["engine"]["enum"])
         self.assertEqual({task["engine"] for task in example["tasks"]}, supported)
         self.assertFalse(input_schema["additionalProperties"])

@@ -42,7 +42,7 @@ A stable engine contract makes specialist solvers discoverable and executable th
 
 An experiment is a versioned manifest containing multiple engine tasks, execution policy and metadata. QALC should support bounded concurrency, partial-failure reporting, deterministic result ordering, sweeps, replicates and eventually dependency-aware workflows.
 
-**Implemented prototype in this branch:** schema `qalc.experiment` v1 runs independent tasks concurrently in a bounded thread pool. QALC Core and Superatom can be launched within the same experiment. Each task retains its own native result envelope; the experiment records task status, timings, a canonical per-task configuration hash and result hash. The complete normalized input manifest is embedded in the report, along with Python/runtime platform metadata, so the report carries the exact submitted configuration rather than only a digest.
+**Implemented prototype in this branch:** schema `qalc.experiment` v1 runs independent tasks concurrently in a bounded thread pool. QALC Core and Superatom can be launched within the same experiment. Each task may declare a Cartesian sweep over existing JSON Pointer paths; QALC expands it into stable, independently scheduled variants and stores each variant's overrides and configuration hash. Every task retains its native result envelope. The report also embeds the complete normalized input manifest, engine version when available, result hashes and Python/runtime platform metadata.
 
 **Important boundary:** v1 tasks are independent. They can run at the same time and be inspected together, but this does not claim that one solver's output is a physically valid input to the other.
 
@@ -106,7 +106,7 @@ Physics engines should not import one another's private implementation details. 
 | Input/result SHA-256 fingerprints | Implemented |
 | Typed cross-engine artifact exchange | Not implemented |
 | Dependency-aware workflow DAG | Not implemented |
-| Parameter sweeps and ensemble manager | Not implemented as a shared subsystem |
+| Basic Cartesian JSON-Pointer sweep expansion | Implemented in experiment schema v1; no aggregate/uncertainty manager yet |
 | Persistent run database, checkpoints and resume | Not implemented |
 | Remote/distributed execution | Not implemented |
 | Team workspace and hosted control plane | Long-term product direction |
