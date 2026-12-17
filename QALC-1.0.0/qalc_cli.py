@@ -62,6 +62,22 @@ def build_parser() -> argparse.ArgumentParser:
         help="print the model catalogue as JSON",
     )
 
+    engines = commands.add_parser("engines", help="list registered physics engines")
+    engines.add_argument("--json", action="store_true", help="print engine metadata as JSON")
+
+    engine = commands.add_parser("engine", help="inspect or run a registered physics engine")
+    engine_actions = engine.add_subparsers(dest="engine_action", required=True)
+    engine_info = engine_actions.add_parser("info", help="show one engine's model scope and operations")
+    engine_info.add_argument("engine_id", help="registered engine identifier")
+    engine_info.add_argument("--json", action="store_true", help="print engine metadata as JSON")
+    engine_run = engine_actions.add_parser("run", help="execute a versioned engine configuration")
+    engine_run.add_argument("engine_id", choices=("superatom-ti", "superatom"), help="engine to execute")
+    engine_run.add_argument("--config", type=Path, required=True, help="engine configuration JSON file")
+    engine_run.add_argument(
+        "--output", type=Path, default=Path("-"),
+        help="write the versioned QALC engine result JSON; '-' writes to stdout",
+    )
+
     run = commands.add_parser("run", help="run a finite-system simulation")
     run.add_argument(
         "--request",
@@ -270,6 +286,49 @@ def _write_json(payload: Any, destination: Path) -> None:
         return
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text(rendered, encoding="utf-8")
+
+
+def _engines_command(args: argparse.Namespace) -> int:
+    """List all first-party physics engines."""
+    from qalc_engines import list_engines
+
+    engines = list_engines()
+    if args.json:
+        _write_json(engines, Path("-"))
+    else:
+        for item in engines:
+            sys.stdout.write(f'{item["id"]} — {item["name"]}\n')
+            sys.stdout.write(f'  {item["scientific_scope"]}\n')
+    return 0
+
+
+def _engine_info_command(args: argparse.Namespace) -> int:
+    """Show the interface and scientific scope of one engine."""
+    from qalc_engines import get_engine_info
+
+    info = get_engine_info(args.engine_id)
+    if args.json:
+        _write_json(info, Path("-"))
+    else:
+        sys.stdout.write(f'{info["name"]} [{info["id"]}]\n')
+        sys.stdout.write(f'Kind: {info["kind"]}\n')
+        sys.stdout.write(f'Model families: {", ".join(info["model_families"])}\n')
+        sys.stdout.write(f'Operations: {", ".join(info["operations"])}\n')
+        sys.stdout.write(f'Scope: {info["scientific_scope"]}\n')
+        if not info["runtime"]["available"]:
+            sys.stdout.write(f'Unavailable requirements: {", ".join(info["runtime"]["missing_requirements"])}\n')
+            sys.stdout.write(f'Install: {info["runtime"]["install_hint"]}\n')
+    return 0
+
+
+def _engine_run_command(args: argparse.Namespace) -> int:
+    """Run a named engine and emit the common QALC result envelope."""
+    from qalc_engines import run_engine
+
+    config = _load_request(args.config)
+    report = run_engine(args.engine_id, config)
+    _write_json(report, args.output)
+    return 0
 
 
 def _run_command(args: argparse.Namespace) -> int:
@@ -1173,6 +1232,22 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
+    if args.command == "engines":
+        try:
+            return _engines_command(args)
+        except Exception as exc:
+            sys.stderr.write(f"QALC engine registry error: {exc}\n")
+            return 2
+    if args.command == "engine":
+        try:
+            if args.engine_action == "info":
+                return _engine_info_command(args)
+            if args.engine_action == "run":
+                return _engine_run_command(args)
+            parser.error("an engine action is required")
+        except Exception as exc:
+            sys.stderr.write(f"QALC engine error: {exc}\n")
+            return 2
     if args.command == "models":
         if args.json:
             _write_json(list(MODEL_CATALOG), Path("-"))
