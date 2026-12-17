@@ -78,3 +78,9 @@ include test_integrations.py test_bundle.py test_kwant_live.py test_pythtb_live.
 
 # QALC 2.0.0 release notes and audit
 include RELEASE_2.0.0.md docs/RELEASE_AUDIT_2.0.0.md docs/ROADMAP_2.0.md
+
+# QALC 3.0 multi-engine integration: maintained Superatom TI toolkit only
+include qalc_engines/__init__.py qalc_engines/registry.py qalc_engines/runner.py qalc_engines/superatom_adapter.py
+include qalc_engines/superatom_ti/__init__.py qalc_engines/superatom_ti/_exact.py qalc_engines/superatom_ti/api.py qalc_engines/superatom_ti/workflow.py
+include qalc_engines/superatom_ti/UPSTREAM.md qalc_engines/superatom_ti/LICENSE
+include test_superatom_toolkit.py test_superatom_integration.py
