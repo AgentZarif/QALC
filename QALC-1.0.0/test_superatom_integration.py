@@ -449,6 +449,24 @@ class MultiEngineExperimentTests(unittest.TestCase):
         with self.assertRaisesRegex(EngineError, "JSON object"):
             run_experiment(config)
 
+        config = {
+            "schema": "qalc.experiment",
+            "schema_version": 1,
+            "tasks": [
+                {
+                    "id": "duplicate", "engine": "qalc-core",
+                    "config": {"model": "periodic_chain", "n_sites": 8, "steps": 5, "dt": 0.02},
+                    "sweep": {"/n_sites": [8, 12]},
+                },
+                {
+                    "id": "duplicate", "engine": "qalc-core",
+                    "config": {"model": "periodic_chain", "n_sites": 12, "steps": 5, "dt": 0.02},
+                },
+            ],
+        }
+        with self.assertRaisesRegex(EngineError, "duplicate base task id"):
+            run_experiment(config)
+
     @unittest.skipUnless(
         superatom_dependencies_available(),
         "install qalc[superatom] to run the joint-engine CLI test",

@@ -128,6 +128,7 @@ def _validate_experiment(request: Mapping[str, Any]) -> tuple[dict[str, Any], li
     tasks: list[dict[str, Any]] = []
     normalized_tasks: list[dict[str, Any]] = []
     identifiers: set[str] = set()
+    base_identifiers: set[str] = set()
     for index, raw_task in enumerate(raw_tasks):
         task = _require_object(raw_task, f"tasks[{index}]")
         unknown_task_fields = sorted(set(task) - {"id", "engine", "config", "sweep"})
@@ -136,6 +137,9 @@ def _validate_experiment(request: Mapping[str, Any]) -> tuple[dict[str, Any], li
         task_id = task.get("id")
         if not isinstance(task_id, str) or not _TASK_ID.fullmatch(task_id):
             raise EngineError(f"tasks[{index}].id must be a valid 1–64 character identifier")
+        if task_id in base_identifiers:
+            raise EngineError(f"duplicate base task id: {task_id!r}")
+        base_identifiers.add(task_id)
         engine_id = canonical_engine_id(task.get("engine"))
         config = _require_object(task.get("config"), f"tasks[{index}].config")
         config = json.loads(_canonical_json(config))
