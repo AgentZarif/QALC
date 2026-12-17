@@ -57,7 +57,7 @@ def _set_json_pointer(document: Any, pointer: str, value: Any) -> None:
     if not isinstance(pointer, str) or not pointer.startswith("/") or pointer == "/":
         raise EngineError("sweep parameter keys must be non-empty JSON Pointers beginning with '/'")
     raw_tokens = pointer[1:].split("/")
-    if any(re.search(r"~(?![01])", token) for token in raw_tokens):
+    if any(re.search(r"~(?:[^01]|$)", token) for token in raw_tokens):
         raise EngineError(f"sweep parameter {pointer!r} contains an invalid JSON Pointer escape")
     tokens = [token.replace("~1", "/").replace("~0", "~") for token in raw_tokens]
     current = document
@@ -140,11 +140,10 @@ def _validate_experiment(request: Mapping[str, Any]) -> tuple[dict[str, Any], li
         config = _require_object(task.get("config"), f"tasks[{index}].config")
         config = json.loads(_canonical_json(config))
 
-        sweep = task.get("sweep")
-        if sweep is None:
+        if "sweep" not in task:
             sweep_parameters: dict[str, list[Any]] = {}
         else:
-            sweep_object = _require_object(sweep, f"tasks[{index}].sweep")
+            sweep_object = _require_object(task["sweep"], f"tasks[{index}].sweep")
             if not sweep_object:
                 raise EngineError(f"tasks[{index}].sweep must contain at least one parameter axis")
             sweep_parameters = {}
