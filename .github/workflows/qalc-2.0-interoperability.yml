@@ -188,7 +188,38 @@ jobs:
         env:
           OPENBLAS_NUM_THREADS: "1"
           OMP_NUM_THREADS: "1"
-        run: python -m unittest test_quimb_dmrg -v
+        run: |
+          python -m unittest test_quimb_dmrg -v
+          python -m examples.heisenberg_dmrg_compare --sites 10 > /tmp/qalc-dmrg-ed-report.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          report = json.loads(
+              Path("/tmp/qalc-dmrg-ed-report.json").read_text(encoding="utf-8")
+          )
+          ed = report["exact_diagonalization"]
+          dmrg = report["quimb_dmrg"]
+          assert dmrg["converged"], "10-site DMRG did not converge"
+          assert report["absolute_energy_difference"] < 1e-7
+          assert report["maximum_absolute_spin_correlation_difference"] < 1e-7
+          assert report["maximum_absolute_entanglement_entropy_difference_bits"] < 1e-7
+          assert dmrg["energy_variance"] < 1e-7
+          assert len(dmrg["observed_bond_dimensions"]) == report["sites"] - 1
+          assert dmrg["max_observed_bond_dimension"] <= max(
+              dmrg["requested_bond_dimension_schedule"]
+          )
+          assert len(ed["nearest_neighbour_spin_dot_correlations"]) == report["sites"] - 1
+          print(json.dumps({
+              "sites": report["sites"],
+              "absolute_energy_difference": report["absolute_energy_difference"],
+              "max_spin_correlation_difference": report["maximum_absolute_spin_correlation_difference"],
+              "max_entropy_difference_bits": report["maximum_absolute_entanglement_entropy_difference_bits"],
+              "energy_variance": dmrg["energy_variance"],
+              "observed_bond_dimensions": dmrg["observed_bond_dimensions"],
+              "dmrg_solve_seconds": dmrg["dmrg_solve_seconds"],
+          }, indent=2, sort_keys=True, allow_nan=False))
+          PY
   live-pythtb:
     runs-on: ubuntu-latest
     timeout-minutes: 30

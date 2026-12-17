@@ -161,13 +161,12 @@ conventions, coupling values, boundaries, and quantum-number sectors.
 
 1. Start with the isotropic spin-1/2 Heisenberg chain, Jxy=Jz=1, open
    boundaries, and the lowest-energy state in the same total-Sz sector.
-2. Compare ground-state energy per site, selected spin correlations and
-   entanglement profiles (now implemented for the initial isotropic-chain
-   bridge), then add a validated energy-variance or residual diagnostic.
-   Track convergence against DMRG bond dimension and discarded weight, wall
-   time, and measured peak memory. The bridge now records actual final bond
-   sizes and solver time, but does not yet record the full sweep-by-sweep
-   discarded-weight history or process peak memory.
+2. Compare ground-state energy per site, energy variance, selected spin
+   correlations, and entanglement profiles (all now implemented for the
+   initial isotropic-chain bridge). Track convergence against the requested
+   bond-dimension schedule and the actual final MPS bond sizes, then add
+   sweep-resolved discarded-weight history and measured process peak memory.
+   Solver time is recorded separately from total adapter time.
 3. Use ED only where the selected sector remains manageable. Increase chain
    length and DMRG bond dimension separately; report the hardware and software
    versions so timing comparisons are interpretable.
