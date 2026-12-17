@@ -10,6 +10,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
+from itertools import product
+import copy
 import hashlib
 import json
 import platform
@@ -48,6 +50,35 @@ def _require_object(value: Any, label: str) -> dict[str, Any]:
     if not isinstance(value, Mapping):
         raise EngineError(f"{label} must be a JSON object")
     return dict(value)
+
+
+def _set_json_pointer(document: Any, pointer: str, value: Any) -> None:
+    """Replace an existing value addressed by an RFC 6901-style JSON Pointer."""
+    if not isinstance(pointer, str) or not pointer.startswith("/") or pointer == "/":
+        raise EngineError("sweep parameter keys must be non-empty JSON Pointers beginning with '/'")
+    raw_tokens = pointer[1:].split("/")
+    if any(re.search(r"~(?![01])", token) for token in raw_tokens):
+        raise EngineError(f"sweep parameter {pointer!r} contains an invalid JSON Pointer escape")
+    tokens = [token.replace("~1", "/").replace("~0", "~") for token in raw_tokens]
+    current = document
+    for token in tokens[:-1]:
+        if isinstance(current, dict) and token in current:
+            current = current[token]
+        elif isinstance(current, list):
+            if not token.isdigit() or str(int(token)) != token or int(token) >= len(current):
+                raise EngineError(f"sweep parameter {pointer!r} refers to a missing array element")
+            current = current[int(token)]
+        else:
+            raise EngineError(f"sweep parameter {pointer!r} traverses a missing or non-container value")
+    final = tokens[-1]
+    if isinstance(current, dict) and final in current:
+        current[final] = value
+    elif isinstance(current, list):
+        if not final.isdigit() or str(int(final)) != final or int(final) >= len(current):
+            raise EngineError(f"sweep parameter {pointer!r} refers to a missing array element")
+        current[int(final)] = value
+    else:
+        raise EngineError(f"sweep parameter {pointer!r} must target an existing object field or array element")
 
 
 def _validate_experiment(request: Mapping[str, Any]) -> tuple[dict[str, Any], list[dict[str, Any]], int]:
@@ -98,19 +129,60 @@ def _validate_experiment(request: Mapping[str, Any]) -> tuple[dict[str, Any], li
     identifiers: set[str] = set()
     for index, raw_task in enumerate(raw_tasks):
         task = _require_object(raw_task, f"tasks[{index}]")
-        unknown_task_fields = sorted(set(task) - {"id", "engine", "config"})
+        unknown_task_fields = sorted(set(task) - {"id", "engine", "config", "sweep"})
         if unknown_task_fields:
             raise EngineError(f"tasks[{index}] has unsupported fields: {', '.join(unknown_task_fields)}")
         task_id = task.get("id")
         if not isinstance(task_id, str) or not _TASK_ID.fullmatch(task_id):
             raise EngineError(f"tasks[{index}].id must be a valid 1–64 character identifier")
-        if task_id in identifiers:
-            raise EngineError(f"duplicate task id: {task_id!r}")
-        identifiers.add(task_id)
         engine_id = canonical_engine_id(task.get("engine"))
         config = _require_object(task.get("config"), f"tasks[{index}].config")
         config = json.loads(_canonical_json(config))
-        tasks.append({"id": task_id, "engine": engine_id, "config": config})
+
+        sweep = task.get("sweep")
+        if sweep is None:
+            sweep_parameters: dict[str, list[Any]] = {}
+        else:
+            sweep_object = _require_object(sweep, f"tasks[{index}].sweep")
+            if not sweep_object:
+                raise EngineError(f"tasks[{index}].sweep must contain at least one parameter axis")
+            sweep_parameters = {}
+            for pointer in sorted(sweep_object):
+                values = sweep_object[pointer]
+                if not isinstance(values, list) or not values:
+                    raise EngineError(f"sweep axis {pointer!r} must be a non-empty array")
+                clean_values = []
+                for value in values:
+                    if value is not None and not isinstance(value, (str, int, float, bool)):
+                        raise EngineError(f"sweep axis {pointer!r} values must be JSON scalars")
+                    _canonical_json(value)
+                    clean_values.append(value)
+                sweep_parameters[pointer] = clean_values
+            if len(task_id) > 59:
+                raise EngineError("task id must be at most 59 characters when a sweep suffix is added")
+
+        manifest_task = {"id": task_id, "engine": engine_id, "config": config}
+        if sweep_parameters:
+            manifest_task["sweep"] = sweep_parameters
+        normalized_tasks.append(manifest_task)
+
+        axes = list(sweep_parameters.items())
+        combinations = product(*(values for _, values in axes)) if axes else [()]
+        for variant_index, combination in enumerate(combinations, start=1):
+            sweep_values = {axes[i][0]: combination[i] for i in range(len(axes))}
+            variant_config = copy.deepcopy(config)
+            for pointer, value in sweep_values.items():
+                _set_json_pointer(variant_config, pointer, value)
+            variant_id = f"{task_id}-{variant_index:04d}" if axes else task_id
+            if variant_id in identifiers:
+                raise EngineError(f"duplicate expanded task id: {variant_id!r}")
+            identifiers.add(variant_id)
+            expanded = {"id": variant_id, "engine": engine_id, "config": variant_config}
+            if sweep_values:
+                expanded["sweep_values"] = sweep_values
+            tasks.append(expanded)
+            if len(tasks) > MAX_EXPERIMENT_TASKS:
+                raise EngineError(f"an experiment may expand to at most {MAX_EXPERIMENT_TASKS} tasks")
 
     normalized = {
         "schema": EXPERIMENT_SCHEMA,
@@ -120,7 +192,7 @@ def _validate_experiment(request: Mapping[str, Any]) -> tuple[dict[str, Any], li
             "description": description, "tags": tags,
         },
         "execution": {"max_workers": requested_workers},
-        "tasks": tasks,
+        "tasks": normalized_tasks,
     }
     return normalized, tasks, requested_workers
 
@@ -166,6 +238,8 @@ def run_experiment(request: Mapping[str, Any]) -> dict[str, Any]:
                 "result_sha256": hashlib.sha256(result_json.encode("utf-8")).hexdigest(),
                 "result": native_envelope,
             }
+            if "sweep_values" in task:
+                record["sweep_values"] = task["sweep_values"]
             if isinstance(engine_version, str):
                 record["engine_version"] = engine_version
             return record
@@ -180,6 +254,8 @@ def run_experiment(request: Mapping[str, Any]) -> dict[str, Any]:
                 "duration_seconds": round(time.perf_counter() - task_clock, 6),
                 "error": {"type": type(exc).__name__, "message": str(exc)[:2000]},
             }
+            if "sweep_values" in task:
+                record["sweep_values"] = task["sweep_values"]
         finally:
             with lock:
                 active_tasks -= 1

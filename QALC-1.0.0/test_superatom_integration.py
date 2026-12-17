@@ -337,6 +337,60 @@ class MultiEngineExperimentTests(unittest.TestCase):
         self.assertTrue(report["runtime"]["python_version"])
         json.dumps(report, allow_nan=False)
 
+    def test_parameter_sweep_expands_cartesian_grid_deterministically(self) -> None:
+        config = {
+            "schema": "qalc.experiment",
+            "schema_version": 1,
+            "experiment": {"id": "sweep-test", "title": "Small deterministic grid"},
+            "execution": {"max_workers": 2},
+            "tasks": [{
+                "id": "core-grid",
+                "engine": "qalc-core",
+                "config": {"model": "periodic_chain", "n_sites": 8, "steps": 5, "dt": 0.02},
+                "sweep": {"/n_sites": [8, 12], "/steps": [5, 10]},
+            }],
+        }
+        with mock.patch(
+            "qalc_engines.workflow.run_engine",
+            side_effect=lambda engine_id, engine_config: {
+                "schema": "test.result", "engine_id": engine_id, "config": dict(engine_config)
+            },
+        ):
+            report = run_experiment(config)
+
+        self.assertEqual(report["status"], "succeeded")
+        self.assertEqual(report["execution"]["task_count"], 4)
+        self.assertEqual(
+            [task["task_id"] for task in report["tasks"]],
+            ["core-grid-0001", "core-grid-0002", "core-grid-0003", "core-grid-0004"],
+        )
+        self.assertEqual(
+            [task["sweep_values"] for task in report["tasks"]],
+            [
+                {"/n_sites": 8, "/steps": 5},
+                {"/n_sites": 8, "/steps": 10},
+                {"/n_sites": 12, "/steps": 5},
+                {"/n_sites": 12, "/steps": 10},
+            ],
+        )
+        self.assertEqual(report["provenance"]["input_manifest"]["tasks"][0]["sweep"]["/n_sites"], [8, 12])
+
+    def test_parameter_sweep_rejects_missing_paths_and_task_explosion(self) -> None:
+        config = {
+            "schema": "qalc.experiment",
+            "schema_version": 1,
+            "tasks": [{
+                "id": "core-grid", "engine": "qalc-core",
+                "config": {"model": "periodic_chain", "n_sites": 8, "steps": 5, "dt": 0.02},
+                "sweep": {"/not_a_field": [1, 2]},
+            }],
+        }
+        with self.assertRaisesRegex(EngineError, "missing"):
+            run_experiment(config)
+        config["tasks"][0]["sweep"] = {"/n_sites": list(range(1, 18))}
+        with self.assertRaisesRegex(EngineError, "at most 16"):
+            run_experiment(config)
+
     def test_experiment_runs_tasks_concurrently_and_keeps_input_order(self) -> None:
         barrier = threading.Barrier(2)
 
