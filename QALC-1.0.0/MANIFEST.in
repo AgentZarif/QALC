@@ -92,3 +92,5 @@ include qalc_engines/qalc_core_adapter.py
 include qalc_engines/workflow.py examples/multi_engine_experiment.json
 
 include docs/QALC_3.0_RESEARCH_PLATFORM_ROADMAP.md
+
+recursive-include docs/schemas *.json

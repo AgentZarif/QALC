@@ -121,7 +121,7 @@ Run a joint experiment from one manifest:
 qalc experiment run --config examples/multi_engine_experiment.json --output results/joint-study.json
 ```
 
-The version-1 `qalc.experiment` manifest contains metadata, an execution policy and a list of independent engine tasks. The default worker count is 2; the current limit is 4 workers and 16 tasks. Results retain manifest order even when tasks finish in a different order. Each task has its own status, timings, result SHA-256 and native-preserving engine result. A failed task does not delete successful task outputs; the report status becomes `partial_failure` or `failed`, and the CLI returns exit code 1 after writing the report.
+The version-1 `qalc.experiment` manifest contains metadata, an execution policy and a list of independent engine tasks. Machine-readable JSON Schemas for the input manifest and result report are in [`docs/schemas/`](schemas/). The default worker count is 2; the current limit is 4 workers and 16 tasks. Results retain manifest order even when tasks finish in a different order. Each task has its own status, timings, result SHA-256 and native-preserving engine result. A failed task does not delete successful task outputs; the report status becomes `partial_failure` or `failed`, and the CLI returns exit code 1 after writing the report.
 
 Schema v1 runs independent tasks concurrently. It does not yet support task dependencies, cross-engine artifact passing, checkpoint/resume or a durable job queue. Thread-pool execution is synchronous and bounded; it is suitable for small local research experiments, not a replacement for a distributed HPC scheduler.
 
