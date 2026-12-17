@@ -1,13 +1,42 @@
-# QALC 2.0.0 — preliminary release audit
+# QALC 2.0.0 — release audit
 
-**Audit date:** 2026-12-15  
-**Audit status:** Development checkpoint; not release approval  
-**Package version:** 1.0.0 (unchanged)  
-**Target:** 2.0.0 external-model interoperability
+**Audit date:** 2026-12-17  
+**Audit status:** Versioned release candidate; final 2.0.0 workflow pending  
+**Package version:** 2.0.0 candidate  
+**Target:** External-model interoperability
 
-This document records the present evidence for the QALC 2.0.0 engineering gates. A passing CI run does not by itself approve a release. The package remains version 1.0.0 until the remaining scientific, interoperability and distribution questions are closed and a final release decision is made.
+This audit updates the earlier development checkpoint using the current implementation, test matrix and release packaging. Do not create the v2.0.0 tag or publish a GitHub release until the workflow triggered by the versioned 2.0.0 commit passes all jobs and verifies the 2.0.0 wheel and source distribution.
 
-## Current main-branch evidence — 2026-12-15
+## Current release-candidate evidence
+
+The immediately preceding full development checkpoint was commit [f621098](https://github.com/AgentZarif/QALC/commit/f621098be2598fbfcaaec99e1e1e76bb95bc7c1d), which passed all 14 jobs in [GitHub Actions run 49986846516](https://github.com/AgentZarif/QALC/actions/runs/49986846516). Its package metadata still reported 1.0.0; the current release-candidate change synchronizes the package version, CLI, API, citation file, version file, regression assertion and publishing helper to 2.0.0. The versioned commit must be checked by a fresh run before release.
+
+### Verified pre-release engineering baseline
+
+- Python 3.10, 3.11, 3.12 and 3.13 each passed 447 tests with 15 expected optional-provider skips.
+- The declared minimum-dependency Python 3.10 environment passed the same 447-test suite (15 expected skips).
+- Windows and macOS targeted portability jobs each passed 170 tests covering Hamiltonian, integration, bundle, CLI and many-body paths. The complete optional-provider matrix and wheel/sdist installation checks remain Ubuntu-hosted.
+- Package-build job produced one source archive and one wheel, verified 335 source-distribution entries and 47 wheel entries, installed both in isolated environments, and completed generalized complex H/S import → evaluate → sparse CSR export → re-import → re-evaluate with eigenvalues preserved within 1e-12.
+- Live integration checks passed for Kwant (3 tests), PythTB 2.x (8), Wannier90 (7 across HR/reference and combined-TB/WSVEC suites), WannierBerri (5), and TBmodels (2).
+- Optional Quimb integration ran 6 tests (one expected skip because Quimb was installed) and executed the 10-site DMRG-vs-ED benchmark. Energy difference was 4.7734705078e-10, maximum spin-correlation difference 1.9730602707e-9, maximum entanglement-entropy difference 2.2153935908e-8 bits, and DMRG energy variance 2.4880613125e-9.
+
+### 2.0.0 release gates
+
+| Gate | Assessment |
+|---|---|
+| At least two documented external-model workflows | Passed: Wannier90, PythTB and Kwant are implemented and covered by pinned/live fixtures. |
+| Basis, units, parameters and omissions explicit | Passed for documented provider contracts; unsupported data are not guessed. |
+| Invalid or malformed inputs rejected | Passed for implemented import and bundle paths, including malformed archives and resource limits. |
+| Independent implementation/reference comparisons | Passed for pinned Wannier90 references and WannierBerri/TBmodels/PythTB/Kwant cross-checks, with source-model limitations documented. |
+| 1.0.0 regression behavior preserved | Passed: 447 tests on Python 3.10–3.13 and minimum dependencies. |
+| Public API and physics scope documented | Passed; this remains an interoperability layer, not DFT/Hartree–Fock. |
+| Source and wheel package installation | Passed in the pre-release baseline; must be repeated with version 2.0.0 metadata. |
+| Final version metadata, release notes and citation | Updated in the versioned candidate; must be verified by the new package-build job. |
+| Versioned release commit CI | Pending. |
+
+The optional many-body preview is outside the 2.0.0 interoperability acceptance contract. It is included as an isolated preview module and is not a release gate for general Hubbard, MPS or PEPS support.
+
+## Historical main-branch evidence — 2026-12-15
 
 **Fully tested main commit:** [`4c93151`](https://github.com/AgentZarif/QALC/commit/4c93151a74d5d501551901e5f8d5f92fe482a0f1)  
 **CI result:** [13/13 jobs passed](https://github.com/AgentZarif/QALC/actions/runs/49473445608).  
@@ -120,7 +149,7 @@ The official Wannier90 methodology forms Wannier functions from Bloch states usi
 ## Distribution notes
 
 - The wheel currently contains the importable runtime modules and console entry point. The sdist additionally carries the documentation, tests and runnable examples specified by `MANIFEST.in`; the example factory files are not promised as installed wheel data files.
-- The distribution built in CI is still version **1.0.0**. No 2.0.0 version bump, tag or release has been made.
+- The versioned release candidate now sets the Python distribution, CLI, API, citation metadata and VERSION file to **2.0.0**. The new versioned commit must pass all CI jobs before a v2.0.0 tag or GitHub release is created.
 - The `.qalc` bundle format is currently version 2, and the loader remains backward-compatible with version-1 bundles. Its schema version is independent of the Python package version.
 
 ## Reproduction

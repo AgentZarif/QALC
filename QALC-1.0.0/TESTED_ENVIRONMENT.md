@@ -1,5 +1,18 @@
 # Tested environment
 
+## QALC 2.0.0 release-candidate baseline — 2026-12-17
+
+The immediately preceding pre-release code commit [f621098](https://github.com/AgentZarif/QALC/commit/f621098be2598fbfcaaec99e1e1e76bb95bc7c1d) passed all 14 jobs in [GitHub Actions run 49986846516](https://github.com/AgentZarif/QALC/actions/runs/49986846516). This run validates the interoperability implementation before the package-version synchronization; the versioned 2.0.0 candidate must pass the same matrix, including build/install checks that inspect its version metadata.
+
+- Python 3.10, 3.11, 3.12 and 3.13: 447 tests each, 15 expected optional-provider skips.
+- Minimum-dependency Python 3.10: 447 tests, 15 expected skips.
+- Windows and macOS: 170 targeted portability tests each.
+- Package build: 335 source-distribution entries and 47 wheel entries; both installed in isolated environments and completed generalized complex H/S import → evaluate → sparse CSR export → re-import → re-evaluate with eigenvalues preserved within 1e-12.
+- Live provider suites: Kwant 3 tests; PythTB 8; Wannier90 7 across HR/reference and TB+WSVEC suites; WannierBerri 5; TBmodels 2.
+- Optional Quimb integration: 6 tests (one expected skip because Quimb is installed), plus a 10-site DMRG-vs-ED benchmark. Absolute energy difference 4.7734705078e-10; maximum spin-correlation difference 1.9730602707e-9; maximum cut-entropy difference 2.2153935908e-8 bits; DMRG energy variance 2.4880613125e-9.
+
+The 2.0.0 versioned candidate's CI run will be added above after it completes. Windows/macOS checks are targeted core-path portability evidence; the full provider suite and isolated source/wheel package installation tests run on Ubuntu.
+
 ## QALC 2.0 current main-branch interoperability validation — 2026-12-15
 
 Code commit [`4c93151`](https://github.com/AgentZarif/QALC/commit/4c93151a74d5d501551901e5f8d5f92fe482a0f1) passed all **13 jobs** in [GitHub Actions run 49473445608](https://github.com/AgentZarif/QALC/actions/runs/49473445608).

@@ -4,7 +4,16 @@
 **Near-term product goal:** QALC 2.0.0  
 **Roadmap status:** recovered high-level direction; detailed release gates below are an explicit working specification and may be revised as adapters are tested.
 
-## Current main-branch checkpoint — 2026-12-12
+## Current release-candidate checkpoint — 2026-12-17
+
+**Latest pre-release implementation commit:** [f621098](https://github.com/AgentZarif/QALC/commit/f621098be2598fbfcaaec99e1e1e76bb95bc7c1d)  
+**Pre-release CI:** [14/14 jobs passed](https://github.com/AgentZarif/QALC/actions/runs/49986846516)  
+**Pre-release regression:** 447 tests on Python 3.10–3.13 and minimum dependencies (15 expected skips); 170 targeted portability tests each on Windows and macOS.  
+**Release candidate:** package, CLI and API version metadata have been synchronized to 2.0.0; the versioned commit's own CI run is required before tagging or publication.
+
+The external-model interoperability gates are satisfied for the documented provider and fixture scope. The release-only work is now version synchronization, final package builds, installation verification, and the versioned CI run. The optional many-body/Quimb integration is an experimental preview and does not expand the 2.0.0 product promise into a general Hubbard/MPS/PEPS solver.
+
+## Historical main-branch checkpoint — 2026-12-12
 
 **Last fully tested feature commit:** [`da7bb1e`](https://github.com/AgentZarif/QALC/commit/da7bb1e3450d4f69b3e19c287c0ff8f2a9754d1c)  
 **Current main head:** [`b92b606`](https://github.com/AgentZarif/QALC/commit/b92b606e7d418e401345fb6c0627fb61ca1dd12f) (additional PythTB metadata validation; CI run in progress)  
@@ -110,7 +119,7 @@ QALC 2.0.0 is not ready merely because an adapter can read a file. It should shi
 3. Implement and test the portable QALC model bundle, including optional overlap storage, integrity checks and provenance. **Done for the current schema and supported metadata.**
 4. Add a second Bloch-model adapter (PythTB) after verifying spin and Fourier conventions. **Done for PythTB 2.x periodic and finite matrix imports.**
 5. Add CLI import/inspect/export/evaluate commands after the Python API and bundle format stabilize. **Implemented; real PythTB/Kwant factories, dense/sparse/Matrix Market interchange, generalized H/S round trips and new-k Wannier90/PythTB evaluation are covered by tests.**
-6. Prepare the 2.0.0 release audit, packaging checks and compatibility matrix. **Active.**
+6. Prepare the 2.0.0 release audit, packaging checks and compatibility matrix. **Engineering gates met for documented scope; versioned candidate CI and tag remain pending.**
 
 ## Non-goals for 2.0.0
 
