@@ -88,3 +88,6 @@ py-modules = [
   "symbolic_verifier",
   "topology",
 ]
+
+[tool.setuptools.package-data]
+"qalc_engines.superatom_ti" = ["UPSTREAM.md", "LICENSE"]
