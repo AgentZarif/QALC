@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "study": {
+    "title": "QALC unified Superatom TI smoke study",
+    "description": "A small reproducible continuum spherical hard-wall TI workflow dispatched through QALC 3.0.",
+    "tags": ["qalc-3.0", "superatom-ti", "integration-example"]
+  },
+  "model": {
+    "A": 1.0,
+    "B": 1.0,
+    "M": 4.75,
+    "units": {
+      "energy": "eV",
+      "length": "nm",
+      "convention": "hbar=1; labels are metadata and no automatic conversion is performed"
+    }
+  },
+  "calculations": [
+    {
+      "id": "determinant-residual",
+      "operation": "residual",
+      "parameters": {
+        "energy": 0.0,
+        "j": 0.5,
+        "parity": 1,
+        "radius": 1.5968885466001494
+      }
+    },
+    {
+      "id": "radial-finite-difference-spectrum",
+      "operation": "fd_spectrum",
+      "parameters": {
+        "j": 0.5,
+        "parity": 1,
+        "radius": 1.5968885466001494,
+        "energy_min": -0.3,
+        "energy_max": 0.3,
+        "n": 40
+      }
+    }
+  ]
+}

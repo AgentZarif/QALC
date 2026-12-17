@@ -89,6 +89,33 @@ An optional `--metadata-output` JSON sidecar records the source provider, model 
 
 The exporter refuses to overwrite its source bundle, rejects colliding output paths, checks filename suffixes and requires explicit `--overwrite` for existing destinations.
 
+## QALC 3.0 multi-engine preview
+
+The QALC 3.0 integration branch adds a common engine registry while retaining the existing QALC Core command family.
+
+List the registered engines and inspect the Superatom engine contract:
+
+```bash
+qalc engines --json
+qalc engine info superatom-ti --json
+```
+
+Install the optional Superatom dependencies from the QALC project root:
+
+```bash
+python -m pip install -e ".[superatom]"
+```
+
+Run a version-1 Superatom workflow configuration through QALC:
+
+```bash
+qalc engine run superatom-ti --config examples/superatom_ti_study.json --output results/superatom-study.json
+```
+
+The common result has schema `qalc.engine-run-result` version 1 and contains the complete native `superatom.run-results` report. It preserves native units, radial-grid and eigenvector conventions, provenance and warning text; it does not convert units or silently create a QALC `.qalc` Hamiltonian bundle. The QALC Core engine continues to use the established `qalc run/import/inspect/evaluate/export` commands.
+
+This is experimental QALC 3.0 development on `qalc-3.0.0/superatom-integration`, not a released feature. See [the architecture and release gates](QALC_3.0_SUPERATOM_INTEGRATION.md).
+
 ## Scope
 
 The CLI exposes the three models supported by the current `/simulate` service. It does not make QALC an ab-initio DFT/Hartree–Fock package, and it does not expose every research-stage driver as a stable command. The research sweep scripts remain documented separately so their parameters and output contracts can mature before they are promoted to a public CLI.

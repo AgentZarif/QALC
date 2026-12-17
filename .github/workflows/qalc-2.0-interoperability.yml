@@ -77,6 +77,8 @@ jobs:
               "qalc_engines/superatom_ti/UPSTREAM.md",
               "test_superatom_toolkit.py",
               "test_superatom_integration.py",
+              "examples/superatom_ti_study.json",
+              "docs/QALC_3.0_SUPERATOM_INTEGRATION.md",
               "RELEASE_2.0.0.md",
               "docs/RELEASE_AUDIT_2.0.0.md",
               "docs/ROADMAP_2.0.md",

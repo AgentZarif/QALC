@@ -84,3 +84,5 @@ include qalc_engines/__init__.py qalc_engines/registry.py qalc_engines/runner.py
 include qalc_engines/superatom_ti/__init__.py qalc_engines/superatom_ti/_exact.py qalc_engines/superatom_ti/api.py qalc_engines/superatom_ti/workflow.py
 include qalc_engines/superatom_ti/UPSTREAM.md qalc_engines/superatom_ti/LICENSE
 include test_superatom_toolkit.py test_superatom_integration.py
+
+include examples/superatom_ti_study.json docs/QALC_3.0_SUPERATOM_INTEGRATION.md
