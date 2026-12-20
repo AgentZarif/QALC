@@ -423,4 +423,24 @@ def extract_superatom_radial_artifact(configuration: dict[str, Any]) -> dict[str
     }
 
 
-__all__ = ["SimulationRequest", "app", "health", "simulate", "engine_catalog", "engine_details", "execute_engine_request", "execute_experiment_request", "validate_scientific_artifact", "extract_superatom_radial_artifact"]
+@app.post("/artifacts/extract/qalc-core-validation")
+def extract_qalc_core_validation_artifact(engine_run_result: dict[str, Any]) -> dict[str, Any]:
+    """Extract a scoped validation report from a completed QALC Core run."""
+    from qalc_engines import artifact_sha256, extract_qalc_core_validation_report
+    from qalc_engines import ArtifactValidationError
+
+    try:
+        artifact = extract_qalc_core_validation_report(engine_run_result)
+    except ArtifactValidationError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "artifact_extraction_failed", "reason": str(exc)},
+        ) from exc
+
+    return {
+        "artifact": artifact,
+        "artifact_sha256": artifact_sha256(artifact),
+    }
+
+
+__all__ = ["SimulationRequest", "app", "health", "simulate", "engine_catalog", "engine_details", "execute_engine_request", "execute_experiment_request", "validate_scientific_artifact", "extract_superatom_radial_artifact", "extract_qalc_core_validation_artifact"]
