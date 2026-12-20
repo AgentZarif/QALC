@@ -12,6 +12,24 @@ The Python API is in `qalc_engines.artifacts`:
 
 The same validator is exposed through `qalc artifact validate --input artifact.json` and `POST /artifacts/validate`. The CLI can optionally write the normalized artifact with `--normalized-output`; the API returns the validation status, artifact identity/type and fingerprint without echoing potentially large payload arrays.
 
+### Explicit native extraction: Superatom radial eigensystems
+
+A completed `superatom-ti` engine result can be converted into a typed `superatom.radial-eigensystem` artifact only when the selected native calculation is an `fd_eigensystem` result with states present:
+
+```python
+from qalc_engines import extract_superatom_radial_eigensystem, run_engine
+
+engine_result = run_engine("superatom-ti", superatom_study_configuration)
+artifact = extract_superatom_radial_eigensystem(
+    engine_result,
+    calculation_id="radial-state-study",
+)
+```
+
+The extractor copies the radial grid, energies and component arrays without numerical transformation. It carries over the solver's basis ordering, normalization convention, outer grid boundary label, model/sector metadata and source configuration digest. It also hashes the complete common engine-run envelope and records that as the artifact's source result. The native report remains unchanged and available in `engine_result`.
+
+This first extractor is intentionally narrow. It rejects a QALC Core result, unsupported native schema, other calculation operation, missing states or incomplete source metadata. It does not infer an inner boundary condition, convert units, canonicalize degenerate eigenvectors, or turn the radial spinors into a generic Hamiltonian/eigensystem artifact.
+
 The formal JSON Schema is `docs/schemas/qalc-scientific-artifact-v1.schema.json`. The Python validator adds semantic checks (for example matrix shape, Hermiticity when declared, grid monotonicity and radial-state dimensions) that are not all expressible in the portable schema.
 
 ## Version 1 artifact types
