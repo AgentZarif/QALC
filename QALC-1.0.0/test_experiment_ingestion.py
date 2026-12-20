@@ -294,6 +294,28 @@ class ExperimentArtifactIngestionTests(unittest.TestCase):
                 ingest_experiment_artifacts(source, store)
             self.assertEqual(store.list(), [])
 
+    def test_inconsistent_experiment_status_or_counters_are_rejected(self):
+        source = experiment_result(include_unsupported=False)
+        source["status"] = "partial_failure"
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(
+                ArtifactIngestionError, "execution.succeeded_tasks"
+            ):
+                ingest_experiment_artifacts(source, ArtifactStore(directory))
+            self.assertEqual(ArtifactStore(directory).list(), [])
+
+        source = experiment_result(include_unsupported=False)
+        source["tasks"][0]["status"] = "failed"
+        source["tasks"][0].pop("result")
+        source["tasks"][0].pop("result_sha256")
+        source["tasks"][0]["error"] = {"type": "EngineError", "message": "failed"}
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(
+                ArtifactIngestionError, "overall status does not match"
+            ):
+                ingest_experiment_artifacts(source, ArtifactStore(directory))
+            self.assertEqual(ArtifactStore(directory).list(), [])
+
     def test_tampered_task_result_is_recorded_as_source_integrity_failure(self):
         source = experiment_result(include_unsupported=False)
         source["tasks"][0]["result"]["native_result"]["report"]["completed"] = False
@@ -315,6 +337,8 @@ class ExperimentArtifactIngestionTests(unittest.TestCase):
         failed.pop("result_sha256")
         failed["error"] = {"type": "EngineError", "message": "simulated source failure"}
         source["status"] = "partial_failure"
+        source["execution"]["succeeded_tasks"] = 1
+        source["execution"]["failed_tasks"] = 1
         with tempfile.TemporaryDirectory() as directory:
             report = ingest_experiment_artifacts(source, ArtifactStore(directory))
             self.assertEqual(report["summary"]["skipped_count"], 1)
