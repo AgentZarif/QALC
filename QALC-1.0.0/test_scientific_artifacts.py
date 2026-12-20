@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import copy
+import hashlib
 import io
 import json
 import tempfile
@@ -259,6 +260,14 @@ class ScientificArtifactTests(unittest.TestCase):
             validate_artifact(bad)
 
     def _synthetic_superatom_engine_result(self):
+        input_configuration = {
+            "schema_version": 1,
+            "study": {"title": "Synthetic extraction fixture"},
+        }
+        canonical_input = json.dumps(
+            input_configuration, sort_keys=True, separators=(",", ":"), allow_nan=False
+        )
+        config_sha256 = hashlib.sha256(canonical_input.encode("utf-8")).hexdigest()
         return {
             "schema": "qalc.engine-run-result",
             "schema_version": 1,
@@ -267,12 +276,15 @@ class ScientificArtifactTests(unittest.TestCase):
                 "name": "Superatom TI Toolkit",
                 "version": "0.14.0",
             },
+            "provenance": {"configuration_sha256": config_sha256},
             "native_result": {
                 "schema": "superatom.run-results",
                 "schema_version": 1,
                 "report": {
+                    "software": {"version": "0.14.0"},
                     "provenance": {
-                        "config_sha256": SOURCE_HASH,
+                        "config_sha256": config_sha256,
+                        "input_configuration": input_configuration,
                         "executed_at_utc": "2026-12-20T00:00:00+00:00",
                     },
                     "calculations": [{
@@ -338,7 +350,10 @@ class ScientificArtifactTests(unittest.TestCase):
             artifact["scientific_context"]["boundary_conditions"]["outer"],
             "Dirichlet hard wall",
         )
-        self.assertEqual(artifact["provenance"]["source_config_sha256"], SOURCE_HASH)
+        self.assertEqual(
+            artifact["provenance"]["source_config_sha256"],
+            engine_result["native_result"]["report"]["provenance"]["config_sha256"],
+        )
         self.assertEqual(len(artifact["provenance"]["source_result_sha256"]), 64)
         self.assertEqual(engine_result, source_snapshot)
         self.assertEqual(
@@ -349,6 +364,22 @@ class ScientificArtifactTests(unittest.TestCase):
             artifact["artifact_id"],
             extract_superatom_radial_eigensystem(engine_result, "radial-states")["artifact_id"],
         )
+
+    def test_explicit_extractor_rejects_tampered_source_provenance(self):
+        engine_result = self._synthetic_superatom_engine_result()
+        engine_result["provenance"]["configuration_sha256"] = "b" * 64
+        with self.assertRaisesRegex(ArtifactValidationError, "does not match the native report"):
+            extract_superatom_radial_eigensystem(engine_result, "radial-states")
+
+        engine_result = self._synthetic_superatom_engine_result()
+        engine_result["native_result"]["report"]["provenance"]["input_configuration"]["study"]["title"] = "Tampered"
+        with self.assertRaisesRegex(ArtifactValidationError, "does not match its preserved input"):
+            extract_superatom_radial_eigensystem(engine_result, "radial-states")
+
+        engine_result = self._synthetic_superatom_engine_result()
+        engine_result["native_result"]["report"]["software"]["version"] = "0.13.0"
+        with self.assertRaisesRegex(ArtifactValidationError, "version does not match"):
+            extract_superatom_radial_eigensystem(engine_result, "radial-states")
 
     @unittest.skipUnless(
         superatom_dependencies_available(),
