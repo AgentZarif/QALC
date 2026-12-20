@@ -468,6 +468,12 @@ def extract_superatom_radial_eigensystem(
             "Superatom radial extraction requires superatom.run-results schema version 1"
         )
     report = _object(native.get("report"), "engine_run_result.native_result.report")
+    software = _object(report.get("software"), "native Superatom report.software")
+    report_version = _text(software.get("version"), "native Superatom report.software.version")
+    if report_version != engine["version"]:
+        raise ArtifactValidationError(
+            "engine envelope version does not match the native Superatom report version"
+        )
     calculations = report.get("calculations")
     if not isinstance(calculations, list):
         raise ArtifactValidationError("Superatom native report calculations must be an array")
@@ -514,6 +520,34 @@ def extract_superatom_radial_eigensystem(
     if not isinstance(source_config_sha256, str) or not _SHA256.fullmatch(source_config_sha256):
         raise ArtifactValidationError(
             "native Superatom report must include its source configuration SHA-256"
+        )
+    envelope_provenance = _object(
+        envelope.get("provenance"), "engine_run_result.provenance"
+    )
+    envelope_config_sha256 = envelope_provenance.get("configuration_sha256")
+    if envelope_config_sha256 != source_config_sha256:
+        raise ArtifactValidationError(
+            "engine envelope configuration fingerprint does not match the native report"
+        )
+    input_configuration = provenance.get("input_configuration")
+    if not isinstance(input_configuration, Mapping):
+        raise ArtifactValidationError(
+            "native Superatom report must preserve its normalized input configuration"
+        )
+    try:
+        canonical_input = json.dumps(
+            input_configuration, sort_keys=True, separators=(",", ":"), allow_nan=False
+        )
+    except (TypeError, ValueError) as exc:
+        raise ArtifactValidationError(
+            f"native Superatom input configuration is not strict JSON: {exc}"
+        ) from exc
+    calculated_config_sha256 = hashlib.sha256(
+        canonical_input.encode("utf-8")
+    ).hexdigest()
+    if calculated_config_sha256 != source_config_sha256:
+        raise ArtifactValidationError(
+            "native Superatom configuration fingerprint does not match its preserved input"
         )
     timestamp = _text(
         provenance.get("executed_at_utc"),
