@@ -87,6 +87,17 @@ def build_parser() -> argparse.ArgumentParser:
         help="write the experiment result JSON; '-' writes to stdout",
     )
 
+    experiment_ingest = experiment_actions.add_parser(
+        "ingest-artifacts",
+        help="extract supported artifacts from an experiment result into a local store",
+    )
+    experiment_ingest.add_argument("--input", type=Path, required=True, help="completed qalc.experiment-run-result JSON file")
+    experiment_ingest.add_argument("--store", type=Path, required=True, help="local content-addressed artifact store")
+    experiment_ingest.add_argument(
+        "--output", type=Path, default=Path("-"),
+        help="write the ingestion report JSON; '-' writes to stdout",
+    )
+
     artifact = commands.add_parser("artifact", help="validate and fingerprint a typed scientific artifact")
     artifact_actions = artifact.add_subparsers(dest="artifact_action", required=True)
     artifact_validate = artifact_actions.add_parser("validate", help="validate an artifact against its v1 scientific contract")
@@ -389,6 +400,16 @@ def _experiment_run_command(args: argparse.Namespace) -> int:
     report = run_experiment(config)
     _write_json(report, args.output)
     return 0 if report["status"] == "succeeded" else 1
+
+
+def _experiment_ingest_artifacts_command(args: argparse.Namespace) -> int:
+    """Ingest supported typed artifacts from a finished experiment report."""
+    from qalc_engines import ingest_experiment_artifacts
+
+    experiment_result = _load_request(args.input)
+    report = ingest_experiment_artifacts(experiment_result, args.store)
+    _write_json(report, args.output)
+    return 0 if report["status"] in {"ingested", "no_artifacts"} else 1
 
 
 def _artifact_validate_command(args: argparse.Namespace) -> int:
@@ -1430,6 +1451,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         try:
             if args.experiment_action == "run":
                 return _experiment_run_command(args)
+            if args.experiment_action == "ingest-artifacts":
+                return _experiment_ingest_artifacts_command(args)
             parser.error("an experiment action is required")
         except Exception as exc:
             sys.stderr.write(f"QALC experiment error: {exc}\n")
