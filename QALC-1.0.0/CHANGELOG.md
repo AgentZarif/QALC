@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.0.0 development — scoped QALC Core validation artifacts (unreleased)
+
+- Add explicit extraction from a completed QALC Core engine result into a typed `qalc.validation-report`.
+- Verify the preserved normalized input configuration against the source SHA-256 before extraction.
+- Record requested propagation completion, observed maximum residuals and configured sentinel tolerances.
+- Scope a passed status strictly to the configured QALC Core execution/sentinel gates; do not present it as physical validation, convergence or experimental agreement.
+- Expose the extractor through Python, CLI and the local API, with synthetic and real-engine regressions.
+
 ## 3.0.0 development — explicit native Superatom artifact extraction (unreleased)
 
 - Add a narrow extractor for one completed `superatom-ti` `fd_eigensystem` calculation, producing a typed `superatom.radial-eigensystem` artifact.
