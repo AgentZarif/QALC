@@ -42,7 +42,28 @@ class ArtifactValidationError(ValueError):
     """Raised when an artifact violates its schema or scientific contract."""
 
 
+def _assert_json_value(value: Any, label: str = "artifact") -> None:
+    if isinstance(value, Mapping):
+        for key, item in value.items():
+            if not isinstance(key, str):
+                raise ArtifactValidationError(f"{label} object keys must be strings")
+            _assert_json_value(item, f"{label}.{key}")
+        return
+    if isinstance(value, list):
+        for index, item in enumerate(value):
+            _assert_json_value(item, f"{label}[{index}]")
+        return
+    if value is None or isinstance(value, (str, bool, int)):
+        return
+    if isinstance(value, float) and math.isfinite(value):
+        return
+    raise ArtifactValidationError(
+        f"{label} contains a non-JSON value or non-finite number ({type(value).__name__})"
+    )
+
+
 def _canonical_json(value: Any) -> str:
+    _assert_json_value(value)
     try:
         return json.dumps(
             value, ensure_ascii=False, sort_keys=True,
@@ -309,8 +330,8 @@ def validate_artifact(artifact: Mapping[str, Any]) -> dict[str, Any]:
         timestamp = datetime.fromisoformat(created.replace("Z", "+00:00"))
     except ValueError as exc:
         raise ArtifactValidationError("created_at_utc must be an ISO 8601 timestamp") from exc
-    if timestamp.tzinfo is None:
-        raise ArtifactValidationError("created_at_utc must include a timezone")
+    if timestamp.tzinfo is None or timestamp.utcoffset() != timezone.utc.utcoffset(timestamp):
+        raise ArtifactValidationError("created_at_utc must use the UTC timezone")
 
     producer = _object(payload.get("producer"), "producer")
     if set(producer) - {"engine_id", "engine_version"}:
