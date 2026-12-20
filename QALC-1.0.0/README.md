@@ -50,7 +50,14 @@ Run both engines within one experiment using `qalc experiment run --config examp
 The integration branch also introduces a first typed-artifact API:
 
 ```python
+import hashlib
+import json
 from qalc_engines import create_artifact, artifact_sha256
+
+source_config = {"example": "replace with the actual run configuration"}
+source_digest = hashlib.sha256(
+    json.dumps(source_config, sort_keys=True, separators=(",", ":")).encode("utf-8")
+).hexdigest()
 
 artifact = create_artifact(
     artifact_id="spectrum-check-01",
@@ -58,7 +65,7 @@ artifact = create_artifact(
     producer={"engine_id": "qalc-core", "engine_version": "2.0.0"},
     scientific_context={"units": {"energy": "eV"}},
     payload={"energy_values": [-0.2, 0.0, 0.2]},
-    provenance={"source_result_sha256": "<replace-with-real-64-character-sha256>"},
+    provenance={"source_config_sha256": source_digest},
 )
 print(artifact_sha256(artifact))
 ```
