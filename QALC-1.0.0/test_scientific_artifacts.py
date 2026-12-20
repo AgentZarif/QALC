@@ -242,6 +242,11 @@ class ScientificArtifactTests(unittest.TestCase):
         with self.assertRaises(ArtifactValidationError):
             validate_artifact(bad)
 
+        bad = radial_artifact()
+        bad["payload"]["energies"][0] = 10**400
+        with self.assertRaisesRegex(ArtifactValidationError, "finite JSON number"):
+            validate_artifact(bad)
+
     def test_artifacts_reject_non_json_python_values_and_non_utc_timestamps(self):
         bad = radial_artifact()
         bad["scientific_context"]["conventions"] = {"not_json": (1, 2)}
