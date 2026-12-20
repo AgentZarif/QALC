@@ -10,6 +10,8 @@ The Python API is in `qalc_engines.artifacts`:
 - `validate_artifact(record)` returns a strict-JSON normalized copy or raises `ArtifactValidationError`.
 - `artifact_sha256(record)` returns a stable SHA-256 fingerprint of the complete normalized record.
 
+The same validator is exposed through `qalc artifact validate --input artifact.json` and `POST /artifacts/validate`. The CLI can optionally write the normalized artifact with `--normalized-output`; the API returns the validation status, artifact identity/type and fingerprint without echoing potentially large payload arrays.
+
 The formal JSON Schema is `docs/schemas/qalc-scientific-artifact-v1.schema.json`. The Python validator adds semantic checks (for example matrix shape, Hermiticity when declared, grid monotonicity and radial-state dimensions) that are not all expressible in the portable schema.
 
 ## Version 1 artifact types
