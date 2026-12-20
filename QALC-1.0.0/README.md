@@ -45,6 +45,26 @@ The same registry and dispatch are exposed by QALC’s local API as `GET /engine
 
 Run both engines within one experiment using `qalc experiment run --config examples/multi_engine_experiment.json --output results/joint-study.json`. The current manifest runs independent tasks concurrently and preserves each native report; it does not claim physical coupling between unlike models. See the [QALC 3.0 product vision and technical roadmap](docs/QALC_3.0_RESEARCH_PLATFORM_ROADMAP.md) and [integration contract](docs/QALC_3.0_SUPERATOM_INTEGRATION.md). This is a development preview, not a 3.0.0 release.
 
+### Typed scientific artifacts (3.0-C development)
+
+The integration branch also introduces a first typed-artifact API:
+
+```python
+from qalc_engines import create_artifact, artifact_sha256
+
+artifact = create_artifact(
+    artifact_id="spectrum-check-01",
+    artifact_type="qalc.spectrum",
+    producer={"engine_id": "qalc-core", "engine_version": "2.0.0"},
+    scientific_context={"units": {"energy": "eV"}},
+    payload={"energy_values": [-0.2, 0.0, 0.2]},
+    provenance={"source_result_sha256": "<replace-with-real-64-character-sha256>"},
+)
+print(artifact_sha256(artifact))
+```
+
+The v1 registry covers matrices, discrete eigensystems, spectra, observable series, Superatom radial eigensystems and validation reports. See [the artifact contract](docs/SCIENTIFIC_ARTIFACTS.md) and its [machine-readable JSON Schema](docs/schemas/qalc-scientific-artifact-v1.schema.json). This layer validates typed records; automatic extraction from engine reports, format conversion, binary sidecars and dependency-aware artifact passing are not implemented yet.
+
 ## What is included
 
 - `qalc_core.py`, `symbolic_verifier.py` — immutable state snapshots, solver interface, SymPy residual verification, orchestrator, and fail-fast sentinels.
