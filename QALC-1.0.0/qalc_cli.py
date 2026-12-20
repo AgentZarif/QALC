@@ -113,6 +113,21 @@ def build_parser() -> argparse.ArgumentParser:
     core_validation.add_argument("--artifact-id", help="optional stable artifact identifier")
     core_validation.add_argument("--output", type=Path, required=True, help="output validation artifact JSON file")
 
+    artifact_put = artifact_actions.add_parser("put", help="store a validated artifact by content hash")
+    artifact_put.add_argument("--store", type=Path, required=True, help="local artifact-store directory")
+    artifact_put.add_argument("--input", type=Path, required=True, help="scientific artifact JSON file")
+
+    artifact_get = artifact_actions.add_parser("get", help="retrieve and verify one stored artifact")
+    artifact_get.add_argument("--store", type=Path, required=True, help="local artifact-store directory")
+    artifact_get.add_argument("--sha256", required=True, help="64-character content SHA-256")
+    artifact_get.add_argument("--output", type=Path, required=True, help="destination artifact JSON file")
+
+    artifact_list = artifact_actions.add_parser("list", help="list indexed artifacts without loading payloads")
+    artifact_list.add_argument("--store", type=Path, required=True, help="local artifact-store directory")
+
+    artifact_verify = artifact_actions.add_parser("verify", help="verify the complete local artifact store")
+    artifact_verify.add_argument("--store", type=Path, required=True, help="local artifact-store directory")
+
     run = commands.add_parser("run", help="run a finite-system simulation")
     run.add_argument(
         "--request",
@@ -439,6 +454,53 @@ def _artifact_extract_qalc_core_validation_command(args: argparse.Namespace) -> 
         "validation_scope": artifact["scientific_context"]["validation"]["scope"],
     }, Path("-"))
     return 0
+
+
+def _artifact_store_put_command(args: argparse.Namespace) -> int:
+    """Validate and store an artifact by its canonical content hash."""
+    from qalc_engines import ArtifactStore
+
+    result = ArtifactStore(args.store).put(_load_request(args.input))
+    _write_json(result, Path("-"))
+    return 0
+
+
+def _artifact_store_get_command(args: argparse.Namespace) -> int:
+    """Retrieve an indexed artifact after validating its content and manifest metadata."""
+    from qalc_engines import ArtifactStore
+
+    artifact = ArtifactStore(args.store).get(args.sha256)
+    _write_json(artifact, args.output)
+    _write_json({
+        "status": "retrieved",
+        "sha256": args.sha256,
+        "artifact_id": artifact["artifact_id"],
+        "artifact_type": artifact["artifact_type"],
+        "output": str(args.output),
+    }, Path("-"))
+    return 0
+
+
+def _artifact_store_list_command(args: argparse.Namespace) -> int:
+    """List indexed artifact metadata without loading array payloads."""
+    from qalc_engines import ArtifactStore
+
+    entries = ArtifactStore(args.store).list()
+    _write_json({
+        "status": "ok",
+        "object_count": len(entries),
+        "objects": entries,
+    }, Path("-"))
+    return 0
+
+
+def _artifact_store_verify_command(args: argparse.Namespace) -> int:
+    """Verify every indexed artifact and report orphaned object files."""
+    from qalc_engines import ArtifactStore
+
+    result = ArtifactStore(args.store).verify()
+    _write_json(result, Path("-"))
+    return 0 if result["status"] in {"empty", "valid"} else 1
 
 
 def _run_command(args: argparse.Namespace) -> int:
@@ -1374,6 +1436,14 @@ def main(argv: Sequence[str] | None = None) -> int:
                 return _artifact_extract_superatom_radial_command(args)
             if args.artifact_action == "extract-qalc-core-validation":
                 return _artifact_extract_qalc_core_validation_command(args)
+            if args.artifact_action == "put":
+                return _artifact_store_put_command(args)
+            if args.artifact_action == "get":
+                return _artifact_store_get_command(args)
+            if args.artifact_action == "list":
+                return _artifact_store_list_command(args)
+            if args.artifact_action == "verify":
+                return _artifact_store_verify_command(args)
             parser.error("an artifact action is required")
         except Exception as exc:
             sys.stderr.write(f"QALC artifact error: {exc}\n")
