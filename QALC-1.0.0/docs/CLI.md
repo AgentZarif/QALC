@@ -295,3 +295,16 @@ Artifacts can be stored by canonical SHA-256 in a local directory:
 The store contains a `store.json` metadata index and canonical JSON objects in `objects/`. The `get` command revalidates the object hash and index metadata. `verify` exits nonzero for corrupted/missing indexed objects or orphaned files. Repeated puts of identical normalized artifacts deduplicate to the same hash.
 
 Version 1 is local and single-writer across processes. Threads within one Python process are serialized, but there is no multi-process lock, database transaction, remote sync, encryption, access-control system, backup manager or binary sidecar support. Do not share one writable store between independent processes.
+
+## Ingest artifacts from a finished experiment
+
+After a joint experiment completes, extract the currently supported typed artifacts and add them to a local content-addressed store:
+
+    qalc experiment ingest-artifacts \
+      --input outputs/joint-study.json \
+      --store research-project/artifacts \
+      --output outputs/joint-study-ingestion.json
+
+The command verifies the preserved experiment input manifest and each successful engine-result hash before extraction. It creates QALC Core validation artifacts and Superatom radial-eigensystem artifacts for supported completed calculations. Unsupported calculation types are listed as skips; task-level errors do not erase artifacts already stored from other tasks. Repeating ingestion is safe for identical artifacts because the store deduplicates by content hash.
+
+The output is a `qalc.experiment-artifact-ingestion` v1 report. A partial report returns a nonzero exit code so scripts can distinguish complete ingestion from skipped or failed items.
