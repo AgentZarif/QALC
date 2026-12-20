@@ -138,7 +138,7 @@ class ScientificArtifactTests(unittest.TestCase):
     def test_radial_artifact_requires_units_basis_normalization_and_boundary(self):
         bad = radial_artifact()
         del bad["scientific_context"]["boundary_conditions"]
-        with self.assertRaisesRegex(ArtifactValidationError, "boundary-condition"):
+        with self.assertRaisesRegex(ArtifactValidationError, "boundary_conditions"):
             validate_artifact(bad)
 
     def test_radial_grid_must_be_strictly_increasing_and_match_state_vectors(self):
@@ -169,6 +169,37 @@ class ScientificArtifactTests(unittest.TestCase):
         broken["payload"]["eigenvectors"][1] = [1.0]
         with self.assertRaisesRegex(ArtifactValidationError, "same basis dimension"):
             validate_artifact(broken)
+
+    def test_spectrum_and_observable_series_require_explicit_units(self):
+        spectrum = create_artifact(
+            artifact_id="energy-window",
+            artifact_type="qalc.spectrum",
+            producer={"engine_id": "qalc-core"},
+            scientific_context={"units": {"energy": "eV"}},
+            payload={"energy_values": [-0.2, 0.0, 0.2]},
+            provenance={"source_result_sha256": SOURCE_HASH},
+        )
+        self.assertEqual(spectrum["payload"]["energy_values"], [-0.2, 0.0, 0.2])
+
+        observable = create_artifact(
+            artifact_id="density-profile",
+            artifact_type="qalc.observable-series",
+            producer={"engine_id": "qalc-core"},
+            scientific_context={"units": {"x": "nm", "y": "nm^-1"}},
+            payload={
+                "quantity": "radial probability density",
+                "x_values": [0.0, 0.5, 1.0],
+                "y_values": [0.1, 0.2, 0.1],
+            },
+            provenance={"source_result_sha256": SOURCE_HASH},
+        )
+        self.assertEqual(len(observable["payload"]["x_values"]), 3)
+
+    def test_type_specific_payloads_reject_unknown_fields(self):
+        bad = radial_artifact()
+        bad["payload"]["guess_the_units"] = "eV"
+        with self.assertRaisesRegex(ArtifactValidationError, "unsupported fields"):
+            validate_artifact(bad)
 
     def test_validation_report_is_explicit_about_indeterminate_checks(self):
         artifact = create_artifact(
