@@ -13,6 +13,7 @@ from pathlib import Path
 import qalc_cli
 from fastapi.testclient import TestClient
 from main_api import app
+from qalc_engines import run_engine, superatom_dependencies_available
 from qalc_engines.artifacts import (
     ARTIFACT_SCHEMA,
     ARTIFACT_TYPES,
@@ -342,6 +343,44 @@ class ScientificArtifactTests(unittest.TestCase):
         self.assertEqual(
             artifact["artifact_id"],
             extract_superatom_radial_eigensystem(engine_result, "radial-states")["artifact_id"],
+        )
+
+    @unittest.skipUnless(
+        superatom_dependencies_available(),
+        "install qalc[superatom] to test extraction from a real Superatom execution",
+    )
+    def test_extractor_accepts_real_superatom_fd_eigensystem_output(self):
+        config = {
+            "schema_version": 1,
+            "study": {"title": "Artifact extraction regression"},
+            "model": {
+                "A": 1.0, "B": 1.0, "M": 4.75,
+                "units": {"energy": "eV", "length": "nm", "convention": "hbar=1"},
+            },
+            "calculations": [{
+                "id": "radial-real-run",
+                "operation": "fd_eigensystem",
+                "parameters": {
+                    "j": 0.5, "parity": 1, "radius": 1.5968885466001494,
+                    "energy_min": -0.3, "energy_max": 0.3,
+                    "n": 80, "max_states": 8,
+                },
+            }],
+        }
+        engine_result = run_engine("superatom-ti", config)
+        artifact = extract_superatom_radial_eigensystem(
+            engine_result, "radial-real-run"
+        )
+        self.assertEqual(artifact["artifact_type"], "superatom.radial-eigensystem")
+        self.assertGreater(len(artifact["payload"]["states"]), 0)
+        self.assertEqual(len(artifact["payload"]["radial_grid"]), 80)
+        self.assertEqual(
+            artifact["scientific_context"]["boundary_conditions"]["outer"],
+            "Dirichlet hard wall",
+        )
+        self.assertEqual(
+            artifact["provenance"]["source_config_sha256"],
+            engine_result["native_result"]["report"]["provenance"]["config_sha256"],
         )
 
     def test_explicit_extractor_rejects_incompatible_or_incomplete_engine_results(self):
