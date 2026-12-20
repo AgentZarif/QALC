@@ -102,3 +102,20 @@ The example is a schema illustration, not a published numerical result. Use the 
 6. **No converter API yet.** V1 establishes records and validators. It does not yet extract artifacts automatically from engine reports, convert between engine formats, or pass artifacts between dependent tasks.
 
 Schema evolution must be additive within a version. Breaking semantic changes require a new schema version and migration guidance.
+
+### Explicit native extraction: QALC Core validation reports
+
+A completed QALC Core engine result can be represented as a typed qalc.validation-report using:
+
+    from qalc_engines import extract_qalc_core_validation_report
+    artifact = extract_qalc_core_validation_report(core_engine_result)
+
+This records two narrow facts: the requested time propagation completed, and the configured numerical sentinel gates did not halt it. The artifact preserves maximum observed residuals and the configured tolerances from the normalized input. Its passed status is explicitly scoped to execution/sentinel behavior; it is not physical validation, a convergence certificate, or experimental agreement.
+
+The same extraction is available as:
+
+    qalc artifact extract-qalc-core-validation \
+      --input results/qalc-core-engine-run.json \
+      --output artifacts/qalc-core-validation.json
+
+The local API route is POST /artifacts/extract/qalc-core-validation. It accepts the complete qalc.engine-run-result JSON envelope and returns the artifact plus its SHA-256 fingerprint. The extractor recomputes the configuration fingerprint from the preserved input before producing the artifact.
