@@ -359,4 +359,28 @@ def execute_experiment_request(configuration: dict[str, Any]) -> dict[str, Any]:
 
 
 
-__all__ = ["SimulationRequest", "app", "health", "simulate", "engine_catalog", "engine_details", "execute_engine_request", "execute_experiment_request"]
+@app.post("/artifacts/validate")
+def validate_scientific_artifact(artifact: dict[str, Any]) -> dict[str, Any]:
+    """Validate one typed scientific artifact and return its stable fingerprint."""
+    from qalc_engines import ArtifactValidationError, artifact_sha256, validate_artifact
+
+    try:
+        normalized = validate_artifact(artifact)
+        digest = artifact_sha256(normalized)
+    except ArtifactValidationError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "artifact_validation_failed", "reason": str(exc)},
+        ) from exc
+
+    return {
+        "status": "valid",
+        "schema": normalized["schema"],
+        "schema_version": normalized["schema_version"],
+        "artifact_id": normalized["artifact_id"],
+        "artifact_type": normalized["artifact_type"],
+        "artifact_sha256": digest,
+    }
+
+
+__all__ = ["SimulationRequest", "app", "health", "simulate", "engine_catalog", "engine_details", "execute_engine_request", "execute_experiment_request", "validate_scientific_artifact"]
