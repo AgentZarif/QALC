@@ -446,6 +446,20 @@ class ScientificArtifactTests(unittest.TestCase):
         self.assertIn("qalc.hamiltonian.matrix", ARTIFACT_TYPES)
         self.assertIn("superatom.radial-eigensystem", ARTIFACT_TYPES)
 
+    def test_published_json_schema_matches_python_type_registry_and_utc_contract(self):
+        schema_path = Path(__file__).resolve().parent / "docs" / "schemas" / "qalc-scientific-artifact-v1.schema.json"
+        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+        self.assertEqual(
+            schema["properties"]["artifact_type"]["enum"], list(ARTIFACT_TYPES)
+        )
+        self.assertEqual(
+            schema["properties"]["created_at_utc"]["pattern"],
+            r"(?:Z|\+00:00)$",
+        )
+        self.assertEqual(
+            schema["properties"]["schema"]["const"], ARTIFACT_SCHEMA
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
