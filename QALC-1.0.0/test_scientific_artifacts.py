@@ -2,9 +2,17 @@
 
 from __future__ import annotations
 
+import contextlib
 import copy
+import io
+import json
+import tempfile
 import unittest
+from pathlib import Path
 
+import qalc_cli
+from fastapi.testclient import TestClient
+from main_api import app
 from qalc_engines.artifacts import (
     ARTIFACT_SCHEMA,
     ARTIFACT_TYPES,
@@ -242,6 +250,47 @@ class ScientificArtifactTests(unittest.TestCase):
         bad["created_at_utc"] = "2026-12-20T06:00:00+06:00"
         with self.assertRaisesRegex(ArtifactValidationError, "UTC timezone"):
             validate_artifact(bad)
+
+    def test_cli_artifact_validation_reports_a_fingerprint(self):
+        artifact = radial_artifact()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            input_path = root / "artifact.json"
+            normalized_path = root / "normalized.json"
+            input_path.write_text(json.dumps(artifact), encoding="utf-8")
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                code = qalc_cli.main([
+                    "artifact", "validate",
+                    "--input", str(input_path),
+                    "--normalized-output", str(normalized_path),
+                ])
+            self.assertEqual(code, 0)
+            report = json.loads(output.getvalue())
+            self.assertEqual(report["status"], "valid")
+            self.assertEqual(report["artifact_id"], "radial-benchmark-01")
+            self.assertEqual(len(report["artifact_sha256"]), 64)
+            self.assertEqual(
+                json.loads(normalized_path.read_text(encoding="utf-8"))["artifact_type"],
+                "superatom.radial-eigensystem",
+            )
+
+    def test_local_api_validates_artifacts_and_returns_structured_errors(self):
+        with TestClient(app) as client:
+            response = client.post("/artifacts/validate", json=radial_artifact())
+            self.assertEqual(response.status_code, 200, response.text)
+            report = response.json()
+            self.assertEqual(report["status"], "valid")
+            self.assertEqual(report["artifact_id"], "radial-benchmark-01")
+            self.assertEqual(len(report["artifact_sha256"]), 64)
+
+            invalid = radial_artifact()
+            invalid["scientific_context"].pop("units")
+            response = client.post("/artifacts/validate", json=invalid)
+            self.assertEqual(response.status_code, 422)
+            self.assertEqual(
+                response.json()["detail"]["code"], "artifact_validation_failed"
+            )
 
     def test_supported_type_registry_is_explicit(self):
         self.assertEqual(len(ARTIFACT_TYPES), 6)
