@@ -42,7 +42,7 @@
     "created_at_utc": {
       "type": "string",
       "format": "date-time",
-      "pattern": "(?:Z|\\\\+00:00)$"
+      "pattern": "(?:Z|\\+00:00)$"
     },
     "producer": {
       "type": "object",
