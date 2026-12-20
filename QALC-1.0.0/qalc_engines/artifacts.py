@@ -648,18 +648,18 @@ def extract_qalc_core_validation_report(
         raise ArtifactValidationError(
             "QALC Core validation report requires a completed simulation; halted runs are not passed"
         )
-    maximum_residuals_raw = _object(
+    maximum_symbolic_residuals_raw = _object(
         report.get("max_residuals"), "native QALC Core report.max_residuals"
     )
-    if not maximum_residuals_raw:
+    if not maximum_symbolic_residuals_raw:
         raise ArtifactValidationError(
-            "native QALC Core report must include maximum sentinel residuals"
+            "native QALC Core report must include maximum symbolic-law residuals"
         )
-    maximum_residuals = {
-        _text(name, "maximum residual name"): _number(
-            value, f"maximum residual {name!r}"
+    maximum_symbolic_residuals = {
+        _text(name, "maximum symbolic residual name"): _number(
+            value, f"maximum symbolic residual {name!r}"
         )
-        for name, value in maximum_residuals_raw.items()
+        for name, value in maximum_symbolic_residuals_raw.items()
     }
 
     provenance = _object(
@@ -727,15 +727,15 @@ def extract_qalc_core_validation_report(
         scientific_context={
             "validation": {
                 "scope": (
-                    "Requested QALC Core time propagation and its configured "
-                    "numerical sentinel gates only."
+                    "Requested QALC Core time propagation, configured numerical "
+                    "sentinel gates and symbolic-law checks only."
                 ),
                 "not_claimed": [
                     "independent physical validation",
                     "grid or basis convergence",
                     "experimental agreement",
                 ],
-                "maximum_residuals": maximum_residuals,
+                "maximum_symbolic_residuals": maximum_symbolic_residuals,
                 "sentinel_limits": limits,
             }
         },
@@ -749,10 +749,14 @@ def extract_qalc_core_validation_report(
                     "time_step": dt,
                 },
                 {
-                    "name": "configured-numerical-sentinel-gates",
+                    "name": "configured-numerical-sentinel-gates-not-triggered",
                     "status": "passed",
-                    "maximum_residuals": maximum_residuals,
-                    "limits": limits,
+                    "configured_limits": limits,
+                },
+                {
+                    "name": "symbolic-law-verification",
+                    "status": "passed",
+                    "maximum_symbolic_residuals": maximum_symbolic_residuals,
                 },
             ],
         },
