@@ -17,7 +17,6 @@ from threading import RLock
 from typing import Any
 
 from .artifacts import (
-    ARTIFACT_SCHEMA,
     ARTIFACT_TYPES,
     artifact_sha256,
     validate_artifact,
@@ -101,7 +100,7 @@ class ArtifactStore:
         self.objects_path = self.root / "objects"
 
     def _ensure_layout(self) -> None:
-        if self.root.exists() and self.root.is_symlink():
+        if self.root.is_symlink():
             raise ArtifactStoreError("artifact store root must not be a symlink")
         try:
             self.root.mkdir(parents=True, exist_ok=True)
@@ -109,7 +108,7 @@ class ArtifactStore:
             raise ArtifactStoreError(f"could not create artifact store: {exc}") from exc
         if not self.root.is_dir():
             raise ArtifactStoreError("artifact store root is not a directory")
-        if self.objects_path.exists() and self.objects_path.is_symlink():
+        if self.objects_path.is_symlink():
             raise ArtifactStoreError("artifact store objects directory must not be a symlink")
         try:
             self.objects_path.mkdir(exist_ok=True)
@@ -128,6 +127,10 @@ class ArtifactStore:
         }
 
     def _read_manifest(self) -> dict[str, Any] | None:
+        if self.root.is_symlink():
+            raise ArtifactStoreError("artifact store root must not be a symlink")
+        if self.root.exists() and not self.root.is_dir():
+            raise ArtifactStoreError("artifact store root is not a directory")
         if self.manifest_path.is_symlink():
             raise ArtifactStoreError("artifact store manifest must not be a symlink")
         if not self.manifest_path.exists():
@@ -281,13 +284,35 @@ class ArtifactStore:
         manifest = self._read_manifest()
         if manifest is None:
             raise ArtifactStoreError("artifact store has not been initialized")
-        if not any(entry["sha256"] == digest for entry in manifest["objects"]):
+        entry = next(
+            (item for item in manifest["objects"] if item["sha256"] == digest),
+            None,
+        )
+        if entry is None:
             raise ArtifactStoreError(f"artifact {digest} is not indexed in this store")
-        return self._read_and_validate_object(object_path, digest)
+        if self.objects_path.is_symlink():
+            raise ArtifactStoreError("artifact store objects directory must not be a symlink")
+        artifact = self._read_and_validate_object(object_path, digest)
+        actual_metadata = {
+            "artifact_id": artifact["artifact_id"],
+            "artifact_type": artifact["artifact_type"],
+            "producer_engine_id": artifact["producer"]["engine_id"],
+            "created_at_utc": artifact["created_at_utc"],
+        }
+        expected_metadata = {
+            key: entry[key] for key in actual_metadata
+        }
+        if actual_metadata != expected_metadata:
+            raise ArtifactStoreError(
+                f"artifact {digest} does not match its indexed manifest metadata"
+            )
+        return artifact
 
     def list(self) -> list[dict[str, Any]]:
         """Return indexed artifact metadata without loading payload arrays."""
         manifest = self._read_manifest()
+        if self.objects_path.is_symlink():
+            raise ArtifactStoreError("artifact store objects directory must not be a symlink")
         if manifest is None:
             return []
         return [dict(entry) for entry in manifest["objects"]]
@@ -295,6 +320,16 @@ class ArtifactStore:
     def verify(self) -> dict[str, Any]:
         """Verify every indexed artifact; report unindexed files as orphans."""
         manifest = self._read_manifest()
+        if self.objects_path.is_symlink():
+            return {
+                "status": "corrupt",
+                "object_count": 0 if manifest is None else len(manifest["objects"]),
+                "verified_count": 0,
+                "issues": [{
+                    "kind": "invalid_store",
+                    "reason": "artifact store objects directory must not be a symlink",
+                }],
+            }
         if manifest is None:
             return {
                 "status": "empty",
