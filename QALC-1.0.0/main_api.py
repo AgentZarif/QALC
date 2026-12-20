@@ -383,4 +383,44 @@ def validate_scientific_artifact(artifact: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-__all__ = ["SimulationRequest", "app", "health", "simulate", "engine_catalog", "engine_details", "execute_engine_request", "execute_experiment_request", "validate_scientific_artifact"]
+@app.post("/artifacts/extract/superatom-radial-eigensystem")
+def extract_superatom_radial_artifact(configuration: dict[str, Any]) -> dict[str, Any]:
+    """Extract one supported Superatom radial eigensystem into a typed artifact."""
+    from qalc_engines import (
+        ArtifactValidationError,
+        artifact_sha256,
+        extract_superatom_radial_eigensystem,
+    )
+
+    allowed = {"engine_run_result", "calculation_id", "artifact_id"}
+    unknown = sorted(set(configuration) - allowed)
+    if unknown:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "artifact_extraction_failed",
+                "reason": f"unsupported request fields: {', '.join(unknown)}",
+            },
+        )
+    try:
+        calculation_id = configuration.get("calculation_id")
+        if not isinstance(calculation_id, str) or not calculation_id.strip():
+            raise ArtifactValidationError("calculation_id must be a non-empty string")
+        artifact = extract_superatom_radial_eigensystem(
+            configuration.get("engine_run_result"),
+            calculation_id,
+            artifact_id=configuration.get("artifact_id"),
+        )
+    except ArtifactValidationError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "artifact_extraction_failed", "reason": str(exc)},
+        ) from exc
+
+    return {
+        "artifact": artifact,
+        "artifact_sha256": artifact_sha256(artifact),
+    }
+
+
+__all__ = ["SimulationRequest", "app", "health", "simulate", "engine_catalog", "engine_details", "execute_engine_request", "execute_experiment_request", "validate_scientific_artifact", "extract_superatom_radial_artifact"]
