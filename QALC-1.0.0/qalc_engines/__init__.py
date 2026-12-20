@@ -11,6 +11,7 @@ from .artifacts import (
     extract_qalc_core_validation_report,
     validate_artifact,
 )
+from .artifact_store import ArtifactStore, ArtifactStoreError
 from .registry import EngineError, get_engine_info, list_engines
 from .runner import run_engine, superatom_dependencies_available, superatom_dependency_status
 from .workflow import run_experiment
@@ -20,6 +21,8 @@ __all__ = [
     "ARTIFACT_SCHEMA_VERSION",
     "ARTIFACT_TYPES",
     "ArtifactValidationError",
+    "ArtifactStore",
+    "ArtifactStoreError",
     "EngineError",
     "artifact_sha256",
     "create_artifact",
