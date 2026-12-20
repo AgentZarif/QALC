@@ -167,3 +167,8 @@ Submit the complete common Superatom engine result and the calculation ID:
 The response contains the typed artifact plus its SHA-256 fingerprint. This route only accepts a completed Superatom fd_eigensystem calculation. It verifies agreement between the common envelope and native report configuration hashes, recomputes the hash from the preserved normalized configuration, and checks engine-version consistency. It preserves the native result and does not perform a unit conversion or transform radial spinors into a different physical object.
 
 These endpoints are experimental local-research interfaces. They do not provide authentication, durable storage, remote execution or production resource isolation.
+## POST /artifacts/extract/qalc-core-validation — scoped validation extraction
+
+Submit a completed QALC Core qalc.engine-run-result envelope as the JSON request body. The response contains a qalc.validation-report artifact plus its stable SHA-256 fingerprint.
+
+The extractor verifies the normalized input configuration digest before reporting that the simulation completed and its configured numerical sentinel gates passed. Its scope is deliberately limited: this is not an independent physical validation, convergence certificate or experimental comparison.
