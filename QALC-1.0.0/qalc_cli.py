@@ -87,6 +87,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="write the experiment result JSON; '-' writes to stdout",
     )
 
+    artifact = commands.add_parser("artifact", help="validate and fingerprint a typed scientific artifact")
+    artifact_actions = artifact.add_subparsers(dest="artifact_action", required=True)
+    artifact_validate = artifact_actions.add_parser("validate", help="validate an artifact against its v1 scientific contract")
+    artifact_validate.add_argument("--input", type=Path, required=True, help="scientific artifact JSON file")
+    artifact_validate.add_argument(
+        "--normalized-output", type=Path,
+        help="optionally write the validated normalized artifact JSON to this path",
+    )
+
     run = commands.add_parser("run", help="run a finite-system simulation")
     run.add_argument(
         "--request",
@@ -348,6 +357,29 @@ def _experiment_run_command(args: argparse.Namespace) -> int:
     report = run_experiment(config)
     _write_json(report, args.output)
     return 0 if report["status"] == "succeeded" else 1
+
+
+def _artifact_validate_command(args: argparse.Namespace) -> int:
+    """Validate a typed scientific artifact and report its stable fingerprint."""
+    from qalc_engines import artifact_sha256, validate_artifact
+
+    artifact = _load_request(args.input)
+    normalized = validate_artifact(artifact)
+    digest = artifact_sha256(normalized)
+    if args.normalized_output is not None:
+        _write_json(normalized, args.normalized_output)
+    _write_json({
+        "status": "valid",
+        "schema": normalized["schema"],
+        "schema_version": normalized["schema_version"],
+        "artifact_id": normalized["artifact_id"],
+        "artifact_type": normalized["artifact_type"],
+        "artifact_sha256": digest,
+        "normalized_output": (
+            None if args.normalized_output is None else str(args.normalized_output)
+        ),
+    }, Path("-"))
+    return 0
 
 
 def _run_command(args: argparse.Namespace) -> int:
@@ -1274,6 +1306,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             parser.error("an experiment action is required")
         except Exception as exc:
             sys.stderr.write(f"QALC experiment error: {exc}\n")
+            return 2
+    if args.command == "artifact":
+        try:
+            if args.artifact_action == "validate":
+                return _artifact_validate_command(args)
+            parser.error("an artifact action is required")
+        except Exception as exc:
+            sys.stderr.write(f"QALC artifact error: {exc}\\n")
             return 2
     if args.command == "models":
         if args.json:
