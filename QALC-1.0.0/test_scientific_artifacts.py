@@ -538,6 +538,41 @@ class ScientificArtifactTests(unittest.TestCase):
                 "superatom.radial-eigensystem",
             )
 
+    def test_cli_extracts_qalc_core_validation_artifact(self):
+        engine_result = self._synthetic_qalc_core_engine_result()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            input_path = root / "core-engine-result.json"
+            output_path = root / "validation-artifact.json"
+            input_path.write_text(json.dumps(engine_result), encoding="utf-8")
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                code = qalc_cli.main([
+                    "artifact", "extract-qalc-core-validation",
+                    "--input", str(input_path),
+                    "--output", str(output_path),
+                ])
+            self.assertEqual(code, 0)
+            report = json.loads(output.getvalue())
+            self.assertEqual(report["status"], "extracted")
+            self.assertEqual(report["artifact_type"], "qalc.validation-report")
+            written = json.loads(output_path.read_text(encoding="utf-8"))
+            self.assertEqual(written["payload"]["status"], "passed")
+            self.assertEqual(len(report["artifact_sha256"]), 64)
+
+    def test_local_api_extracts_qalc_core_validation_artifact(self):
+        engine_result = self._synthetic_qalc_core_engine_result()
+        with TestClient(app) as client:
+            response = client.post(
+                "/artifacts/extract/qalc-core-validation",
+                json=engine_result,
+            )
+            self.assertEqual(response.status_code, 200, response.text)
+            body = response.json()
+            self.assertEqual(body["artifact"]["artifact_type"], "qalc.validation-report")
+            self.assertEqual(body["artifact"]["payload"]["status"], "passed")
+            self.assertEqual(len(body["artifact_sha256"]), 64)
+
     def test_cli_extracts_superatom_radial_artifact(self):
         engine_result = self._synthetic_superatom_engine_result()
         with tempfile.TemporaryDirectory() as directory:
