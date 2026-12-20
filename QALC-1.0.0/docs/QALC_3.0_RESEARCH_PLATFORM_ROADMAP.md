@@ -52,7 +52,7 @@ The next architectural layer is an artifact model for scientific objects such as
 
 Artifacts must carry enough metadata to interpret them: dimensions, basis ordering, units, conventions, boundary conditions, normalization, source engine, software version and validation status. Converters must be explicit, typed, and tested. Unknown metadata must not be guessed.
 
-**Initial 3.0-C implementation in this branch:** the `qalc.scientific-artifact` v1 record and Python API now cover Hamiltonian matrices (including explicit complex entries), discrete eigensystems, spectra, observable series, Superatom radial eigensystems and validation reports. The validator checks strict JSON, provenance fingerprints, required semantic metadata, matrix dimensions/Hermiticity where declared, eigenvector dimensions, and radial-grid/state consistency. A Draft 2020-12 JSON Schema and artifact guide are included. A first explicit extractor now transfers a supported Superatom `fd_eigensystem` calculation into a `superatom.radial-eigensystem` artifact while preserving the full native run and source hashes. QALC Core extraction, binary sidecars and cross-engine conversion remain future work.
+**Initial 3.0-C implementation in this branch:** the `qalc.scientific-artifact` v1 record and Python API now cover Hamiltonian matrices (including explicit complex entries), discrete eigensystems, spectra, observable series, Superatom radial eigensystems and validation reports. The validator checks strict JSON, provenance fingerprints, required semantic metadata, matrix dimensions/Hermiticity where declared, eigenvector dimensions, and radial-grid/state consistency. A Draft 2020-12 JSON Schema and artifact guide are included. Two explicit extractors now cover different, non-interchangeable outputs: a Superatom `fd_eigensystem` becomes a `superatom.radial-eigensystem` artifact, while a completed QALC Core run becomes a scoped `qalc.validation-report` documenting propagation/sentinel completion only. Both preserve the native run and source hashes. Binary sidecars and cross-engine conversion remain future work.
 
 Existing formats remain distinct:
 - `.qalc` is a validated Hamiltonian/overlap model bundle.
@@ -108,7 +108,8 @@ Physics engines should not import one another's private implementation details. 
 | Input/result SHA-256 fingerprints | Implemented |
 | Typed artifact record and validation API (six initial types) | Implemented in branch; CI pending |
 | Explicit Superatom radial eigensystem extraction | Implemented in branch; CI pending |
-| QALC Core native-report extraction and typed cross-engine artifact exchange | Not implemented |
+| Scoped QALC Core validation-report extraction | Implemented in branch; CI pending |
+| General QALC Core observable/eigensystem extraction and typed cross-engine artifact exchange | Not implemented |
 | Dependency-aware workflow DAG | Not implemented |
 | Basic Cartesian JSON-Pointer sweep expansion | Implemented in experiment schema v1; no aggregate/uncertainty manager yet |
 | Persistent run database, checkpoints and resume | Not implemented |
@@ -144,7 +145,8 @@ The present experiment runner is synchronous and in-memory. It does not yet prov
 - [x] Specify unit, basis-ordering, normalization, boundary-condition and provenance metadata for the first artifact families.
 - [x] Validate dense real/complex matrix dimensions and declared Hermiticity, discrete eigenpair dimensions, and Superatom radial-grid/state dimensions.
 - [x] Extract Superatom finite-difference radial eigensystems with source hashes and native conventions preserved.
-- [ ] Extract typed artifacts from QALC Core native reports without altering the source reports.
+- [x] Extract scoped QALC Core completion/sentinel validation reports with source hashes.
+- [ ] Extract additional QALC Core scientific observables and eigenobjects from native reports without altering the source reports.
 - [ ] Add explicit, tested converters only for physically and mathematically compatible objects.
 - [ ] Introduce checksummed binary sidecars for large arrays rather than bloating JSON reports.
 
