@@ -534,6 +534,19 @@ def extract_superatom_radial_eigensystem(
         raise ArtifactValidationError(
             "native Superatom report must preserve its normalized input configuration"
         )
+    input_calculations = input_configuration.get("calculations")
+    if not isinstance(input_calculations, list):
+        raise ArtifactValidationError(
+            "native Superatom input must preserve its calculation list"
+        )
+    matching_inputs = [
+        item for item in input_calculations
+        if isinstance(item, Mapping) and item.get("id") == calculation_id
+    ]
+    if len(matching_inputs) != 1 or matching_inputs[0].get("operation") != "fd_eigensystem":
+        raise ArtifactValidationError(
+            "selected native calculation is not backed by exactly one matching fd_eigensystem input"
+        )
     try:
         canonical_input = json.dumps(
             input_configuration, sort_keys=True, separators=(",", ":"), allow_nan=False
@@ -707,6 +720,16 @@ def extract_qalc_core_validation_report(
             "QALC Core input configuration relative_energy_tolerance",
         ),
     }
+    if steps_requested < 1 or dt <= 0 or any(value <= 0 for value in limits.values()):
+        raise ArtifactValidationError(
+            "QALC Core preserved steps, time step and sentinel tolerances must be positive"
+        )
+    report_steps = report.get("steps_requested")
+    report_dt = report.get("dt")
+    if report_steps != steps_requested or report_dt != dt:
+        raise ArtifactValidationError(
+            "QALC Core input step/time metadata does not match the native report"
+        )
     timestamp = _text(
         provenance.get("executed_at_utc"),
         "QALC Core engine result provenance.executed_at_utc",
