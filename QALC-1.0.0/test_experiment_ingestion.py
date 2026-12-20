@@ -14,6 +14,8 @@ import unittest
 import qalc_cli
 from qalc_engines import (
     ArtifactIngestionError,
+    INGESTION_SCHEMA,
+    INGESTION_SCHEMA_VERSION,
     ArtifactStore,
     ingest_experiment_artifacts,
     run_experiment,
@@ -324,6 +326,25 @@ class ExperimentArtifactIngestionTests(unittest.TestCase):
         superatom_dependencies_available(),
         "install qalc[superatom] for real-engine experiment ingestion",
     )
+    def test_ingestion_report_schema_matches_python_contract(self):
+        schema_path = (
+            Path(__file__).resolve().parent
+            / "docs" / "schemas"
+            / "qalc-experiment-artifact-ingestion-v1.schema.json"
+        )
+        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+        self.assertEqual(
+            schema["properties"]["schema"]["const"], INGESTION_SCHEMA
+        )
+        self.assertEqual(
+            schema["properties"]["schema_version"]["const"],
+            INGESTION_SCHEMA_VERSION,
+        )
+        self.assertEqual(
+            schema["properties"]["status"]["enum"],
+            ["ingested", "partial", "no_artifacts", "failed"],
+        )
+
     def test_real_concurrent_experiment_can_be_ingested_end_to_end(self):
         request = {
             "schema": "qalc.experiment",
