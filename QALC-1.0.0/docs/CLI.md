@@ -283,3 +283,15 @@ A completed QALC Core run can also produce a scoped validation artifact:
       --output artifacts/core-validation.json
 
 This reports successful propagation and configured numerical-sentinel completion only. It does not certify physical correctness or convergence.
+## Local scientific artifact store (QALC 3.0 development preview)
+
+Artifacts can be stored by canonical SHA-256 in a local directory:
+
+    qalc artifact put --store research-project/artifacts --input artifacts/spectrum.json
+    qalc artifact list --store research-project/artifacts
+    qalc artifact get --store research-project/artifacts --sha256 <sha256> --output restored-spectrum.json
+    qalc artifact verify --store research-project/artifacts
+
+The store contains a `store.json` metadata index and canonical JSON objects in `objects/`. The `get` command revalidates the object hash and index metadata. `verify` exits nonzero for corrupted/missing indexed objects or orphaned files. Repeated puts of identical normalized artifacts deduplicate to the same hash.
+
+Version 1 is local and single-writer across processes. Threads within one Python process are serialized, but there is no multi-process lock, database transaction, remote sync, encryption, access-control system, backup manager or binary sidecar support. Do not share one writable store between independent processes.
