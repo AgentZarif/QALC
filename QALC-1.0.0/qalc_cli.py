@@ -1345,7 +1345,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 return _artifact_extract_superatom_radial_command(args)
             parser.error("an artifact action is required")
         except Exception as exc:
-            sys.stderr.write(f"QALC artifact error: {exc}\\n")
+            sys.stderr.write(f"QALC artifact error: {exc}\n")
             return 2
     if args.command == "models":
         if args.json:
