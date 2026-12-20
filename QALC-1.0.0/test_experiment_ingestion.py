@@ -299,7 +299,7 @@ class ExperimentArtifactIngestionTests(unittest.TestCase):
         source["status"] = "partial_failure"
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaisesRegex(
-                ArtifactIngestionError, "execution.succeeded_tasks"
+                ArtifactIngestionError, "overall status does not match"
             ):
                 ingest_experiment_artifacts(source, ArtifactStore(directory))
             self.assertEqual(ArtifactStore(directory).list(), [])
@@ -311,7 +311,7 @@ class ExperimentArtifactIngestionTests(unittest.TestCase):
         source["tasks"][0]["error"] = {"type": "EngineError", "message": "failed"}
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaisesRegex(
-                ArtifactIngestionError, "overall status does not match"
+                ArtifactIngestionError, "execution.succeeded_tasks"
             ):
                 ingest_experiment_artifacts(source, ArtifactStore(directory))
             self.assertEqual(ArtifactStore(directory).list(), [])
