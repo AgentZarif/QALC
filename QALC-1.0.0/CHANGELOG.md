@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.0.0 development — explicit experiment artifact ingestion (unreleased)
+
+- Add `ingest_experiment_artifacts` to verify a completed multi-engine experiment result and deposit supported typed artifacts into a local store.
+- Verify the preserved experiment input-manifest hash, task order, each successful engine-result hash, and engine identity before extraction.
+- Extract QALC Core scoped validation reports and completed Superatom radial eigensystems; record unsupported operations, failed source tasks and per-task extraction/storage errors.
+- Add the `qalc experiment ingest-artifacts` CLI command and a versioned ingestion-report JSON Schema.
+- Preserve the original experiment result, keep physics engines independent, and deduplicate repeat ingestion using content-addressed artifact hashes.
+
 ## 3.0.0 development — local content-addressed artifact store (unreleased)
 
 - Add a local content-addressed store for validated `qalc.scientific-artifact` records, keyed by canonical SHA-256.
