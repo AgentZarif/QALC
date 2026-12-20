@@ -614,6 +614,161 @@ def extract_superatom_radial_eigensystem(
     )
 
 
+
+def extract_qalc_core_validation_report(
+    engine_run_result: Mapping[str, Any],
+    *,
+    artifact_id: str | None = None,
+) -> dict[str, Any]:
+    """Extract a scoped validation report from a completed QALC Core run.
+
+    A passed artifact means only that the requested propagation completed and
+    its configured numerical sentinels did not halt it. It is not a claim of
+    physical validation, grid/basis convergence or agreement with experiment.
+    """
+    envelope = _object(engine_run_result, "engine_run_result")
+    _canonical_json(envelope)
+    if envelope.get("schema") != "qalc.engine-run-result" or envelope.get("schema_version") != 1:
+        raise ArtifactValidationError(
+            "engine_run_result must use qalc.engine-run-result schema version 1"
+        )
+    engine = _object(envelope.get("engine"), "engine_run_result.engine")
+    if engine.get("id") != "qalc-core":
+        raise ArtifactValidationError(
+            "QALC Core validation extraction requires the qalc-core engine"
+        )
+    engine_version = _text(engine.get("version"), "engine_run_result.engine.version")
+    native = _object(envelope.get("native_result"), "engine_run_result.native_result")
+    if native.get("schema") != "qalc-core.simulation-result" or native.get("schema_version") != 1:
+        raise ArtifactValidationError(
+            "QALC Core validation extraction requires qalc-core.simulation-result schema version 1"
+        )
+    report = _object(native.get("report"), "engine_run_result.native_result.report")
+    if report.get("completed") is not True:
+        raise ArtifactValidationError(
+            "QALC Core validation report requires a completed simulation; halted runs are not passed"
+        )
+    maximum_residuals_raw = _object(
+        report.get("max_residuals"), "native QALC Core report.max_residuals"
+    )
+    if not maximum_residuals_raw:
+        raise ArtifactValidationError(
+            "native QALC Core report must include maximum sentinel residuals"
+        )
+    maximum_residuals = {
+        _text(name, "maximum residual name"): _number(
+            value, f"maximum residual {name!r}"
+        )
+        for name, value in maximum_residuals_raw.items()
+    }
+
+    provenance = _object(
+        envelope.get("provenance"), "engine_run_result.provenance"
+    )
+    source_config_sha256 = provenance.get("configuration_sha256")
+    if not isinstance(source_config_sha256, str) or not _SHA256.fullmatch(source_config_sha256):
+        raise ArtifactValidationError(
+            "QALC Core engine result must include its source configuration SHA-256"
+        )
+    input_configuration = provenance.get("input_configuration")
+    if not isinstance(input_configuration, Mapping):
+        raise ArtifactValidationError(
+            "QALC Core engine result must preserve its normalized input configuration"
+        )
+    try:
+        canonical_input = json.dumps(
+            input_configuration, sort_keys=True, separators=(",", ":"), allow_nan=False
+        )
+    except (TypeError, ValueError) as exc:
+        raise ArtifactValidationError(
+            f"QALC Core input configuration is not strict JSON: {exc}"
+        ) from exc
+    calculated_config_sha256 = hashlib.sha256(
+        canonical_input.encode("utf-8")
+    ).hexdigest()
+    if calculated_config_sha256 != source_config_sha256:
+        raise ArtifactValidationError(
+            "QALC Core configuration fingerprint does not match its preserved input"
+        )
+
+    steps_requested = input_configuration.get("steps")
+    if isinstance(steps_requested, bool) or not isinstance(steps_requested, int):
+        raise ArtifactValidationError(
+            "QALC Core input configuration must preserve an integer step count"
+        )
+    dt = _number(input_configuration.get("dt"), "QALC Core input configuration dt")
+    limits = {
+        "norm_tolerance": _number(
+            input_configuration.get("norm_tolerance"),
+            "QALC Core input configuration norm_tolerance",
+        ),
+        "relative_energy_tolerance": _number(
+            input_configuration.get("relative_energy_tolerance"),
+            "QALC Core input configuration relative_energy_tolerance",
+        ),
+    }
+    timestamp = _text(
+        provenance.get("executed_at_utc"),
+        "QALC Core engine result provenance.executed_at_utc",
+    )
+    source_result_sha256 = hashlib.sha256(
+        _canonical_json(envelope).encode("utf-8")
+    ).hexdigest()
+    if artifact_id is None:
+        suffix = hashlib.sha256(
+            source_config_sha256.encode("utf-8")
+        ).hexdigest()[:24]
+        artifact_id = f"qalc-core-{suffix}-validation"
+
+    return create_artifact(
+        artifact_id=artifact_id,
+        artifact_type="qalc.validation-report",
+        producer={"engine_id": "qalc-core", "engine_version": engine_version},
+        scientific_context={
+            "validation": {
+                "scope": (
+                    "Requested QALC Core time propagation and its configured "
+                    "numerical sentinel gates only."
+                ),
+                "not_claimed": [
+                    "independent physical validation",
+                    "grid or basis convergence",
+                    "experimental agreement",
+                ],
+                "maximum_residuals": maximum_residuals,
+                "sentinel_limits": limits,
+            }
+        },
+        payload={
+            "status": "passed",
+            "checks": [
+                {
+                    "name": "requested-time-propagation-completed",
+                    "status": "passed",
+                    "steps_requested": steps_requested,
+                    "time_step": dt,
+                },
+                {
+                    "name": "configured-numerical-sentinel-gates",
+                    "status": "passed",
+                    "maximum_residuals": maximum_residuals,
+                    "limits": limits,
+                },
+            ],
+        },
+        provenance={
+            "source_config_sha256": source_config_sha256,
+            "source_result_sha256": source_result_sha256,
+            "notes": (
+                "A passed status records completion of the QALC Core execution "
+                "and its configured sentinel checks only; it is not physical "
+                "validation or a convergence certificate."
+            ),
+        },
+        created_at_utc=timestamp,
+    )
+
+
 __all__ = [
     "ARTIFACT_SCHEMA",
     "ARTIFACT_SCHEMA_VERSION",
@@ -623,4 +778,5 @@ __all__ = [
     "validate_artifact",
     "artifact_sha256",
     "extract_superatom_radial_eigensystem",
+    "extract_qalc_core_validation_report",
 ]
