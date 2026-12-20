@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import hashlib
+import io
 import json
 import tempfile
 import unittest
 
+import qalc_cli
 from qalc_engines import (
     ArtifactIngestionError,
     ArtifactStore,
@@ -254,6 +257,28 @@ class ExperimentArtifactIngestionTests(unittest.TestCase):
             self.assertEqual(len(store.list()), 2)
             self.assertTrue(all(item["deduplicated"] for item in second["artifacts"]))
             self.assertEqual(store.verify()["status"], "valid")
+
+    def test_cli_ingests_supported_artifacts_from_saved_experiment_result(self):
+        source = experiment_result(include_unsupported=False)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source_path = root / "experiment-result.json"
+            store_path = root / "artifact-store"
+            output_path = root / "ingestion-report.json"
+            source_path.write_text(json.dumps(source), encoding="utf-8")
+            stdout = io.StringIO()
+            with contextlib.redirect_stdout(stdout):
+                code = qalc_cli.main([
+                    "experiment", "ingest-artifacts",
+                    "--input", str(source_path),
+                    "--store", str(store_path),
+                    "--output", str(output_path),
+                ])
+            self.assertEqual(code, 0)
+            report = json.loads(output_path.read_text(encoding="utf-8"))
+            self.assertEqual(report["status"], "ingested")
+            self.assertEqual(report["summary"]["artifact_count"], 2)
+            self.assertEqual(len(ArtifactStore(store_path).list()), 2)
 
     def test_tampered_experiment_manifest_is_rejected_before_storage(self):
         source = experiment_result()
