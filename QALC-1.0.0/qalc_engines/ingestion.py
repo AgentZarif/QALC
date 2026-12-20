@@ -6,6 +6,8 @@ from collections.abc import Mapping
 from datetime import datetime, timezone
 import hashlib
 import json
+import math
+from pathlib import Path
 import re
 import time
 from typing import Any
@@ -40,7 +42,7 @@ def _canonical_json(value: Any) -> str:
         elif item is None or isinstance(item, (str, bool, int)):
             return
         elif isinstance(item, float):
-            if not __import__("math").isfinite(item):
+            if not math.isfinite(item):
                 raise ArtifactIngestionError(f"{label} contains a non-finite number")
         else:
             raise ArtifactIngestionError(
@@ -109,7 +111,7 @@ def _store_one(
 
 def ingest_experiment_artifacts(
     experiment_result: Mapping[str, Any],
-    store: ArtifactStore | str,
+    store: ArtifactStore | str | Path,
 ) -> dict[str, Any]:
     """Extract currently supported typed artifacts from an experiment result.
 
@@ -126,6 +128,11 @@ def ingest_experiment_artifacts(
         raise ArtifactIngestionError(
             "experiment_result must use qalc.experiment-run-result schema version 1"
         )
+    if result.get("status") not in {"succeeded", "partial_failure", "failed"}:
+        raise ArtifactIngestionError("experiment_result.status is not supported")
+    experiment_metadata = _object(
+        result.get("experiment"), "experiment_result.experiment"
+    )
     provenance = _object(result.get("provenance"), "experiment_result.provenance")
     input_manifest = _object(
         provenance.get("input_manifest"),
@@ -135,6 +142,14 @@ def ingest_experiment_artifacts(
         provenance.get("input_sha256"),
         "experiment_result.provenance.input_sha256",
     )
+    input_experiment = _object(
+        input_manifest.get("experiment"),
+        "experiment_result.provenance.input_manifest.experiment",
+    )
+    if input_experiment != experiment_metadata:
+        raise ArtifactIngestionError(
+            "experiment metadata does not match the preserved input manifest"
+        )
     calculated_input_hash = hashlib.sha256(
         _canonical_json(input_manifest).encode("utf-8")
     ).hexdigest()
@@ -244,7 +259,7 @@ def ingest_experiment_artifacts(
                 )
                 task_report["artifacts"].append(entry)
                 artifact_entries.append(entry)
-            except (ArtifactIngestionError, ArtifactStoreError, ValueError, TypeError) as exc:
+            except Exception as exc:
                 task_report["errors"].append(_task_error("qalc_core_extraction_or_storage", exc))
                 error_count += 1
         elif engine_id == "superatom-ti":
@@ -311,12 +326,12 @@ def ingest_experiment_artifacts(
                         )
                         task_report["artifacts"].append(entry)
                         artifact_entries.append(entry)
-                    except (ArtifactIngestionError, ArtifactStoreError, ValueError, TypeError) as exc:
+                    except Exception as exc:
                         task_report["errors"].append(_task_error(
                             f"superatom_extraction:{calculation_id}", exc
                         ))
                         error_count += 1
-            except (ArtifactIngestionError, ValueError, TypeError) as exc:
+            except Exception as exc:
                 task_report["errors"].append(_task_error("superatom_report", exc))
                 error_count += 1
         else:
@@ -328,6 +343,8 @@ def ingest_experiment_artifacts(
 
         if task_report["errors"]:
             task_report["status"] = "partial" if task_report["artifacts"] else "failed"
+        elif task_report["artifacts"] and task_report["skipped"]:
+            task_report["status"] = "partial"
         elif task_report["artifacts"]:
             task_report["status"] = "ingested"
         else:
