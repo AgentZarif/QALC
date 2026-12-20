@@ -720,9 +720,9 @@ def extract_qalc_core_validation_report(
             "QALC Core input configuration relative_energy_tolerance",
         ),
     }
-    if steps_requested < 1 or dt <= 0 or any(value <= 0 for value in limits.values()):
+    if steps_requested < 1 or dt <= 0 or any(value < 0 for value in limits.values()):
         raise ArtifactValidationError(
-            "QALC Core preserved steps, time step and sentinel tolerances must be positive"
+            "QALC Core steps and time step must be positive; sentinel tolerances must be non-negative"
         )
     report_steps = report.get("steps_requested")
     report_dt = report.get("dt")
