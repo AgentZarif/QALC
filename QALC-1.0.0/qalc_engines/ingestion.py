@@ -193,6 +193,27 @@ def ingest_experiment_artifacts(
             "experiment provenance.task_order does not match the returned task order"
         )
 
+    execution = _object(result.get("execution"), "experiment_result.execution")
+    succeeded_tasks = sum(task["status"] == "succeeded" for task in normalized_tasks)
+    failed_tasks = len(normalized_tasks) - succeeded_tasks
+    for field, expected in (
+        ("task_count", len(normalized_tasks)),
+        ("succeeded_tasks", succeeded_tasks),
+        ("failed_tasks", failed_tasks),
+    ):
+        if execution.get(field) != expected:
+            raise ArtifactIngestionError(
+                f"experiment execution.{field} does not match the returned task outcomes"
+            )
+    expected_status = (
+        "succeeded" if failed_tasks == 0
+        else ("partial_failure" if succeeded_tasks else "failed")
+    )
+    if result["status"] != expected_status:
+        raise ArtifactIngestionError(
+            "experiment overall status does not match the returned task outcomes"
+        )
+
     target_store = store if isinstance(store, ArtifactStore) else ArtifactStore(store)
     task_reports: list[dict[str, Any]] = []
     artifact_entries: list[dict[str, Any]] = []
@@ -353,7 +374,11 @@ def ingest_experiment_artifacts(
 
     artifact_count = len(artifact_entries)
     if artifact_count == 0:
-        overall_status = "failed" if error_count else "no_artifacts"
+        source_failures = any(
+            task_report["status"] == "source_task_failed"
+            for task_report in task_reports
+        )
+        overall_status = "failed" if error_count or source_failures else "no_artifacts"
     elif error_count or skipped_count:
         overall_status = "partial"
     else:
