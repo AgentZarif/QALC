@@ -102,3 +102,7 @@ include docs/schemas/qalc-scientific-artifact-v1.schema.json
 # QALC 3.0 content-addressed scientific artifact store
 include qalc_engines/artifact_store.py test_artifact_store.py
 include docs/schemas/qalc-artifact-store-v1.schema.json
+
+# QALC 3.0 experiment-to-store ingestion
+include qalc_engines/ingestion.py test_experiment_ingestion.py
+include docs/schemas/qalc-experiment-artifact-ingestion-v1.schema.json
