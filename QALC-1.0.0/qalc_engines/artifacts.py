@@ -96,6 +96,17 @@ def _number_array(value: Any, label: str, *, allow_complex: bool = False) -> lis
     return [_number(item, f"{label}[{index}]") for index, item in enumerate(value)]
 
 
+def _only_keys(
+    payload: dict[str, Any], allowed: set[str], required: set[str], label: str = "payload"
+) -> None:
+    missing = sorted(required - set(payload))
+    unknown = sorted(set(payload) - allowed)
+    if missing:
+        raise ArtifactValidationError(f"{label} is missing required fields: {', '.join(missing)}")
+    if unknown:
+        raise ArtifactValidationError(f"{label} contains unsupported fields: {', '.join(unknown)}")
+
+
 def _unit(context: dict[str, Any], dimension: str, artifact_type: str) -> None:
     units = context.get("units")
     if not isinstance(units, Mapping):
@@ -116,6 +127,11 @@ def _basis_ordering(context: dict[str, Any], artifact_type: str) -> None:
 
 def _validate_matrix(context: dict[str, Any], payload: dict[str, Any]) -> None:
     artifact_type = "qalc.hamiltonian.matrix"
+    _only_keys(
+        payload,
+        {"representation", "matrix_kind", "shape", "hermitian", "hermitian_tolerance", "values"},
+        {"representation", "matrix_kind", "shape", "hermitian", "values"},
+    )
     if payload.get("representation") != "dense-row-major":
         raise ArtifactValidationError(
             f"{artifact_type} v1 currently supports representation='dense-row-major'"
@@ -162,6 +178,7 @@ def _validate_matrix(context: dict[str, Any], payload: dict[str, Any]) -> None:
 
 def _validate_eigensystem(context: dict[str, Any], payload: dict[str, Any]) -> None:
     artifact_type = "qalc.eigensystem"
+    _only_keys(payload, {"eigenvalues", "eigenvectors"}, {"eigenvalues", "eigenvectors"})
     _unit(context, "energy", artifact_type)
     _basis_ordering(context, artifact_type)
     _text(
@@ -186,6 +203,7 @@ def _validate_radial_eigensystem(
     context: dict[str, Any], payload: dict[str, Any]
 ) -> None:
     artifact_type = "superatom.radial-eigensystem"
+    _only_keys(payload, {"radial_grid", "energies", "states"}, {"radial_grid", "energies", "states"})
     _unit(context, "energy", artifact_type)
     _unit(context, "length", artifact_type)
     _basis_ordering(context, artifact_type)
@@ -223,6 +241,7 @@ def _validate_radial_eigensystem(
 
 
 def _validate_spectrum(context: dict[str, Any], payload: dict[str, Any]) -> None:
+    _only_keys(payload, {"energy_values"}, {"energy_values"})
     _unit(context, "energy", "qalc.spectrum")
     _number_array(payload.get("energy_values"), "payload.energy_values")
 
@@ -230,6 +249,7 @@ def _validate_spectrum(context: dict[str, Any], payload: dict[str, Any]) -> None
 def _validate_observable_series(
     context: dict[str, Any], payload: dict[str, Any]
 ) -> None:
+    _only_keys(payload, {"quantity", "x_values", "y_values"}, {"quantity", "x_values", "y_values"})
     _text(payload.get("quantity"), "payload.quantity")
     _unit(context, "x", "qalc.observable-series")
     _unit(context, "y", "qalc.observable-series")
@@ -240,6 +260,7 @@ def _validate_observable_series(
 
 
 def _validate_validation_report(payload: dict[str, Any]) -> None:
+    _only_keys(payload, {"status", "checks"}, {"status", "checks"})
     if payload.get("status") not in {"passed", "failed", "indeterminate"}:
         raise ArtifactValidationError(
             "validation report status must be passed, failed, or indeterminate"
@@ -324,6 +345,8 @@ def validate_artifact(artifact: Mapping[str, Any]) -> dict[str, Any]:
         not isinstance(item, str) or not _ARTIFACT_ID.fullmatch(item) for item in parents
     ):
         raise ArtifactValidationError("provenance.parent_artifact_ids must be valid artifact IDs")
+    if artifact_id in parents:
+        raise ArtifactValidationError("an artifact cannot name itself as a parent artifact")
     if not any(key in provenance for key in (
         "source_config_sha256", "source_result_sha256", "parent_artifact_ids"
     )) or (
