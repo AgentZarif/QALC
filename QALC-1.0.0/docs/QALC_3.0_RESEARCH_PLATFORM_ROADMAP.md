@@ -149,10 +149,11 @@ The present experiment runner is synchronous and in-memory. It does not yet prov
 - [ ] Extract additional QALC Core scientific observables and eigenobjects from native reports without altering the source reports.
 - [ ] Add explicit, tested converters only for physically and mathematically compatible objects.
 - [x] Add a local content-addressed JSON store with object hashes, atomic writes, deduplication and integrity verification.
+- [x] Add explicit experiment-result ingestion into the local artifact store with source-hash checks and per-task ingestion reports.
 - [ ] Add multi-process transactional coordination and crash-recovery policy.
 - [ ] Introduce checksummed binary sidecars for large arrays rather than bloating JSON reports.
 
-**Current status:** the typed record/validation layer, two explicit native extractors and a local content-addressed JSON store are implemented on the integration branch. Cross-engine exchange, scalable binary storage and multi-process coordination are not implemented. CI is pending for the artifact-store commit series.
+**Current status:** the typed record/validation layer, two explicit native extractors and a local content-addressed JSON store are implemented on the integration branch. A first explicit experiment-to-store ingestion path is now implemented: it verifies the experiment manifest and per-task engine-result hashes, extracts only the currently supported QALC Core validation and Superatom radial-eigensystem objects, records unsupported operations/errors, and deduplicates the resulting artifacts in the local store. Cross-engine exchange/dataflow, scalable binary storage and multi-process coordination are not implemented. CI is pending for the ingestion commit series.
 
 **Gate:** every supported artifact round-trips with metadata intact; unsupported conversions fail loudly.
 
