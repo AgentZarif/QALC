@@ -12,7 +12,7 @@ import re
 import time
 from typing import Any
 
-from .artifact_store import ArtifactStore, ArtifactStoreError
+from .artifact_store import ArtifactStore
 from .artifacts import (
     extract_qalc_core_validation_report,
     extract_superatom_radial_eigensystem,
