@@ -244,7 +244,7 @@ class ExperimentArtifactIngestionTests(unittest.TestCase):
             superatom_task = next(
                 task for task in report["tasks"] if task["engine_id"] == "superatom-ti"
             )
-            self.assertEqual(superatom_task["status"], "ingested")
+            self.assertEqual(superatom_task["status"], "partial")
             self.assertEqual(
                 superatom_task["skipped"][0]["reason"],
                 "unsupported_calculation_operation",
