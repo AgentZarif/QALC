@@ -119,3 +119,41 @@ The same extraction is available as:
       --output artifacts/qalc-core-validation.json
 
 The local API route is POST /artifacts/extract/qalc-core-validation. It accepts the complete qalc.engine-run-result JSON envelope and returns the artifact plus its SHA-256 fingerprint. The extractor recomputes the configuration fingerprint from the preserved input before producing the artifact.
+## Local content-addressed artifact store (QALC 3.0 development)
+
+The local store adds a durable-by-file, content-addressed layer around validated v1 artifacts. It is deliberately small and inspectable: one `store.json` index and one canonical JSON object per artifact under `objects/<sha256>.json`.
+
+Python API:
+
+```python
+from qalc_engines import ArtifactStore
+
+store = ArtifactStore("research-project/artifacts")
+saved = store.put(artifact)
+loaded = store.get(saved["sha256"])
+entries = store.list()
+integrity = store.verify()
+```
+
+CLI:
+
+```bash
+# Validate and write an artifact object into the store.
+qalc artifact put --store research-project/artifacts \
+  --input artifacts/radial-state-study.json
+
+# List metadata without loading array payloads.
+qalc artifact list --store research-project/artifacts
+
+# Retrieve by the exact content hash and revalidate it.
+qalc artifact get --store research-project/artifacts \
+  --sha256 <64-character-sha256> \
+  --output artifacts/restored-radial-state-study.json
+
+# Verify every indexed object and detect orphaned files.
+qalc artifact verify --store research-project/artifacts
+```
+
+The store deduplicates byte-equivalent normalized artifact records by their canonical SHA-256. Retrieval recomputes the artifact fingerprint and compares the artifact identity/type/producer/timestamp against the manifest. Verification distinguishes corrupted or missing indexed objects from unindexed orphan files. Writes use a temporary file and atomic replacement; the object is written before the manifest, so an interrupted write can leave a detectable orphan rather than a manifest entry pointing to a partial file.
+
+The store is local and single-writer across processes in v1. A process-wide lock serializes threads in one Python process, but there is no cross-process lock, database transaction, remote synchronization, user permission model, encryption, backup strategy or distributed object store. Large arrays remain inline JSON; checksummed binary sidecars and scalable storage are future work. Do not point multiple independent processes at the same writable store until cross-process coordination is implemented.
