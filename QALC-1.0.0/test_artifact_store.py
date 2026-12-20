@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import contextlib
 import copy
+import io
 import json
 import os
 from pathlib import Path
 import tempfile
 import unittest
 
+import qalc_cli
 from qalc_engines.artifacts import create_artifact
 from qalc_engines.artifact_store import (
     ArtifactStore,
@@ -170,6 +173,71 @@ class ArtifactStoreTests(unittest.TestCase):
             and issue["sha256"] == orphan_digest
             for issue in result["issues"]
         ))
+
+    def test_cli_put_list_get_and_verify_commands(self):
+        artifact = sample_artifact()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            input_path = root / "input.json"
+            output_path = root / "retrieved.json"
+            store_path = root / "store"
+            input_path.write_text(json.dumps(artifact), encoding="utf-8")
+
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                put_code = qalc_cli.main([
+                    "artifact", "put",
+                    "--store", str(store_path),
+                    "--input", str(input_path),
+                ])
+            self.assertEqual(put_code, 0)
+            put_result = json.loads(output.getvalue())
+            digest = put_result["sha256"]
+
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                list_code = qalc_cli.main([
+                    "artifact", "list", "--store", str(store_path),
+                ])
+            self.assertEqual(list_code, 0)
+            listed = json.loads(output.getvalue())
+            self.assertEqual(listed["object_count"], 1)
+            self.assertEqual(listed["objects"][0]["sha256"], digest)
+
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                get_code = qalc_cli.main([
+                    "artifact", "get",
+                    "--store", str(store_path),
+                    "--sha256", digest,
+                    "--output", str(output_path),
+                ])
+            self.assertEqual(get_code, 0)
+            self.assertEqual(
+                json.loads(output_path.read_text(encoding="utf-8")),
+                artifact,
+            )
+            self.assertEqual(json.loads(output.getvalue())["status"], "retrieved")
+
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                verify_code = qalc_cli.main([
+                    "artifact", "verify", "--store", str(store_path),
+                ])
+            self.assertEqual(verify_code, 0)
+            self.assertEqual(json.loads(output.getvalue())["status"], "valid")
+
+    def test_cli_verify_returns_nonzero_for_store_integrity_issues(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "store"
+            store = ArtifactStore(root)
+            digest = store.put(sample_artifact())["sha256"]
+            (root / "objects" / f"{digest}.json").write_text("broken", encoding="utf-8")
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                code = qalc_cli.main(["artifact", "verify", "--store", str(root)])
+            self.assertEqual(code, 1)
+            self.assertEqual(json.loads(output.getvalue())["status"], "corrupt")
 
     def test_manifest_schema_and_version_are_explicit(self):
         self.store.put(sample_artifact())
