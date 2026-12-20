@@ -469,14 +469,20 @@ def _artifact_store_get_command(args: argparse.Namespace) -> int:
     """Retrieve an indexed artifact after validating its content and manifest metadata."""
     from qalc_engines import ArtifactStore
 
+    store_root = args.store.expanduser().resolve()
+    output_path = args.output.expanduser().resolve()
+    if output_path == store_root or store_root in output_path.parents:
+        raise ValueError(
+            "artifact export output must be outside the artifact store directory"
+        )
     artifact = ArtifactStore(args.store).get(args.sha256)
-    _write_json(artifact, args.output)
+    _write_json(artifact, output_path)
     _write_json({
         "status": "retrieved",
         "sha256": args.sha256,
         "artifact_id": artifact["artifact_id"],
         "artifact_type": artifact["artifact_type"],
-        "output": str(args.output),
+        "output": str(output_path),
     }, Path("-"))
     return 0
 
