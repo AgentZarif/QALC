@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.0.0 development — explicit native Superatom artifact extraction (unreleased)
+
+- Add a narrow extractor for one completed `superatom-ti` `fd_eigensystem` calculation, producing a typed `superatom.radial-eigensystem` artifact.
+- Preserve radial-grid values, energies, spinor components, basis ordering, discrete normalization, grid boundary label, model/sector metadata and source configuration/result hashes.
+- Reject incompatible engine/native schemas, other calculation types, missing states and incomplete provenance; retain the complete native engine report unchanged.
+- Test both a structural fixture and an actual Superatom solver run when optional engine dependencies are installed.
+- This does not convert radial states into a Hamiltonian or generic eigensystem; QALC Core extraction and cross-engine converters remain future work.
+
 ## 3.0.0 development — typed scientific artifact contracts (unreleased)
 
 - Add the `qalc.scientific-artifact` v1 envelope, Python creation/validation API and stable SHA-256 fingerprint.
