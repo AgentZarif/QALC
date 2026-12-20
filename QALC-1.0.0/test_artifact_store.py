@@ -247,6 +247,20 @@ class ArtifactStoreTests(unittest.TestCase):
             self.assertEqual(verify_code, 0)
             self.assertEqual(json.loads(output.getvalue())["status"], "valid")
 
+    def test_cli_get_refuses_export_into_store_directory(self):
+        digest = self.store.put(sample_artifact())["sha256"]
+        output = io.StringIO()
+        errors = io.StringIO()
+        with contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
+            code = qalc_cli.main([
+                "artifact", "get",
+                "--store", str(self.root),
+                "--sha256", digest,
+                "--output", str(self.root / "export.json"),
+            ])
+        self.assertEqual(code, 2)
+        self.assertIn("outside the artifact store directory", errors.getvalue())
+
     def test_cli_verify_returns_nonzero_for_store_integrity_issues(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "store"
