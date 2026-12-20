@@ -255,6 +255,38 @@ class ArtifactStoreTests(unittest.TestCase):
         with self.assertRaisesRegex(ArtifactStoreError, "not indexed"):
             self.store.get(digest)
 
+    def test_same_process_concurrent_puts_are_deduplicated(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        artifact = sample_artifact()
+        with ThreadPoolExecutor(max_workers=8) as executor:
+            results = list(executor.map(lambda _: self.store.put(artifact), range(16)))
+        self.assertEqual(len({item["sha256"] for item in results}), 1)
+        self.assertEqual(len(self.store.list()), 1)
+        self.assertEqual(self.store.verify()["verified_count"], 1)
+
+    def test_store_manifest_schema_matches_python_contract(self):
+        schema_path = (
+            Path(__file__).resolve().parent
+            / "docs" / "schemas" / "qalc-artifact-store-v1.schema.json"
+        )
+        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+        self.assertEqual(schema["properties"]["schema"]["const"], STORE_SCHEMA)
+        self.assertEqual(
+            schema["properties"]["schema_version"]["const"], STORE_SCHEMA_VERSION
+        )
+        self.assertEqual(
+            schema["properties"]["objects"]["items"]["properties"]["artifact_type"]["enum"],
+            [
+                "qalc.hamiltonian.matrix",
+                "qalc.eigensystem",
+                "qalc.spectrum",
+                "qalc.observable-series",
+                "superatom.radial-eigensystem",
+                "qalc.validation-report",
+            ],
+        )
+
     @unittest.skipUnless(hasattr(os, "symlink"), "symlinks are unavailable")
     def test_store_refuses_a_symlink_root(self):
         with tempfile.TemporaryDirectory() as directory:
