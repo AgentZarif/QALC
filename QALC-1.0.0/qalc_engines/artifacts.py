@@ -572,7 +572,7 @@ def extract_superatom_radial_eigensystem(
     stable_id = artifact_id
     if stable_id is None:
         suffix = hashlib.sha256(
-            f"{source_config_sha256}:{calculation_id}".encode("utf-8")
+            f"{source_result_sha256}:{calculation_id}".encode("utf-8")
         ).hexdigest()[:24]
         stable_id = f"superatom-{suffix}-radial"
 
@@ -739,7 +739,7 @@ def extract_qalc_core_validation_report(
     ).hexdigest()
     if artifact_id is None:
         suffix = hashlib.sha256(
-            source_config_sha256.encode("utf-8")
+            source_result_sha256.encode("utf-8")
         ).hexdigest()[:24]
         artifact_id = f"qalc-core-{suffix}-validation"
 
