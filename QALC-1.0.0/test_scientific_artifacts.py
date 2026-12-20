@@ -22,6 +22,7 @@ from qalc_engines.artifacts import (
     artifact_sha256,
     create_artifact,
     extract_superatom_radial_eigensystem,
+    extract_qalc_core_validation_report,
     validate_artifact,
 )
 
@@ -259,6 +260,41 @@ class ScientificArtifactTests(unittest.TestCase):
         with self.assertRaisesRegex(ArtifactValidationError, "UTC timezone"):
             validate_artifact(bad)
 
+    def _synthetic_qalc_core_engine_result(self):
+        input_configuration = {
+            "model": "periodic_chain",
+            "n_sites": 8,
+            "steps": 3,
+            "dt": 0.02,
+            "norm_tolerance": 1e-10,
+            "relative_energy_tolerance": 1e-8,
+        }
+        canonical_input = json.dumps(
+            input_configuration, sort_keys=True, separators=(",", ":"), allow_nan=False
+        )
+        config_sha256 = hashlib.sha256(canonical_input.encode("utf-8")).hexdigest()
+        return {
+            "schema": "qalc.engine-run-result",
+            "schema_version": 1,
+            "engine": {"id": "qalc-core", "name": "QALC Core", "version": "2.0.0"},
+            "native_result": {
+                "schema": "qalc-core.simulation-result",
+                "schema_version": 1,
+                "report": {
+                    "completed": True,
+                    "steps_requested": 3,
+                    "dt": 0.02,
+                    "total_time": 0.06,
+                    "max_residuals": {"norm": 1e-14, "energy": 1e-15},
+                },
+            },
+            "provenance": {
+                "configuration_sha256": config_sha256,
+                "executed_at_utc": "2026-12-20T00:00:00+00:00",
+                "input_configuration": input_configuration,
+            },
+        }
+
     def _synthetic_superatom_engine_result(self):
         input_configuration = {
             "schema_version": 1,
@@ -330,6 +366,48 @@ class ScientificArtifactTests(unittest.TestCase):
                 },
             },
         }
+
+    def test_qalc_core_extractor_records_execution_and_sentinel_scope_only(self):
+        engine_result = self._synthetic_qalc_core_engine_result()
+        artifact = extract_qalc_core_validation_report(engine_result)
+        self.assertEqual(artifact["artifact_type"], "qalc.validation-report")
+        self.assertEqual(artifact["payload"]["status"], "passed")
+        self.assertEqual(len(artifact["payload"]["checks"]), 2)
+        self.assertIn(
+            "not physical",
+            artifact["provenance"]["notes"],
+        )
+        self.assertEqual(
+            artifact["scientific_context"]["validation"]["maximum_residuals"],
+            {"norm": 1e-14, "energy": 1e-15},
+        )
+        self.assertEqual(
+            len(artifact["provenance"]["source_result_sha256"]), 64
+        )
+
+    def test_qalc_core_extractor_rejects_halted_or_tampered_results(self):
+        engine_result = self._synthetic_qalc_core_engine_result()
+        engine_result["native_result"]["report"]["completed"] = False
+        with self.assertRaisesRegex(ArtifactValidationError, "completed simulation"):
+            extract_qalc_core_validation_report(engine_result)
+
+        engine_result = self._synthetic_qalc_core_engine_result()
+        engine_result["provenance"]["input_configuration"]["steps"] = 100
+        with self.assertRaisesRegex(ArtifactValidationError, "does not match its preserved input"):
+            extract_qalc_core_validation_report(engine_result)
+
+    def test_qalc_core_extractor_accepts_real_engine_output(self):
+        engine_result = run_engine(
+            "qalc-core",
+            {"model": "periodic_chain", "n_sites": 8, "steps": 3, "dt": 0.02},
+        )
+        artifact = extract_qalc_core_validation_report(engine_result)
+        self.assertEqual(artifact["artifact_type"], "qalc.validation-report")
+        self.assertEqual(artifact["payload"]["status"], "passed")
+        self.assertEqual(
+            artifact["provenance"]["source_config_sha256"],
+            engine_result["provenance"]["configuration_sha256"],
+        )
 
     def test_explicit_extractor_preserves_superatom_radial_semantics_and_provenance(self):
         engine_result = self._synthetic_superatom_engine_result()
