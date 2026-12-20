@@ -179,6 +179,8 @@ jobs:
           /tmp/qalc-wheel-smoke/bin/qalc inspect --help
           /tmp/qalc-wheel-smoke/bin/qalc export --help
           /tmp/qalc-wheel-smoke/bin/qalc evaluate --help
+          /tmp/qalc-wheel-smoke/bin/qalc artifact --help
+          /tmp/qalc-wheel-smoke/bin/qalc artifact validate --help
           /tmp/qalc-wheel-smoke/bin/python - <<'PY'
           import qalc_bundle
           import qalc_cli
@@ -216,6 +218,8 @@ jobs:
           /tmp/qalc-wheel-smoke/bin/qalc models --json
           /tmp/qalc-wheel-smoke/bin/qalc import --help
           /tmp/qalc-wheel-smoke/bin/qalc inspect --help
+          /tmp/qalc-wheel-smoke/bin/qalc artifact --help
+          /tmp/qalc-wheel-smoke/bin/qalc artifact validate --help
           /tmp/qalc-wheel-smoke/bin/python - <<'PY'
           import qalc_bundle
           import qalc_cli
