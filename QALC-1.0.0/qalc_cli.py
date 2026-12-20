@@ -105,6 +105,14 @@ def build_parser() -> argparse.ArgumentParser:
     artifact_extract.add_argument("--artifact-id", help="optional stable artifact identifier")
     artifact_extract.add_argument("--output", type=Path, required=True, help="output scientific artifact JSON file")
 
+    core_validation = artifact_actions.add_parser(
+        "extract-qalc-core-validation",
+        help="extract a scoped numerical validation report from a QALC Core run",
+    )
+    core_validation.add_argument("--input", type=Path, required=True, help="QALC Core qalc.engine-run-result JSON file")
+    core_validation.add_argument("--artifact-id", help="optional stable artifact identifier")
+    core_validation.add_argument("--output", type=Path, required=True, help="output validation artifact JSON file")
+
     run = commands.add_parser("run", help="run a finite-system simulation")
     run.add_argument(
         "--request",
@@ -408,6 +416,27 @@ def _artifact_extract_superatom_radial_command(args: argparse.Namespace) -> int:
         "artifact_type": artifact["artifact_type"],
         "artifact_sha256": artifact_sha256(artifact),
         "output": str(args.output),
+    }, Path("-"))
+    return 0
+
+
+def _artifact_extract_qalc_core_validation_command(args: argparse.Namespace) -> int:
+    """Extract a validation-scope artifact from a completed QALC Core run."""
+    from qalc_engines import artifact_sha256, extract_qalc_core_validation_report
+
+    engine_result = _load_request(args.input)
+    artifact = extract_qalc_core_validation_report(
+        engine_result,
+        artifact_id=args.artifact_id,
+    )
+    _write_json(artifact, args.output)
+    _write_json({
+        "status": "extracted",
+        "artifact_id": artifact["artifact_id"],
+        "artifact_type": artifact["artifact_type"],
+        "artifact_sha256": artifact_sha256(artifact),
+        "output": str(args.output),
+        "validation_scope": artifact["scientific_context"]["validation"]["scope"],
     }, Path("-"))
     return 0
 
@@ -1343,6 +1372,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 return _artifact_validate_command(args)
             if args.artifact_action == "extract-superatom-radial":
                 return _artifact_extract_superatom_radial_command(args)
+            if args.artifact_action == "extract-qalc-core-validation":
+                return _artifact_extract_qalc_core_validation_command(args)
             parser.error("an artifact action is required")
         except Exception as exc:
             sys.stderr.write(f"QALC artifact error: {exc}\n")
