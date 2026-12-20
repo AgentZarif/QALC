@@ -78,7 +78,7 @@ def _set_json_pointer(document: Any, pointer: str, value: Any) -> None:
             raise EngineError(f"sweep parameter {pointer!r} refers to a missing array element")
         current[int(final)] = value
     else:
-        raise EngineError(f"sweep parameter {pointer!r} must target an existing object field or array element")
+        raise EngineError(f"sweep parameter {pointer!r} targets a missing field or invalid object field/array element")
 
 
 def _validate_experiment(request: Mapping[str, Any]) -> tuple[dict[str, Any], list[dict[str, Any]], int]:
@@ -138,7 +138,7 @@ def _validate_experiment(request: Mapping[str, Any]) -> tuple[dict[str, Any], li
         if not isinstance(task_id, str) or not _TASK_ID.fullmatch(task_id):
             raise EngineError(f"tasks[{index}].id must be a valid 1–64 character identifier")
         if task_id in base_identifiers:
-            raise EngineError(f"duplicate base task id: {task_id!r}")
+            raise EngineError(f"duplicate task id (duplicate base task id): {task_id!r}")
         base_identifiers.add(task_id)
         engine_id = canonical_engine_id(task.get("engine"))
         config = _require_object(task.get("config"), f"tasks[{index}].config")
