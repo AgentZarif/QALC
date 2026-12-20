@@ -372,13 +372,13 @@ class ScientificArtifactTests(unittest.TestCase):
         artifact = extract_qalc_core_validation_report(engine_result)
         self.assertEqual(artifact["artifact_type"], "qalc.validation-report")
         self.assertEqual(artifact["payload"]["status"], "passed")
-        self.assertEqual(len(artifact["payload"]["checks"]), 2)
+        self.assertEqual(len(artifact["payload"]["checks"]), 3)
         self.assertIn(
             "not physical",
             artifact["provenance"]["notes"],
         )
         self.assertEqual(
-            artifact["scientific_context"]["validation"]["maximum_residuals"],
+            artifact["scientific_context"]["validation"]["maximum_symbolic_residuals"],
             {"norm": 1e-14, "energy": 1e-15},
         )
         self.assertEqual(
