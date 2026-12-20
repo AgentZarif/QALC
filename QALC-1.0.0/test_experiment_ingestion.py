@@ -322,10 +322,6 @@ class ExperimentArtifactIngestionTests(unittest.TestCase):
             self.assertEqual(core["status"], "source_task_failed")
             self.assertEqual(core["skipped"][0]["message"], "simulated source failure")
 
-    @unittest.skipUnless(
-        superatom_dependencies_available(),
-        "install qalc[superatom] for real-engine experiment ingestion",
-    )
     def test_ingestion_report_schema_matches_python_contract(self):
         schema_path = (
             Path(__file__).resolve().parent
@@ -345,6 +341,10 @@ class ExperimentArtifactIngestionTests(unittest.TestCase):
             ["ingested", "partial", "no_artifacts", "failed"],
         )
 
+    @unittest.skipUnless(
+        superatom_dependencies_available(),
+        "install qalc[superatom] for real-engine experiment ingestion",
+    )
     def test_real_concurrent_experiment_can_be_ingested_end_to_end(self):
         request = {
             "schema": "qalc.experiment",
