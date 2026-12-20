@@ -77,6 +77,7 @@ jobs:
               "qalc_engines/superatom_adapter.py",
               "qalc_engines/qalc_core_adapter.py",
               "qalc_engines/workflow.py",
+              "qalc_engines/artifacts.py",
               "qalc_engines/superatom_ti/__init__.py",
               "qalc_engines/superatom_ti/_exact.py",
               "qalc_engines/superatom_ti/api.py",
@@ -84,12 +85,14 @@ jobs:
               "qalc_engines/superatom_ti/UPSTREAM.md",
               "test_superatom_toolkit.py",
               "test_superatom_integration.py",
+              "test_scientific_artifacts.py",
               "examples/superatom_ti_study.json",
               "examples/multi_engine_experiment.json",
               "docs/QALC_3.0_SUPERATOM_INTEGRATION.md",
               "docs/QALC_3.0_RESEARCH_PLATFORM_ROADMAP.md",
               "docs/schemas/qalc-experiment-v1.schema.json",
               "docs/schemas/qalc-experiment-run-result-v1.schema.json",
+              "docs/schemas/qalc-scientific-artifact-v1.schema.json",
               "docs/schemas/qalc-experiment-v1.schema.json",
               "docs/schemas/qalc-experiment-run-result-v1.schema.json",
               "RELEASE_2.0.0.md",
@@ -137,6 +140,7 @@ jobs:
               "qalc_engines/superatom_adapter.py",
               "qalc_engines/qalc_core_adapter.py",
               "qalc_engines/workflow.py",
+              "qalc_engines/artifacts.py",
               "qalc_engines/superatom_ti/__init__.py",
               "qalc_engines/superatom_ti/_exact.py",
               "qalc_engines/superatom_ti/api.py",
@@ -253,7 +257,7 @@ jobs:
           python -m pip install -e ".[superatom]"
       - name: Run upstream toolkit parity and QALC adapter/API tests
         run: |
-          python -m unittest test_superatom_toolkit test_superatom_integration -v
+          python -m unittest test_superatom_toolkit test_superatom_integration test_scientific_artifacts -v
           qalc engines --json
           qalc engine info qalc-core --json
           qalc engine info superatom-ti --json
