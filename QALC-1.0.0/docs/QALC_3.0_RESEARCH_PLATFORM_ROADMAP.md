@@ -52,7 +52,7 @@ The next architectural layer is an artifact model for scientific objects such as
 
 Artifacts must carry enough metadata to interpret them: dimensions, basis ordering, units, conventions, boundary conditions, normalization, source engine, software version and validation status. Converters must be explicit, typed, and tested. Unknown metadata must not be guessed.
 
-**Initial 3.0-C implementation in this branch:** the `qalc.scientific-artifact` v1 record and Python API now cover Hamiltonian matrices (including explicit complex entries), discrete eigensystems, spectra, observable series, Superatom radial eigensystems and validation reports. The validator checks strict JSON, provenance fingerprints, required semantic metadata, matrix dimensions/Hermiticity where declared, eigenvector dimensions, and radial-grid/state consistency. A Draft 2020-12 JSON Schema and artifact guide are included. Two explicit extractors now cover different, non-interchangeable outputs: a Superatom `fd_eigensystem` becomes a `superatom.radial-eigensystem` artifact, while a completed QALC Core run becomes a scoped `qalc.validation-report` documenting propagation, sentinel non-halt and symbolic-law verification separately. Both preserve the native run and source hashes. Binary sidecars and cross-engine conversion remain future work.
+**Initial 3.0-C implementation in this branch:** the `qalc.scientific-artifact` v1 record and Python API now cover Hamiltonian matrices (including explicit complex entries), discrete eigensystems, spectra, observable series, Superatom radial eigensystems and validation reports. The validator checks strict JSON, provenance fingerprints, required semantic metadata, matrix dimensions/Hermiticity where declared, eigenvector dimensions, and radial-grid/state consistency. A Draft 2020-12 JSON Schema and artifact guide are included. Two explicit extractors now cover different, non-interchangeable outputs: a Superatom `fd_eigensystem` becomes a `superatom.radial-eigensystem` artifact, while a completed QALC Core run becomes a scoped `qalc.validation-report` documenting propagation, sentinel non-halt and symbolic-law verification separately. Both preserve the native run and source hashes. A first local content-addressed JSON store is now implemented on the branch: `ArtifactStore.put/get/list/verify`, canonical SHA-256 object paths, a versioned index, atomic writes, deduplication, retrieval-time hash/metadata validation and orphan detection. It is intentionally local and single-writer across processes; remote sync, multi-process locking, binary sidecars and cross-engine conversion remain future work.
 
 Existing formats remain distinct:
 - `.qalc` is a validated Hamiltonian/overlap model bundle.
@@ -148,9 +148,11 @@ The present experiment runner is synchronous and in-memory. It does not yet prov
 - [x] Extract scoped QALC Core completion/sentinel validation reports with source hashes.
 - [ ] Extract additional QALC Core scientific observables and eigenobjects from native reports without altering the source reports.
 - [ ] Add explicit, tested converters only for physically and mathematically compatible objects.
+- [x] Add a local content-addressed JSON store with object hashes, atomic writes, deduplication and integrity verification.
+- [ ] Add multi-process transactional coordination and crash-recovery policy.
 - [ ] Introduce checksummed binary sidecars for large arrays rather than bloating JSON reports.
 
-**Current status:** the record and validation foundation is implemented on the integration branch; full artifact lifecycle and exchange are not. CI is pending for this commit series.
+**Current status:** the typed record/validation layer, two explicit native extractors and a local content-addressed JSON store are implemented on the integration branch. Cross-engine exchange, scalable binary storage and multi-process coordination are not implemented. CI is pending for the artifact-store commit series.
 
 **Gate:** every supported artifact round-trips with metadata intact; unsupported conversions fail loudly.
 
