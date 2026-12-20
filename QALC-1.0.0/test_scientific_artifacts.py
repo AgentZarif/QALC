@@ -424,6 +424,59 @@ class ScientificArtifactTests(unittest.TestCase):
                 "superatom.radial-eigensystem",
             )
 
+    def test_cli_extracts_superatom_radial_artifact(self):
+        engine_result = self._synthetic_superatom_engine_result()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            input_path = root / "engine-result.json"
+            output_path = root / "radial-artifact.json"
+            input_path.write_text(json.dumps(engine_result), encoding="utf-8")
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                code = qalc_cli.main([
+                    "artifact", "extract-superatom-radial",
+                    "--input", str(input_path),
+                    "--calculation-id", "radial-states",
+                    "--output", str(output_path),
+                ])
+            self.assertEqual(code, 0)
+            report = json.loads(output.getvalue())
+            self.assertEqual(report["status"], "extracted")
+            self.assertEqual(report["artifact_type"], "superatom.radial-eigensystem")
+            self.assertEqual(len(report["artifact_sha256"]), 64)
+            written = json.loads(output_path.read_text(encoding="utf-8"))
+            self.assertEqual(written["artifact_id"], report["artifact_id"])
+
+    def test_local_api_extracts_radial_artifact_and_rejects_unknown_fields(self):
+        engine_result = self._synthetic_superatom_engine_result()
+        with TestClient(app) as client:
+            response = client.post(
+                "/artifacts/extract/superatom-radial-eigensystem",
+                json={
+                    "engine_run_result": engine_result,
+                    "calculation_id": "radial-states",
+                },
+            )
+            self.assertEqual(response.status_code, 200, response.text)
+            body = response.json()
+            self.assertEqual(
+                body["artifact"]["artifact_type"], "superatom.radial-eigensystem"
+            )
+            self.assertEqual(len(body["artifact_sha256"]), 64)
+
+            response = client.post(
+                "/artifacts/extract/superatom-radial-eigensystem",
+                json={
+                    "engine_run_result": engine_result,
+                    "calculation_id": "radial-states",
+                    "unexpected": True,
+                },
+            )
+            self.assertEqual(response.status_code, 422)
+            self.assertEqual(
+                response.json()["detail"]["code"], "artifact_extraction_failed"
+            )
+
     def test_local_api_validates_artifacts_and_returns_structured_errors(self):
         with TestClient(app) as client:
             response = client.post("/artifacts/validate", json=radial_artifact())
