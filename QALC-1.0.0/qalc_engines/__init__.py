@@ -12,6 +12,12 @@ from .artifacts import (
     validate_artifact,
 )
 from .artifact_store import ArtifactStore, ArtifactStoreError
+from .ingestion import (
+    ArtifactIngestionError,
+    INGESTION_SCHEMA,
+    INGESTION_SCHEMA_VERSION,
+    ingest_experiment_artifacts,
+)
 from .registry import EngineError, get_engine_info, list_engines
 from .runner import run_engine, superatom_dependencies_available, superatom_dependency_status
 from .workflow import run_experiment
@@ -23,6 +29,10 @@ __all__ = [
     "ArtifactValidationError",
     "ArtifactStore",
     "ArtifactStoreError",
+    "ArtifactIngestionError",
+    "INGESTION_SCHEMA",
+    "INGESTION_SCHEMA_VERSION",
+    "ingest_experiment_artifacts",
     "EngineError",
     "artifact_sha256",
     "create_artifact",
