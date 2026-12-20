@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.0.0 development — local content-addressed artifact store (unreleased)
+
+- Add a local content-addressed store for validated `qalc.scientific-artifact` records, keyed by canonical SHA-256.
+- Add a versioned `qalc.artifact-store` manifest and object layout under `objects/<sha256>.json`.
+- Add Python `ArtifactStore.put/get/list/verify` operations, deduplication, atomic file replacement, retrieval-time hash and manifest-metadata checks, and orphan/corruption reporting.
+- Expose `qalc artifact put/get/list/verify` commands and publish the store manifest JSON Schema.
+- Keep v1 explicitly local and single-writer across processes; multi-process locking, remote synchronization, permissions, backups and binary sidecars remain future work.
+
 ## 3.0.0 development — scoped QALC Core validation artifacts (unreleased)
 
 - Add explicit extraction from a completed QALC Core engine result into a typed `qalc.validation-report`.
