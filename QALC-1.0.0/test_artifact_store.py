@@ -1,0 +1,205 @@
+"""Regression tests for the local content-addressed artifact store."""
+
+from __future__ import annotations
+
+import copy
+import json
+import os
+from pathlib import Path
+import tempfile
+import unittest
+
+from qalc_engines.artifacts import create_artifact
+from qalc_engines.artifact_store import (
+    ArtifactStore,
+    ArtifactStoreError,
+    STORE_SCHEMA,
+    STORE_SCHEMA_VERSION,
+)
+
+
+def sample_artifact(*, artifact_id="store-spectrum-01", energies=(-0.2, 0.0, 0.2)):
+    return create_artifact(
+        artifact_id=artifact_id,
+        artifact_type="qalc.spectrum",
+        producer={"engine_id": "qalc-core", "engine_version": "2.0.0"},
+        scientific_context={"units": {"energy": "eV"}},
+        payload={"energy_values": list(energies)},
+        provenance={"source_result_sha256": "a" * 64},
+        created_at_utc="2026-12-20T00:00:00+00:00",
+    )
+
+
+class ArtifactStoreTests(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.root = Path(self.temporary.name) / "research-store"
+        self.store = ArtifactStore(self.root)
+
+    def tearDown(self):
+        self.temporary.cleanup()
+
+    def test_new_store_is_empty_and_does_not_create_files_on_read(self):
+        self.assertEqual(self.store.list(), [])
+        self.assertEqual(
+            self.store.verify(),
+            {
+                "status": "empty",
+                "object_count": 0,
+                "verified_count": 0,
+                "issues": [],
+            },
+        )
+        self.assertFalse(self.root.exists())
+
+    def test_put_get_list_and_verify_round_trip(self):
+        artifact = sample_artifact()
+        stored = self.store.put(artifact)
+        digest = stored["sha256"]
+
+        self.assertTrue(stored["created"])
+        self.assertFalse(stored["deduplicated"])
+        self.assertEqual(stored["artifact_id"], artifact["artifact_id"])
+        self.assertTrue((self.root / "store.json").is_file())
+        self.assertTrue((self.root / "objects" / f"{digest}.json").is_file())
+        self.assertEqual(self.store.get(digest), artifact)
+
+        entries = self.store.list()
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0]["sha256"], digest)
+        self.assertEqual(entries[0]["artifact_type"], "qalc.spectrum")
+        self.assertEqual(
+            self.store.verify(),
+            {
+                "status": "valid",
+                "object_count": 1,
+                "verified_count": 1,
+                "issues": [],
+            },
+        )
+
+    def test_repeated_put_deduplicates_identical_content(self):
+        artifact = sample_artifact()
+        first = self.store.put(artifact)
+        second = self.store.put(copy.deepcopy(artifact))
+
+        self.assertEqual(first["sha256"], second["sha256"])
+        self.assertTrue(first["created"])
+        self.assertFalse(second["created"])
+        self.assertTrue(second["deduplicated"])
+        self.assertEqual(len(self.store.list()), 1)
+        self.assertEqual(
+            len(list((self.root / "objects").glob("*.json"))), 1
+        )
+
+    def test_distinct_artifacts_are_stored_under_distinct_hashes(self):
+        first = self.store.put(sample_artifact())
+        second = self.store.put(
+            sample_artifact(
+                artifact_id="store-spectrum-02",
+                energies=(-0.3, 0.1, 0.4),
+            )
+        )
+        self.assertNotEqual(first["sha256"], second["sha256"])
+        self.assertEqual(len(self.store.list()), 2)
+        self.assertEqual(self.store.verify()["verified_count"], 2)
+
+    def test_get_rejects_unknown_or_malformed_hash(self):
+        with self.assertRaisesRegex(ArtifactStoreError, "64 lowercase hexadecimal"):
+            self.store.get("../store.json")
+        with self.assertRaisesRegex(ArtifactStoreError, "not initialized"):
+            self.store.get("a" * 64)
+
+        digest = self.store.put(sample_artifact())["sha256"]
+        with self.assertRaisesRegex(ArtifactStoreError, "not indexed"):
+            self.store.get("b" * 64)
+
+    def test_invalid_artifact_is_not_written(self):
+        bad = sample_artifact()
+        bad["scientific_context"]["units"].pop("energy")
+        with self.assertRaises(ValueError):
+            self.store.put(bad)
+        self.assertFalse(self.root.exists())
+
+    def test_corrupt_object_is_rejected_by_get_and_verify(self):
+        digest = self.store.put(sample_artifact())["sha256"]
+        object_path = self.root / "objects" / f"{digest}.json"
+        object_path.write_text("{ this is not JSON", encoding="utf-8")
+
+        with self.assertRaisesRegex(ArtifactStoreError, "could not read artifact object"):
+            self.store.get(digest)
+        result = self.store.verify()
+        self.assertEqual(result["status"], "corrupt")
+        self.assertEqual(result["verified_count"], 0)
+        self.assertEqual(result["issues"][0]["kind"], "invalid_object")
+
+    def test_object_content_hash_is_checked_even_when_json_remains_valid(self):
+        digest = self.store.put(sample_artifact())["sha256"]
+        object_path = self.root / "objects" / f"{digest}.json"
+        tampered = sample_artifact(energies=(-9.0, 0.0, 9.0))
+        object_path.write_text(
+            json.dumps(tampered, sort_keys=True, separators=(",", ":")),
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(ArtifactStoreError, "hash mismatch"):
+            self.store.get(digest)
+
+    def test_manifest_metadata_is_checked_against_verified_object(self):
+        digest = self.store.put(sample_artifact())["sha256"]
+        manifest_path = self.root / "store.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["objects"][0]["artifact_id"] = "forged-id"
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+        with self.assertRaisesRegex(ArtifactStoreError, "indexed manifest metadata"):
+            self.store.get(digest)
+        self.assertEqual(self.store.verify()["status"], "corrupt")
+
+    def test_orphan_object_is_reported_without_being_treated_as_indexed(self):
+        self.store.put(sample_artifact())
+        orphan_digest = "b" * 64
+        orphan_path = self.root / "objects" / f"{orphan_digest}.json"
+        orphan_path.write_text("{}", encoding="utf-8")
+
+        result = self.store.verify()
+        self.assertEqual(result["status"], "attention_required")
+        self.assertEqual(result["object_count"], 1)
+        self.assertEqual(result["verified_count"], 1)
+        self.assertTrue(any(
+            issue["kind"] == "orphan_object"
+            and issue["sha256"] == orphan_digest
+            for issue in result["issues"]
+        ))
+
+    def test_manifest_schema_and_version_are_explicit(self):
+        self.store.put(sample_artifact())
+        manifest = json.loads((self.root / "store.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["schema"], STORE_SCHEMA)
+        self.assertEqual(manifest["schema_version"], STORE_SCHEMA_VERSION)
+        self.assertEqual(len(manifest["store_id"]), 32)
+
+    def test_missing_index_entry_is_not_implicitly_reconstructed_by_get(self):
+        digest = self.store.put(sample_artifact())["sha256"]
+        manifest_path = self.root / "store.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest["objects"] = []
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        with self.assertRaisesRegex(ArtifactStoreError, "not indexed"):
+            self.store.get(digest)
+
+    @unittest.skipUnless(hasattr(os, "symlink"), "symlinks are unavailable")
+    def test_store_refuses_a_symlink_root(self):
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "target"
+            target.mkdir()
+            link = Path(directory) / "store-link"
+            try:
+                link.symlink_to(target, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("symlink creation is not permitted")
+            with self.assertRaisesRegex(ArtifactStoreError, "root must not be a symlink"):
+                ArtifactStore(link).put(sample_artifact())
+
+
+if __name__ == "__main__":
+    unittest.main()
