@@ -110,7 +110,7 @@ class ArtifactStoreTests(unittest.TestCase):
     def test_get_rejects_unknown_or_malformed_hash(self):
         with self.assertRaisesRegex(ArtifactStoreError, "64 lowercase hexadecimal"):
             self.store.get("../store.json")
-        with self.assertRaisesRegex(ArtifactStoreError, "not initialized"):
+        with self.assertRaisesRegex(ArtifactStoreError, "has not been initialized"):
             self.store.get("a" * 64)
 
         digest = self.store.put(sample_artifact())["sha256"]
