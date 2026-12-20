@@ -52,6 +52,8 @@ The next architectural layer is an artifact model for scientific objects such as
 
 Artifacts must carry enough metadata to interpret them: dimensions, basis ordering, units, conventions, boundary conditions, normalization, source engine, software version and validation status. Converters must be explicit, typed, and tested. Unknown metadata must not be guessed.
 
+**Initial 3.0-C implementation in this branch:** the `qalc.scientific-artifact` v1 record and Python API now cover Hamiltonian matrices (including explicit complex entries), discrete eigensystems, spectra, observable series, Superatom radial eigensystems and validation reports. The validator checks strict JSON, provenance fingerprints, required semantic metadata, matrix dimensions/Hermiticity where declared, eigenvector dimensions, and radial-grid/state consistency. A Draft 2020-12 JSON Schema and artifact guide are included. This establishes the record/validation layer only: native-report extraction, binary sidecars and cross-engine conversion are still future work.
+
 Existing formats remain distinct:
 - `.qalc` is a validated Hamiltonian/overlap model bundle.
 - `qalc.engine-run-result` is a single engine execution envelope.
@@ -104,7 +106,8 @@ Physics engines should not import one another's private implementation details. 
 | Concurrent independent tasks | Implemented with bounded thread pool |
 | Partial failure and ordered results | Implemented |
 | Input/result SHA-256 fingerprints | Implemented |
-| Typed cross-engine artifact exchange | Not implemented |
+| Typed artifact record and validation API (six initial types) | Implemented in branch; CI pending |
+| Typed cross-engine artifact exchange and native-report extraction | Not implemented |
 | Dependency-aware workflow DAG | Not implemented |
 | Basic Cartesian JSON-Pointer sweep expansion | Implemented in experiment schema v1; no aggregate/uncertainty manager yet |
 | Persistent run database, checkpoints and resume | Not implemented |
@@ -136,10 +139,14 @@ The present experiment runner is synchronous and in-memory. It does not yet prov
 
 ### Milestone 3.0-C — scientific artifact contracts
 
-- Define schemas for model, matrix, basis, eigenpair, spectrum, observable and validation artifacts.
-- Specify units, basis ordering, normalization, boundary conditions and provenance.
-- Add explicit, tested converters only for physically and mathematically compatible objects.
-- Keep large arrays in checksummed binary artifacts with a manifest, rather than bloating JSON reports.
+- [x] Define a v1 artifact envelope, supported type registry, Python validation API and formal JSON Schema.
+- [x] Specify unit, basis-ordering, normalization, boundary-condition and provenance metadata for the first artifact families.
+- [x] Validate dense real/complex matrix dimensions and declared Hermiticity, discrete eigenpair dimensions, and Superatom radial-grid/state dimensions.
+- [ ] Extract typed artifacts from native QALC Core and Superatom reports without altering the source reports.
+- [ ] Add explicit, tested converters only for physically and mathematically compatible objects.
+- [ ] Introduce checksummed binary sidecars for large arrays rather than bloating JSON reports.
+
+**Current status:** the record and validation foundation is implemented on the integration branch; full artifact lifecycle and exchange are not. CI is pending for this commit series.
 
 **Gate:** every supported artifact round-trips with metadata intact; unsupported conversions fail loudly.
 
