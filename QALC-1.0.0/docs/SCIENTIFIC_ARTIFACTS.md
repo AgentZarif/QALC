@@ -157,3 +157,33 @@ qalc artifact verify --store research-project/artifacts
 The store deduplicates byte-equivalent normalized artifact records by their canonical SHA-256. Retrieval recomputes the artifact fingerprint and compares the artifact identity/type/producer/timestamp against the manifest. Verification distinguishes corrupted or missing indexed objects from unindexed orphan files. Writes use a temporary file and atomic replacement; the object is written before the manifest, so an interrupted write can leave a detectable orphan rather than a manifest entry pointing to a partial file.
 
 The store is local and single-writer across processes in v1. A process-wide lock serializes threads in one Python process, but there is no cross-process lock, database transaction, remote synchronization, user permission model, encryption, backup strategy or distributed object store. Large arrays remain inline JSON; checksummed binary sidecars and scalable storage are future work. Do not point multiple independent processes at the same writable store until cross-process coordination is implemented.
+
+## Experiment-to-store ingestion
+
+The ingestion API connects the multi-engine experiment runner to the artifact store:
+
+```python
+from qalc_engines import ArtifactStore, ingest_experiment_artifacts
+
+report = ingest_experiment_artifacts(
+    experiment_result,
+    ArtifactStore("research-project/artifacts"),
+)
+```
+
+Or ingest a saved result from the CLI:
+
+```bash
+qalc experiment ingest-artifacts \
+  --input outputs/joint-study.json \
+  --store research-project/artifacts \
+  --output outputs/joint-study-ingestion.json
+```
+
+The ingestion process verifies the experiment's preserved input-manifest fingerprint, checks task order and execution status, and recomputes each successful task's common engine-result fingerprint before extracting anything. Current extractors are intentionally limited to:
+- A QALC Core validation report for completed runs, with its scope restricted to propagation completion, configured sentinel non-halt and symbolic-law verification.
+- One Superatom radial eigensystem artifact per completed `fd_eigensystem` calculation with states found.
+
+Unsupported Superatom operations and source tasks that failed are recorded as skips. Per-task extraction or storage errors are retained in the ingestion report; successfully stored artifacts remain available. Repeated ingestion of the same experiment result deduplicates identical artifacts by SHA-256. The source experiment JSON is never modified.
+
+The report uses `qalc.experiment-artifact-ingestion` v1 and is defined in `docs/schemas/qalc-experiment-artifact-ingestion-v1.schema.json`. Its status is `ingested`, `partial`, `no_artifacts` or `failed`. This is an explicit post-run ingestion operation, not automatic task dataflow: artifacts are not passed between engines, and no physical coupling is inferred.
