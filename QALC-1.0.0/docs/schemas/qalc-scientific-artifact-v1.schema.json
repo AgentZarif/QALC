@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://qalc.dev/schemas/qalc-scientific-artifact-v1.schema.json",
+  "$id": "urn:qalc:schema:qalc-scientific-artifact-v1",
   "title": "QALC scientific artifact v1",
   "description": "Typed, provenance-bearing scientific records. Semantic shape and scientific-context checks are also enforced by qalc_engines.artifacts.",
   "type": "object",
