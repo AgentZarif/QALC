@@ -28,6 +28,17 @@ artifact = extract_superatom_radial_eigensystem(
 
 The extractor copies the radial grid, energies and component arrays without numerical transformation. It carries over the solver's basis ordering, normalization convention, outer grid boundary label, model/sector metadata and source configuration digest. It also hashes the complete common engine-run envelope and records that as the artifact's source result. The native report remains unchanged and available in `engine_result`.
 
+The same operation is available as:
+
+```bash
+qalc artifact extract-superatom-radial \
+  --input results/superatom-engine-run.json \
+  --calculation-id radial-state-study \
+  --output artifacts/radial-state-study.json
+```
+
+The local API exposes `POST /artifacts/extract/superatom-radial-eigensystem` with a JSON object containing `engine_run_result`, `calculation_id`, and optional `artifact_id`. The CLI and API both call the same Python extractor and return the artifact's SHA-256 fingerprint.
+
 This first extractor is intentionally narrow. It rejects a QALC Core result, unsupported native schema, other calculation operation, missing states or incomplete source metadata. It does not infer an inner boundary condition, convert units, canonicalize degenerate eigenvectors, or turn the radial spinors into a generic Hamiltonian/eigensystem artifact.
 
 The formal JSON Schema is `docs/schemas/qalc-scientific-artifact-v1.schema.json`. The Python validator adds semantic checks (for example matrix shape, Hermiticity when declared, grid monotonicity and radial-state dimensions) that are not all expressible in the portable schema.
