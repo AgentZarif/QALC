@@ -19,6 +19,7 @@ from qalc_engines.artifacts import (
     ArtifactValidationError,
     artifact_sha256,
     create_artifact,
+    extract_superatom_radial_eigensystem,
     validate_artifact,
 )
 
@@ -250,6 +251,115 @@ class ScientificArtifactTests(unittest.TestCase):
         bad["created_at_utc"] = "2026-12-20T06:00:00+06:00"
         with self.assertRaisesRegex(ArtifactValidationError, "UTC timezone"):
             validate_artifact(bad)
+
+    def _synthetic_superatom_engine_result(self):
+        return {
+            "schema": "qalc.engine-run-result",
+            "schema_version": 1,
+            "engine": {
+                "id": "superatom-ti",
+                "name": "Superatom TI Toolkit",
+                "version": "0.14.0",
+            },
+            "native_result": {
+                "schema": "superatom.run-results",
+                "schema_version": 1,
+                "report": {
+                    "provenance": {
+                        "config_sha256": SOURCE_HASH,
+                        "executed_at_utc": "2026-12-20T00:00:00+00:00",
+                    },
+                    "calculations": [{
+                        "id": "radial-states",
+                        "operation": "fd_eigensystem",
+                        "execution_status": "completed",
+                        "model": {
+                            "parameters": {"A": 1.0, "B": 1.0, "M": 4.75},
+                            "units": {"energy": "eV", "length": "nm"},
+                        },
+                        "result": {
+                            "method": "independent_radial_finite_difference_eigensystem",
+                            "status": "states_found",
+                            "radius": 1.5,
+                            "energy_window": [-0.3, 0.3],
+                            "sector": {"j": 0.5, "parity": 1},
+                            "grid": {
+                                "interior_points": 3,
+                                "spacing": 0.375,
+                                "radius_unit": "same unit as the radius input",
+                                "boundary_condition": "Dirichlet hard wall",
+                            },
+                            "basis": {
+                                "ordering": "(a(r_1), b(r_1), a(r_2), b(r_2), ...)",
+                                "radial_grid": "interior points r_i=i*h, i=1,...,n",
+                                "normalization": "h*sum_i(|a_i|^2+|b_i|^2)=1",
+                                "component_units": "length^(-1/2) when radius is expressed in a length unit",
+                                "global_sign": "largest-magnitude component is non-negative",
+                                "degeneracy_note": "compare a degenerate subspace or projector",
+                            },
+                            "radial_grid": [0.375, 0.75, 1.125],
+                            "energies": [-0.1],
+                            "states": [{
+                                "spectral_index": 0,
+                                "energy": -0.1,
+                                "component_a": [0.1, 0.2, 0.3],
+                                "component_b": [0.3, 0.2, 0.1],
+                                "discrete_radial_norm": 1.0,
+                            }],
+                            "warning": "Finite-difference states require a grid convergence study.",
+                        },
+                    }],
+                },
+            },
+        }
+
+    def test_explicit_extractor_preserves_superatom_radial_semantics_and_provenance(self):
+        engine_result = self._synthetic_superatom_engine_result()
+        source_snapshot = copy.deepcopy(engine_result)
+        artifact = extract_superatom_radial_eigensystem(engine_result, "radial-states")
+
+        self.assertEqual(artifact["artifact_type"], "superatom.radial-eigensystem")
+        self.assertEqual(artifact["producer"]["engine_id"], "superatom-ti")
+        self.assertEqual(
+            artifact["scientific_context"]["basis"]["ordering"],
+            "(a(r_1), b(r_1), a(r_2), b(r_2), ...)",
+        )
+        self.assertEqual(
+            artifact["scientific_context"]["normalization"]["convention"],
+            "h*sum_i(|a_i|^2+|b_i|^2)=1",
+        )
+        self.assertEqual(
+            artifact["scientific_context"]["boundary_conditions"]["outer"],
+            "Dirichlet hard wall",
+        )
+        self.assertEqual(artifact["provenance"]["source_config_sha256"], SOURCE_HASH)
+        self.assertEqual(len(artifact["provenance"]["source_result_sha256"]), 64)
+        self.assertEqual(engine_result, source_snapshot)
+        self.assertEqual(
+            artifact["payload"]["states"],
+            engine_result["native_result"]["report"]["calculations"][0]["result"]["states"],
+        )
+        self.assertEqual(
+            artifact["artifact_id"],
+            extract_superatom_radial_eigensystem(engine_result, "radial-states")["artifact_id"],
+        )
+
+    def test_explicit_extractor_rejects_incompatible_or_incomplete_engine_results(self):
+        engine_result = self._synthetic_superatom_engine_result()
+        engine_result["engine"]["id"] = "qalc-core"
+        with self.assertRaisesRegex(ArtifactValidationError, "superatom-ti"):
+            extract_superatom_radial_eigensystem(engine_result, "radial-states")
+
+        engine_result = self._synthetic_superatom_engine_result()
+        engine_result["native_result"]["report"]["calculations"][0]["operation"] = "spectrum"
+        with self.assertRaisesRegex(ArtifactValidationError, "not an fd_eigensystem"):
+            extract_superatom_radial_eigensystem(engine_result, "radial-states")
+
+        engine_result = self._synthetic_superatom_engine_result()
+        engine_result["native_result"]["report"]["calculations"][0]["result"]["status"] = "no_states_in_window"
+        engine_result["native_result"]["report"]["calculations"][0]["result"]["states"] = []
+        with self.assertRaisesRegex(ArtifactValidationError, "contains no states"):
+            extract_superatom_radial_eigensystem(engine_result, "radial-states")
 
     def test_cli_artifact_validation_reports_a_fingerprint(self):
         artifact = radial_artifact()
