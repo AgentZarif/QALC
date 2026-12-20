@@ -129,7 +129,7 @@ curl -X POST http://127.0.0.1:8000/experiments/run \
   --data-binary @examples/multi_engine_experiment.json
 ```
 
-The report preserves the input task order and includes task-level results/errors, durations, input fingerprint and result fingerprints. Machine-readable draft-2020-12 contracts are provided in [`qalc-experiment-v1.schema.json`](schemas/qalc-experiment-v1.schema.json) and [`qalc-experiment-run-result-v1.schema.json`](schemas/qalc-experiment-run-result-v1.schema.json). A scientifically valid run of both engines is demonstrated by the example manifest. Tasks are independent in schema v1: they run together but do not consume one another's outputs. A task may expand a Cartesian grid using a `sweep` map from existing JSON Pointer paths to scalar value arrays; each expanded point has a stable ID and recorded override values. Cross-engine dataflow is reserved for a future typed-artifact/DAG layer.
+The report preserves the input task order and includes task-level results/errors, durations, input fingerprint and result fingerprints. Machine-readable draft-2020-12 contracts are provided in [`qalc-experiment-v1.schema.json`](schemas/qalc-experiment-v1.schema.json) and [`qalc-experiment-run-result-v1.schema.json`](schemas/qalc-experiment-run-result-v1.schema.json). A scientifically valid run of both engines is demonstrated by the example manifest. Tasks are independent in schema v1: they run together but do not consume one another's outputs. A task may expand a Cartesian grid using a `sweep` map from existing JSON Pointer paths to scalar value arrays; each expanded point has a stable ID and recorded override values. Typed artifacts now have an initial record/validation layer and an explicit Superatom radial-eigensystem extraction path. This does not yet provide task-to-task dataflow, cross-engine conversion or a dependency-aware DAG.
 
 The route runs synchronously in the local API worker. There is no durable job queue, crash recovery or remote scheduler yet. Invalid manifests return HTTP 422; valid manifests return an experiment report even when one or more individual tasks fail.
 
@@ -142,3 +142,28 @@ The route runs synchronously in the local API worker. There is no durable job qu
 ## Deployment warning
 
 The API is intended for local research use. It has no authentication, authorization, rate limiting, TLS termination, durable job queue, or production resource isolation. Bind to localhost unless you add and review those controls.
+
+## POST /artifacts/validate — typed artifact validation (QALC 3.0 preview)
+
+Submit one qalc.scientific-artifact version-1 record. The server returns the artifact ID/type and a stable SHA-256 fingerprint; it does not echo the potentially large payload.
+
+    curl -X POST http://127.0.0.1:8000/artifacts/validate \
+      -H "Content-Type: application/json" \
+      --data-binary @artifacts/radial-state-study.json
+
+The validator enforces the record contract and type-specific scientific metadata. See SCIENTIFIC_ARTIFACTS.md and schemas/qalc-scientific-artifact-v1.schema.json.
+
+## POST /artifacts/extract/superatom-radial-eigensystem — explicit native extraction
+
+Submit the complete common Superatom engine result and the calculation ID:
+
+    {
+      "calculation_id": "radial-state-study",
+      "engine_run_result": {
+        "...": "the complete qalc.engine-run-result record"
+      }
+    }
+
+The response contains the typed artifact plus its SHA-256 fingerprint. This route only accepts a completed Superatom fd_eigensystem calculation. It verifies agreement between the common envelope and native report configuration hashes, recomputes the hash from the preserved normalized configuration, and checks engine-version consistency. It preserves the native result and does not perform a unit conversion or transform radial spinors into a different physical object.
+
+These endpoints are experimental local-research interfaces. They do not provide authentication, durable storage, remote execution or production resource isolation.
