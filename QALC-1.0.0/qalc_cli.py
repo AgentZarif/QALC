@@ -96,6 +96,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="optionally write the validated normalized artifact JSON to this path",
     )
 
+    artifact_extract = artifact_actions.add_parser(
+        "extract-superatom-radial",
+        help="extract a typed radial eigensystem from a saved Superatom engine result",
+    )
+    artifact_extract.add_argument("--input", type=Path, required=True, help="Superatom qalc.engine-run-result JSON file")
+    artifact_extract.add_argument("--calculation-id", required=True, help="native fd_eigensystem calculation ID")
+    artifact_extract.add_argument("--artifact-id", help="optional stable artifact identifier")
+    artifact_extract.add_argument("--output", type=Path, required=True, help="output scientific artifact JSON file")
+
     run = commands.add_parser("run", help="run a finite-system simulation")
     run.add_argument(
         "--request",
@@ -378,6 +387,27 @@ def _artifact_validate_command(args: argparse.Namespace) -> int:
         "normalized_output": (
             None if args.normalized_output is None else str(args.normalized_output)
         ),
+    }, Path("-"))
+    return 0
+
+
+def _artifact_extract_superatom_radial_command(args: argparse.Namespace) -> int:
+    """Extract one typed radial eigensystem from a saved Superatom run result."""
+    from qalc_engines import artifact_sha256, extract_superatom_radial_eigensystem
+
+    engine_result = _load_request(args.input)
+    artifact = extract_superatom_radial_eigensystem(
+        engine_result,
+        args.calculation_id,
+        artifact_id=args.artifact_id,
+    )
+    _write_json(artifact, args.output)
+    _write_json({
+        "status": "extracted",
+        "artifact_id": artifact["artifact_id"],
+        "artifact_type": artifact["artifact_type"],
+        "artifact_sha256": artifact_sha256(artifact),
+        "output": str(args.output),
     }, Path("-"))
     return 0
 
@@ -1311,6 +1341,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         try:
             if args.artifact_action == "validate":
                 return _artifact_validate_command(args)
+            if args.artifact_action == "extract-superatom-radial":
+                return _artifact_extract_superatom_radial_command(args)
             parser.error("an artifact action is required")
         except Exception as exc:
             sys.stderr.write(f"QALC artifact error: {exc}\\n")
