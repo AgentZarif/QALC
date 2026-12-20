@@ -430,6 +430,150 @@ def artifact_sha256(artifact: Mapping[str, Any]) -> str:
     return hashlib.sha256(_canonical_json(normalized).encode("utf-8")).hexdigest()
 
 
+
+def extract_superatom_radial_eigensystem(
+    engine_run_result: Mapping[str, Any],
+    calculation_id: str,
+    *,
+    artifact_id: str | None = None,
+) -> dict[str, Any]:
+    """Extract one native Superatom finite-difference radial eigensystem.
+
+    This is an explicit, one-way extraction of the solver's native arrays. It
+    preserves the native run report separately and does not convert radial
+    states into a generic matrix, Hamiltonian or discrete QALC eigensystem.
+    """
+    envelope = _object(engine_run_result, "engine_run_result")
+    _canonical_json(envelope)
+    if envelope.get("schema") != "qalc.engine-run-result" or envelope.get("schema_version") != 1:
+        raise ArtifactValidationError(
+            "engine_run_result must use qalc.engine-run-result schema version 1"
+        )
+    engine = _object(envelope.get("engine"), "engine_run_result.engine")
+    if engine.get("id") != "superatom-ti":
+        raise ArtifactValidationError(
+            "radial eigensystem extraction requires the superatom-ti engine"
+        )
+    _text(engine.get("version"), "engine_run_result.engine.version")
+
+    native = _object(envelope.get("native_result"), "engine_run_result.native_result")
+    if native.get("schema") != "superatom.run-results" or native.get("schema_version") != 1:
+        raise ArtifactValidationError(
+            "Superatom radial extraction requires superatom.run-results schema version 1"
+        )
+    report = _object(native.get("report"), "engine_run_result.native_result.report")
+    calculations = report.get("calculations")
+    if not isinstance(calculations, list):
+        raise ArtifactValidationError("Superatom native report calculations must be an array")
+    matches = [
+        item for item in calculations
+        if isinstance(item, Mapping) and item.get("id") == calculation_id
+    ]
+    if len(matches) != 1:
+        raise ArtifactValidationError(
+            f"expected exactly one Superatom calculation with id {calculation_id!r}"
+        )
+    calculation = _object(matches[0], f"calculation {calculation_id!r}")
+    if calculation.get("operation") != "fd_eigensystem":
+        raise ArtifactValidationError(
+            f"calculation {calculation_id!r} is not an fd_eigensystem calculation"
+        )
+    if calculation.get("execution_status") != "completed":
+        raise ArtifactValidationError(
+            f"calculation {calculation_id!r} did not complete successfully"
+        )
+    data = _object(calculation.get("result"), f"calculation {calculation_id!r}.result")
+    if data.get("method") != "independent_radial_finite_difference_eigensystem":
+        raise ArtifactValidationError(
+            "native calculation result is not the supported radial finite-difference eigensystem"
+        )
+    if data.get("status") != "states_found":
+        raise ArtifactValidationError(
+            "native radial calculation contains no states; no eigensystem artifact can be created"
+        )
+
+    model = _object(calculation.get("model"), f"calculation {calculation_id!r}.model")
+    units = _object(model.get("units"), f"calculation {calculation_id!r}.model.units")
+    energy_unit = _text(units.get("energy"), "calculation.model.units.energy")
+    length_unit = _text(units.get("length"), "calculation.model.units.length")
+    grid = _object(data.get("grid"), "native radial result.grid")
+    basis = _object(data.get("basis"), "native radial result.basis")
+    sector = _object(data.get("sector"), "native radial result.sector")
+    _text(grid.get("boundary_condition"), "native radial result.grid.boundary_condition")
+    _text(basis.get("ordering"), "native radial result.basis.ordering")
+    normalization = _text(basis.get("normalization"), "native radial result.basis.normalization")
+
+    provenance = _object(report.get("provenance"), "native Superatom report.provenance")
+    source_config_sha256 = provenance.get("config_sha256")
+    if not isinstance(source_config_sha256, str) or not _SHA256.fullmatch(source_config_sha256):
+        raise ArtifactValidationError(
+            "native Superatom report must include its source configuration SHA-256"
+        )
+    timestamp = _text(
+        provenance.get("executed_at_utc"),
+        "native Superatom report.provenance.executed_at_utc",
+    )
+    source_result_sha256 = hashlib.sha256(
+        _canonical_json(envelope).encode("utf-8")
+    ).hexdigest()
+    stable_id = artifact_id
+    if stable_id is None:
+        suffix = hashlib.sha256(
+            f"{source_config_sha256}:{calculation_id}".encode("utf-8")
+        ).hexdigest()[:24]
+        stable_id = f"superatom-{suffix}-radial"
+
+    return create_artifact(
+        artifact_id=stable_id,
+        artifact_type="superatom.radial-eigensystem",
+        producer={
+            "engine_id": "superatom-ti",
+            "engine_version": engine["version"],
+        },
+        scientific_context={
+            "units": {
+                "energy": energy_unit,
+                "length": length_unit,
+                "radial_component": basis.get("component_units", "not specified by source"),
+            },
+            "basis": {
+                "ordering": basis["ordering"],
+                "radial_grid": basis.get("radial_grid", ""),
+                "degeneracy_note": basis.get("degeneracy_note", ""),
+                "global_sign": basis.get("global_sign", ""),
+            },
+            "normalization": {"convention": normalization},
+            "boundary_conditions": {"outer": grid["boundary_condition"]},
+            "conventions": {
+                "sector": sector,
+                "radius": data.get("radius"),
+                "energy_window": data.get("energy_window"),
+                "model": model.get("parameters"),
+                "dimensionless_model_parameters": model.get("dimensionless"),
+            },
+            "validation": {
+                "source_status": data.get("status"),
+                "source_warning": data.get("warning", ""),
+            },
+        },
+        payload={
+            "radial_grid": data.get("radial_grid"),
+            "energies": data.get("energies"),
+            "states": data.get("states"),
+        },
+        provenance={
+            "source_config_sha256": source_config_sha256,
+            "source_result_sha256": source_result_sha256,
+            "notes": (
+                f"Extracted without numerical transformation from Superatom "
+                f"calculation {calculation_id!r}; the native result remains "
+                "available in the original engine-run envelope."
+            ),
+        },
+        created_at_utc=timestamp,
+    )
+
+
 __all__ = [
     "ARTIFACT_SCHEMA",
     "ARTIFACT_SCHEMA_VERSION",
@@ -438,4 +582,5 @@ __all__ = [
     "create_artifact",
     "validate_artifact",
     "artifact_sha256",
+    "extract_superatom_radial_eigensystem",
 ]
