@@ -110,7 +110,7 @@ A completed QALC Core engine result can be represented as a typed qalc.validatio
     from qalc_engines import extract_qalc_core_validation_report
     artifact = extract_qalc_core_validation_report(core_engine_result)
 
-This records two narrow facts: the requested time propagation completed, and the configured numerical sentinel gates did not halt it. The artifact preserves maximum observed residuals and the configured tolerances from the normalized input. Its passed status is explicitly scoped to execution/sentinel behavior; it is not physical validation, a convergence certificate, or experimental agreement.
+This records two narrow facts: the requested time propagation completed, and the configured numerical sentinel gates did not halt it. The artifact distinguishes the numerical sentinel gates (which did not halt the run) from the symbolic-law verifier's maximum residuals, and preserves the configured sentinel tolerances from the normalized input. Its passed status is explicitly scoped to execution, sentinel and symbolic-law checks; it is not physical validation, a convergence certificate, or experimental agreement.
 
 The same extraction is available as:
 
