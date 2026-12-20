@@ -147,6 +147,26 @@ class ArtifactStoreTests(unittest.TestCase):
         with self.assertRaisesRegex(ArtifactStoreError, "hash mismatch"):
             self.store.get(digest)
 
+    def test_object_storage_requires_canonical_json_bytes(self):
+        digest = self.store.put(sample_artifact())["sha256"]
+        object_path = self.root / "objects" / f"{digest}.json"
+        normalized = self.store.get(digest)
+        object_path.write_text(json.dumps(normalized, indent=2), encoding="utf-8")
+        with self.assertRaisesRegex(ArtifactStoreError, "not stored as canonical JSON"):
+            self.store.get(digest)
+        self.assertEqual(self.store.verify()["status"], "corrupt")
+
+    def test_verify_reports_stale_temporary_and_unexpected_entries(self):
+        self.store.put(sample_artifact())
+        (self.root / "objects" / ".qalc-tmp-crashed.tmp").write_text(
+            "incomplete write", encoding="utf-8"
+        )
+        (self.root / "objects" / "notes.txt").write_text("not an object", encoding="utf-8")
+        result = self.store.verify()
+        self.assertEqual(result["status"], "attention_required")
+        kinds = {issue["kind"] for issue in result["issues"]}
+        self.assertIn("unexpected_object_entry", kinds)
+
     def test_manifest_metadata_is_checked_against_verified_object(self):
         digest = self.store.put(sample_artifact())["sha256"]
         manifest_path = self.root / "store.json"
