@@ -1,15 +1,31 @@
-"""Unified engine registry and dispatch for QALC."""
+"""Unified engine registry, typed artifacts, and experiment dispatch for QALC."""
 
+from .artifacts import (
+    ARTIFACT_SCHEMA,
+    ARTIFACT_SCHEMA_VERSION,
+    ARTIFACT_TYPES,
+    ArtifactValidationError,
+    artifact_sha256,
+    create_artifact,
+    validate_artifact,
+)
 from .registry import EngineError, get_engine_info, list_engines
 from .runner import run_engine, superatom_dependencies_available, superatom_dependency_status
 from .workflow import run_experiment
 
 __all__ = [
+    "ARTIFACT_SCHEMA",
+    "ARTIFACT_SCHEMA_VERSION",
+    "ARTIFACT_TYPES",
+    "ArtifactValidationError",
     "EngineError",
+    "artifact_sha256",
+    "create_artifact",
     "get_engine_info",
     "list_engines",
     "run_engine",
     "run_experiment",
     "superatom_dependencies_available",
     "superatom_dependency_status",
+    "validate_artifact",
 ]
