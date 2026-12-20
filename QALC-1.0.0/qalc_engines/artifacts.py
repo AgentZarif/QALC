@@ -90,7 +90,12 @@ def _text(value: Any, label: str) -> str:
 def _number(value: Any, label: str) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ArtifactValidationError(f"{label} must be a finite JSON number")
-    number = float(value)
+    try:
+        number = float(value)
+    except (OverflowError, ValueError) as exc:
+        raise ArtifactValidationError(
+            f"{label} must be a finite JSON number"
+        ) from exc
     if not math.isfinite(number):
         raise ArtifactValidationError(f"{label} must be a finite JSON number")
     return number
@@ -443,6 +448,7 @@ def extract_superatom_radial_eigensystem(
     preserves the native run report separately and does not convert radial
     states into a generic matrix, Hamiltonian or discrete QALC eigensystem.
     """
+    calculation_id = _text(calculation_id, "calculation_id")
     envelope = _object(engine_run_result, "engine_run_result")
     _canonical_json(envelope)
     if envelope.get("schema") != "qalc.engine-run-result" or envelope.get("schema_version") != 1:
