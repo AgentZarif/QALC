@@ -249,3 +249,30 @@ The Python example accepts the same optional paired WSVEC file:
 ```bash
 python examples/wannier90_import_quickstart.py lco_hr.dat 0.25 -0.25 0.25 --wsvec lco_wsvec.dat
 ```
+## QALC 3.0 multi-engine experiments and artifacts (development preview)
+
+The integration branch adds a shared engine registry and a bounded multi-engine experiment runner. These features are experimental and are not part of the QALC 2.0.0 release candidate.
+
+Run the joint example:
+
+    python -m pip install -e ".[superatom]"
+    qalc engines --json
+    qalc experiment run --config examples/multi_engine_experiment.json --output outputs/joint-study.json
+
+The manifest may launch independent QALC Core and Superatom tasks, including deterministic Cartesian parameter sweeps. Task outputs retain native schemas and are collected in one experiment report. The runner does not imply physical coupling or task-to-task dataflow.
+
+Validate a typed scientific artifact and calculate its stable fingerprint:
+
+    qalc artifact validate --input artifacts/radial-state-study.json
+    qalc artifact validate --input artifacts/radial-state-study.json --normalized-output artifacts/radial-state-study.normalized.json
+
+Extract a radial eigensystem from a saved Superatom engine result:
+
+    qalc artifact extract-superatom-radial \
+      --input outputs/superatom-engine-run.json \
+      --calculation-id radial-state-study \
+      --output artifacts/radial-state-study.json
+
+The extractor only accepts a completed native fd_eigensystem calculation. It preserves the radial basis ordering, units, normalization convention, outer boundary label, model/sector information, source configuration hash and a fingerprint of the complete engine-run result. It does not turn radial spinors into a generic Hamiltonian.
+
+See the research-platform roadmap (QALC_3.0_RESEARCH_PLATFORM_ROADMAP.md) and the scientific artifact contract (SCIENTIFIC_ARTIFACTS.md) for the current capabilities and limits.
