@@ -1,0 +1,73 @@
+# QALC scientific artifacts — schema v1
+
+## Purpose
+
+A scientific artifact is a typed, independently inspectable record of a scientific object or validation result. It is the future exchange boundary between engines and workflow tasks. A QALC artifact is not merely a NumPy array with a label: it carries the information required to interpret the data, including its producer, units, basis conventions, normalization, boundary conditions and provenance.
+
+The Python API is in `qalc_engines.artifacts`:
+
+- `create_artifact(...)` constructs and validates a record.
+- `validate_artifact(record)` returns a strict-JSON normalized copy or raises `ArtifactValidationError`.
+- `artifact_sha256(record)` returns a stable SHA-256 fingerprint of the complete normalized record.
+
+The formal JSON Schema is `docs/schemas/qalc-scientific-artifact-v1.schema.json`. The Python validator adds semantic checks (for example matrix shape, Hermiticity when declared, grid monotonicity and radial-state dimensions) that are not all expressible in the portable schema.
+
+## Version 1 artifact types
+
+| Type | Payload contract | Scientific context required |
+|---|---|---|
+| `qalc.hamiltonian.matrix` | Dense row-major square matrix; real values or explicit `{real, imag}` complex values; declared matrix kind and Hermiticity | Energy or matrix units; basis ordering |
+| `qalc.eigensystem` | Eigenvalues and state-major eigenvectors | Energy units; basis ordering; normalization convention |
+| `qalc.spectrum` | Energy values | Energy units |
+| `qalc.observable-series` | Named scalar quantity with paired x/y arrays | x and y units |
+| `superatom.radial-eigensystem` | Radial grid, energies, and component-a/component-b radial state arrays | Energy and length units; radial basis ordering; normalization convention; boundary-condition metadata |
+| `qalc.validation-report` | Explicit overall status and named checks | Optional validation scope and method metadata |
+
+All records include an artifact ID, producer, timestamp and provenance. Provenance must identify a source configuration, source result, or one or more parent artifacts.
+
+## Example: Superatom radial eigensystem
+
+```python
+from qalc_engines.artifacts import create_artifact, artifact_sha256
+
+artifact = create_artifact(
+    artifact_id="radial-benchmark-01",
+    artifact_type="superatom.radial-eigensystem",
+    producer={"engine_id": "superatom-ti", "engine_version": "0.14.0"},
+    scientific_context={
+        "units": {"energy": "eV", "length": "nm"},
+        "basis": {
+            "ordering": "(a(r_1), b(r_1), a(r_2), b(r_2), ...)",
+            "components": ["a", "b"],
+        },
+        "normalization": {"convention": "discrete_sum_dr"},
+        "boundary_conditions": {
+            "inner": "regular_at_origin",
+            "outer": "hard_wall",
+        },
+    },
+    payload={
+        "radial_grid": [0.0, 0.5, 1.0],
+        "energies": [-0.1],
+        "states": [{
+            "component_a": [0.1, 0.2, 0.3],
+            "component_b": [0.3, 0.2, 0.1],
+        }],
+    },
+    provenance={"source_result_sha256": "<64-character lowercase SHA-256>"},
+)
+print(artifact_sha256(artifact))
+```
+
+The example is a schema illustration, not a published numerical result. Use the engine's actual units, basis ordering, normalization and boundary-condition conventions. Never copy the example conventions into a different solver without checking its method.
+
+## Scientific integrity and v1 limits
+
+1. **No implicit unit conversion.** Units are labels and semantic metadata, not conversion instructions. A conversion requires an explicit, tested transformation with source and target units.
+2. **No basis guessing.** Shape equality does not establish basis equivalence. Ordering and normalization must be declared.
+3. **No silent model coupling.** A QALC Hamiltonian, an overlap matrix and a Superatom radial eigensystem are distinct data types. An adapter must prove a mathematically meaningful mapping before one can consume another.
+4. **No claim beyond the evidence.** Validation reports record what was actually checked. A passed software check does not imply physical validation or experimental agreement.
+5. **JSON-first v1.** Matrix and state arrays are inline JSON. Large binary sidecars, chunked arrays, memory mapping and remote object stores are future work; they are not part of this schema version.
+6. **No converter API yet.** V1 establishes records and validators. It does not yet extract artifacts automatically from engine reports, convert between engine formats, or pass artifacts between dependent tasks.
+
+Schema evolution must be additive within a version. Breaking semantic changes require a new schema version and migration guidance.
