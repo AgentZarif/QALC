@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.0.0 development — typed scientific artifact contracts (unreleased)
+
+- Add the `qalc.scientific-artifact` v1 envelope, Python creation/validation API and stable SHA-256 fingerprint.
+- Define initial artifact families for Hamiltonian matrices (including explicit complex values), discrete eigensystems, spectra, observable series, Superatom radial eigensystems and validation reports.
+- Enforce scientific-context requirements for units, basis ordering, normalization and boundary conditions where applicable; validate matrix shape and declared Hermiticity, eigenvector dimensions, radial-grid monotonicity and radial-state dimensions.
+- Publish the Draft 2020-12 artifact schema and researcher-facing contract guide; include the module and schema in source/wheel distribution checks.
+- This is a typed-record and validation foundation only. Automatic engine-report extraction, artifact converters, binary sidecars and DAG-based artifact exchange remain future work.
+
 ## 3.0.0 development — reproducible multi-engine experiments (unreleased)
 
 - Add the versioned `qalc.experiment` schema, bounded concurrent runner and Cartesian JSON-Pointer parameter sweeps for independent QALC Core and Superatom tasks.
