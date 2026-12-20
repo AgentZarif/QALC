@@ -70,7 +70,7 @@ artifact = create_artifact(
 print(artifact_sha256(artifact))
 ```
 
-The v1 registry covers matrices, discrete eigensystems, spectra, observable series, Superatom radial eigensystems and validation reports. See [the artifact contract](docs/SCIENTIFIC_ARTIFACTS.md) and its [machine-readable JSON Schema](docs/schemas/qalc-scientific-artifact-v1.schema.json). This layer validates typed records; automatic extraction from engine reports, format conversion, binary sidecars and dependency-aware artifact passing are not implemented yet.
+The v1 registry covers matrices, discrete eigensystems, spectra, observable series, Superatom radial eigensystems and validation reports. Inspect a saved artifact with `qalc artifact validate --input artifact.json`; automation can use `POST /artifacts/validate`. See [the artifact contract](docs/SCIENTIFIC_ARTIFACTS.md) and its [machine-readable JSON Schema](docs/schemas/qalc-scientific-artifact-v1.schema.json). This layer validates typed records; automatic extraction from engine reports, format conversion, binary sidecars and dependency-aware artifact passing are not implemented yet.
 
 ## What is included
 
