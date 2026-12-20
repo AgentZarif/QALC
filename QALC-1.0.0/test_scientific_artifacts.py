@@ -299,6 +299,11 @@ class ScientificArtifactTests(unittest.TestCase):
         input_configuration = {
             "schema_version": 1,
             "study": {"title": "Synthetic extraction fixture"},
+            "calculations": [{
+                "id": "radial-states",
+                "operation": "fd_eigensystem",
+                "parameters": {"j": 0.5, "parity": 1, "radius": 1.5},
+            }],
         }
         canonical_input = json.dumps(
             input_configuration, sort_keys=True, separators=(",", ":"), allow_nan=False
