@@ -8,6 +8,7 @@ from .artifacts import (
     artifact_sha256,
     create_artifact,
     extract_superatom_radial_eigensystem,
+    extract_qalc_core_validation_report,
     validate_artifact,
 )
 from .registry import EngineError, get_engine_info, list_engines
@@ -23,6 +24,7 @@ __all__ = [
     "artifact_sha256",
     "create_artifact",
     "extract_superatom_radial_eigensystem",
+    "extract_qalc_core_validation_report",
     "get_engine_info",
     "list_engines",
     "run_engine",
