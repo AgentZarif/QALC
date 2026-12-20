@@ -260,18 +260,24 @@ class ArtifactStore:
         if path.is_symlink():
             raise ArtifactStoreError("artifact object path must not be a symlink")
         try:
-            value = json.loads(path.read_text(encoding="utf-8"))
+            raw = path.read_bytes()
+            value = json.loads(raw.decode("utf-8"))
         except (OSError, UnicodeError, json.JSONDecodeError) as exc:
             raise ArtifactStoreError(
                 f"could not read artifact object {expected_digest}: {exc}"
             ) from exc
         try:
             normalized = validate_artifact(value)
+            canonical_bytes = _canonical_json(normalized).encode("utf-8")
             actual_digest = artifact_sha256(normalized)
         except (TypeError, ValueError) as exc:
             raise ArtifactStoreError(
                 f"artifact object {expected_digest} failed validation: {exc}"
             ) from exc
+        if raw != canonical_bytes:
+            raise ArtifactStoreError(
+                f"artifact object {expected_digest} is not stored as canonical JSON"
+            )
         if actual_digest != expected_digest:
             raise ArtifactStoreError(
                 f"artifact object hash mismatch: expected {expected_digest}, got {actual_digest}"
@@ -350,16 +356,43 @@ class ArtifactStore:
                     "sha256": digest,
                     "reason": str(exc),
                 })
-        if self.objects_path.exists() and not self.objects_path.is_symlink():
-            for path in sorted(self.objects_path.glob("*.json")):
-                digest = path.stem
-                if digest not in indexed:
-                    issues.append({
-                        "kind": "orphan_object",
-                        "sha256": digest if _HASH.fullmatch(digest) else None,
-                        "file": path.name,
-                    })
-        invalid = any(issue["kind"] == "invalid_object" for issue in issues)
+        if self.objects_path.exists():
+            if not self.objects_path.is_dir():
+                issues.append({
+                    "kind": "invalid_store",
+                    "reason": "artifact store objects path is not a directory",
+                })
+            else:
+                for path in sorted(self.objects_path.iterdir()):
+                    if path.is_symlink():
+                        issues.append({
+                            "kind": "unsafe_object_entry",
+                            "file": path.name,
+                            "reason": "object-store entries must not be symlinks",
+                        })
+                        continue
+                    if path.is_file() and path.suffix == ".json":
+                        digest = path.stem
+                        if digest not in indexed:
+                            issues.append({
+                                "kind": "orphan_object",
+                                "sha256": digest if _HASH.fullmatch(digest) else None,
+                                "file": path.name,
+                            })
+                    else:
+                        issues.append({
+                            "kind": "unexpected_object_entry",
+                            "file": path.name,
+                        })
+        elif indexed:
+            issues.append({
+                "kind": "invalid_store",
+                "reason": "indexed artifacts exist but the objects directory is missing",
+            })
+        invalid = any(
+            issue["kind"] in {"invalid_object", "invalid_store", "unsafe_object_entry"}
+            for issue in issues
+        )
         return {
             "status": "corrupt" if invalid else ("attention_required" if issues else "valid"),
             "object_count": len(indexed),
