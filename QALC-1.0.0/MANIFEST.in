@@ -94,3 +94,7 @@ include qalc_engines/workflow.py examples/multi_engine_experiment.json
 include docs/QALC_3.0_RESEARCH_PLATFORM_ROADMAP.md
 
 recursive-include docs/schemas *.json
+
+# QALC 3.0 typed scientific artifact contracts
+include qalc_engines/artifacts.py test_scientific_artifacts.py docs/SCIENTIFIC_ARTIFACTS.md
+include docs/schemas/qalc-scientific-artifact-v1.schema.json
