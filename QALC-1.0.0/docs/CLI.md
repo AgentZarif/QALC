@@ -276,3 +276,10 @@ Extract a radial eigensystem from a saved Superatom engine result:
 The extractor only accepts a completed native fd_eigensystem calculation. It preserves the radial basis ordering, units, normalization convention, outer boundary label, model/sector information, source configuration hash and a fingerprint of the complete engine-run result. It does not turn radial spinors into a generic Hamiltonian.
 
 See the research-platform roadmap (QALC_3.0_RESEARCH_PLATFORM_ROADMAP.md) and the scientific artifact contract (SCIENTIFIC_ARTIFACTS.md) for the current capabilities and limits.
+A completed QALC Core run can also produce a scoped validation artifact:
+
+    qalc artifact extract-qalc-core-validation \
+      --input outputs/qalc-core-engine-run.json \
+      --output artifacts/core-validation.json
+
+This reports successful propagation and configured numerical-sentinel completion only. It does not certify physical correctness or convergence.
