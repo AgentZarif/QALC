@@ -182,6 +182,7 @@ jobs:
           /tmp/qalc-wheel-smoke/bin/qalc artifact --help
           /tmp/qalc-wheel-smoke/bin/qalc artifact validate --help
           /tmp/qalc-wheel-smoke/bin/qalc artifact extract-superatom-radial --help
+          /tmp/qalc-wheel-smoke/bin/qalc artifact extract-qalc-core-validation --help
           /tmp/qalc-wheel-smoke/bin/python - <<'PY'
           import qalc_bundle
           import qalc_cli
