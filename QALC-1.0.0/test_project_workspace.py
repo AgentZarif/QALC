@@ -391,6 +391,36 @@ class ProjectWorkspaceTests(unittest.TestCase):
                 (workspace.workflows_path / "workflow-lineage" / "result.json").exists()
             )
 
+    def test_project_rejects_analysis_input_specification_changed_after_execution(self):
+        with tempfile.TemporaryDirectory() as directory:
+            workspace = ProjectWorkspace.create(
+                Path(directory) / "project",
+                project_id="analysis-input-spec",
+                title="Analysis input specification",
+            )
+            result = completed_workflow("analysis-input-spec-dag")
+            analysis = next(task for task in result["tasks"] if task["kind"] == "analysis")
+            analysis["input"]["task_id"] = "unrelated-producer"
+            with self.assertRaisesRegex(ProjectError, "input specification does not match"):
+                workspace.add_workflow_result(result)
+            self.assertEqual(workspace.list_workflows(), [])
+            self.assertEqual(workspace.store.list(), [])
+
+    def test_project_rejects_analysis_tolerance_changed_after_execution(self):
+        with tempfile.TemporaryDirectory() as directory:
+            workspace = ProjectWorkspace.create(
+                Path(directory) / "project",
+                project_id="analysis-tolerance",
+                title="Analysis tolerance",
+            )
+            result = completed_workflow("analysis-tolerance-dag")
+            analysis = next(task for task in result["tasks"] if task["kind"] == "analysis")
+            analysis["validation"]["requested_tolerance"] = 1e-8
+            with self.assertRaisesRegex(ProjectError, "requested tolerance does not match"):
+                workspace.add_workflow_result(result)
+            self.assertEqual(workspace.list_workflows(), [])
+            self.assertEqual(workspace.store.list(), [])
+
     def test_workflow_project_rejects_engine_result_with_rehashed_but_wrong_config(self):
         with tempfile.TemporaryDirectory() as directory:
             workspace = ProjectWorkspace.create(
