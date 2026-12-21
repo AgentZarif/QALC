@@ -116,6 +116,28 @@ class ProjectWorkspaceTests(unittest.TestCase):
             self.assertEqual(audit["status"], "corrupt")
             self.assertEqual(audit["issues"][0]["kind"], "invalid_experiment")
 
+    def test_verify_cross_checks_index_counters_against_ingestion_report(self):
+        with tempfile.TemporaryDirectory() as directory:
+            workspace = ProjectWorkspace.create(
+                Path(directory) / "project",
+                project_id="counter-check",
+                title="Counter consistency check",
+            )
+            workspace.add_experiment_result(completed_result())
+            manifest_path = workspace.manifest_path
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["experiments"][0]["artifact_count"] = 0
+            manifest_path.write_text(
+                json.dumps(manifest, ensure_ascii=False, sort_keys=True, separators=(",", ":")),
+                encoding="utf-8",
+            )
+            audit = workspace.verify()
+            self.assertEqual(audit["status"], "corrupt")
+            self.assertIn(
+                "project artifact_count does not match the ingestion report",
+                audit["issues"][0]["reason"],
+            )
+
     def test_unindexed_experiment_file_requires_attention(self):
         with tempfile.TemporaryDirectory() as directory:
             workspace = ProjectWorkspace.create(
