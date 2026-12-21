@@ -159,6 +159,7 @@ jobs:
               "qalc_engines/artifacts.py",
               "qalc_engines/artifact_store.py",
               "qalc_engines/ingestion.py",
+              "qalc_engines/research_workflow.py",
               "qalc_engines/superatom_ti/__init__.py",
               "qalc_engines/superatom_ti/_exact.py",
               "qalc_engines/superatom_ti/api.py",
