@@ -71,7 +71,7 @@ class ProjectWorkspaceTests(unittest.TestCase):
             addition = workspace.add_experiment_result(result)
             self.assertEqual(addition["status"], "added")
             self.assertEqual(addition["experiment_id"], "project-smoke")
-            self.assertEqual(addition["artifact_count"], 1)
+            self.assertEqual(addition["artifact_count"], 5)
 
             entries = workspace.list_experiments()
             self.assertEqual(len(entries), 1)
@@ -81,13 +81,13 @@ class ProjectWorkspaceTests(unittest.TestCase):
             self.assertEqual(json.loads(saved_result.read_text(encoding="utf-8")), result)
             report = json.loads(saved_report.read_text(encoding="utf-8"))
             self.assertEqual(report["source_input_sha256"], result["provenance"]["input_sha256"])
-            self.assertEqual(report["summary"]["artifact_count"], 1)
+            self.assertEqual(report["summary"]["artifact_count"], 5)
             self.assertEqual(workspace.store.verify()["status"], "valid")
 
             audit = workspace.verify()
             self.assertEqual(audit["status"], "valid", audit)
             self.assertEqual(audit["verified_experiment_count"], 1)
-            self.assertEqual(audit["artifact_reference_count"], 1)
+            self.assertEqual(audit["artifact_reference_count"], 5)
 
     def test_same_process_concurrent_adds_serialize_duplicate_experiment_ids(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -224,7 +224,7 @@ class ProjectWorkspaceTests(unittest.TestCase):
             self.assertEqual(code, 0)
             run_report = json.loads(stdout.getvalue())
             self.assertEqual(run_report["execution_status"], "succeeded")
-            self.assertEqual(run_report["artifact_count"], 1)
+            self.assertEqual(run_report["artifact_count"], 5)
 
             stdout = io.StringIO()
             with contextlib.redirect_stdout(stdout):
