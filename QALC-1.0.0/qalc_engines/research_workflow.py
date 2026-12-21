@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 import hashlib
 import json
 import platform
+import re
 import time
 from typing import Any
 
@@ -57,12 +58,8 @@ def _object(value: Any, label: str) -> dict[str, Any]:
 
 
 def _identifier(value: Any, label: str) -> str:
-    if (
-        not isinstance(value, str)
-        or not value
-        or len(value) > 64
-        or not value[0].isalnum()
-        or any(not (char.isalnum() or char in "_.-") for char in value)
+    if not isinstance(value, str) or not re.fullmatch(
+        r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", value
     ):
         raise EngineError(f"{label} must be a valid 1–64 character identifier")
     return value
