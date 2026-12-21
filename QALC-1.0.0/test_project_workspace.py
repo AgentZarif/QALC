@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import io
 import json
 import tempfile
@@ -382,6 +383,41 @@ class ProjectWorkspaceTests(unittest.TestCase):
             self.assertFalse(
                 (workspace.workflows_path / "workflow-lineage" / "result.json").exists()
             )
+
+    def test_workflow_project_rejects_engine_result_with_rehashed_but_wrong_config(self):
+        with tempfile.TemporaryDirectory() as directory:
+            workspace = ProjectWorkspace.create(
+                Path(directory) / "project",
+                project_id="engine-config-provenance",
+                title="Engine config provenance",
+            )
+            result = completed_workflow("config-provenance-dag")
+            engine_task = next(
+                task for task in result["tasks"]
+                if task.get("kind") == "engine"
+            )
+            engine_result = engine_task["engine_result"]
+            normalized = engine_result["provenance"]["input_configuration"]
+            normalized["n_sites"] = 9
+            canonical_configuration = json.dumps(
+                normalized, ensure_ascii=False, sort_keys=True,
+                separators=(",", ":"), allow_nan=False,
+            ).encode("utf-8")
+            engine_result["provenance"]["configuration_sha256"] = hashlib.sha256(
+                canonical_configuration
+            ).hexdigest()
+            canonical_engine_result = json.dumps(
+                engine_result, ensure_ascii=False, sort_keys=True,
+                separators=(",", ":"), allow_nan=False,
+            ).encode("utf-8")
+            engine_task["engine_result_sha256"] = hashlib.sha256(
+                canonical_engine_result
+            ).hexdigest()
+
+            with self.assertRaisesRegex(ProjectError, "does not contain its declared input"):
+                workspace.add_workflow_result(result)
+            self.assertEqual(workspace.list_workflows(), [])
+            self.assertEqual(workspace.store.list(), [])
 
     def test_project_verify_detects_tampered_saved_workflow_result(self):
         with tempfile.TemporaryDirectory() as directory:
