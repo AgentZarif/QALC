@@ -581,6 +581,98 @@ class ScientificArtifactTests(unittest.TestCase):
             self.assertEqual(body["artifact"]["payload"]["status"], "passed")
             self.assertEqual(len(body["artifact_sha256"]), 64)
 
+    def test_qalc_core_extraction_and_diagonalization_api_end_to_end(self):
+        engine_result = run_engine(
+            "qalc-core",
+            {"model": "periodic_chain", "n_sites": 8, "steps": 3, "dt": 0.02},
+        )
+        with TestClient(app) as client:
+            wave = client.post(
+                "/artifacts/extract/qalc-core-wavefunction-state",
+                json=engine_result,
+            )
+            self.assertEqual(wave.status_code, 200, wave.text)
+            self.assertEqual(wave.json()["artifact"]["artifact_type"], "qalc.wavefunction-state")
+
+            hamiltonian = client.post(
+                "/artifacts/extract/qalc-core-hamiltonian",
+                json=engine_result,
+            )
+            self.assertEqual(hamiltonian.status_code, 200, hamiltonian.text)
+            matrix_artifact = hamiltonian.json()["artifact"]
+            self.assertEqual(matrix_artifact["artifact_type"], "qalc.hamiltonian.matrix")
+
+            diagonalized = client.post(
+                "/artifacts/analyze/diagonalize",
+                json={"hamiltonian_artifact": matrix_artifact},
+            )
+            self.assertEqual(diagonalized.status_code, 200, diagonalized.text)
+            self.assertEqual(
+                diagonalized.json()["spectrum"]["artifact_type"],
+                "qalc.spectrum",
+            )
+            self.assertEqual(
+                diagonalized.json()["eigensystem"]["artifact_type"],
+                "qalc.eigensystem",
+            )
+            self.assertEqual(len(diagonalized.json()["spectrum_sha256"]), 64)
+
+    def test_qalc_core_extractor_cli_commands_and_diagonalize(self):
+        engine_result = run_engine(
+            "qalc-core",
+            {"model": "periodic_chain", "n_sites": 8, "steps": 3, "dt": 0.02},
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            run_path = root / "core-run.json"
+            wave_path = root / "wavefunction.json"
+            matrix_path = root / "hamiltonian.json"
+            spectrum_path = root / "spectrum.json"
+            eigen_path = root / "eigensystem.json"
+            run_path.write_text(json.dumps(engine_result), encoding="utf-8")
+
+            stdout = io.StringIO()
+            with contextlib.redirect_stdout(stdout):
+                code = qalc_cli.main([
+                    "artifact", "extract-qalc-core-wavefunction",
+                    "--input", str(run_path), "--output", str(wave_path),
+                ])
+            self.assertEqual(code, 0)
+            self.assertEqual(
+                json.loads(wave_path.read_text(encoding="utf-8"))["artifact_type"],
+                "qalc.wavefunction-state",
+            )
+
+            stdout = io.StringIO()
+            with contextlib.redirect_stdout(stdout):
+                code = qalc_cli.main([
+                    "artifact", "extract-qalc-core-hamiltonian",
+                    "--input", str(run_path), "--output", str(matrix_path),
+                ])
+            self.assertEqual(code, 0)
+            self.assertEqual(
+                json.loads(matrix_path.read_text(encoding="utf-8"))["artifact_type"],
+                "qalc.hamiltonian.matrix",
+            )
+
+            stdout = io.StringIO()
+            with contextlib.redirect_stdout(stdout):
+                code = qalc_cli.main([
+                    "artifact", "diagonalize",
+                    "--input", str(matrix_path),
+                    "--spectrum-output", str(spectrum_path),
+                    "--eigensystem-output", str(eigen_path),
+                ])
+            self.assertEqual(code, 0)
+            self.assertEqual(
+                json.loads(spectrum_path.read_text(encoding="utf-8"))["artifact_type"],
+                "qalc.spectrum",
+            )
+            self.assertEqual(
+                json.loads(eigen_path.read_text(encoding="utf-8"))["artifact_type"],
+                "qalc.eigensystem",
+            )
+
     def test_cli_extracts_superatom_radial_artifact(self):
         engine_result = self._synthetic_superatom_engine_result()
         with tempfile.TemporaryDirectory() as directory:
