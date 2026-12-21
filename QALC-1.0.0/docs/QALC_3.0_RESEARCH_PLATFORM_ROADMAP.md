@@ -77,9 +77,9 @@ QALC must distinguish software correctness, numerical convergence, independent p
 
 ### E. Researcher workspace and ecosystem
 
-The stable foundation should be a Python API, CLI, local HTTP API, documented schemas and open examples. Later layers can add notebooks, a project workspace, visualization, shared experiment registries, remote execution and team collaboration.
+The stable foundation should be a Python API, CLI, local HTTP API, documented schemas and open examples. **A first local project workspace is now implemented in this branch:** `qalc project init/run/add-experiment/list/verify` stores canonical experiment results, ingestion reports and a content-addressed artifact store in one portable directory. The project manifest is versioned, and verification checks result/report hashes, artifact references, store integrity and unindexed project files.
 
-These user-facing layers must call the same orchestration and artifact APIs. A future graphical interface should not become a separate numerical implementation.
+This is a CLI/Python workspace foundation, not yet a graphical environment. Notebooks, visualization, shared registries, remote execution and team collaboration remain future work. These user-facing layers must call the same orchestration and artifact APIs; a future graphical interface should not become a separate numerical implementation.
 
 ## 4. System architecture
 
@@ -111,6 +111,7 @@ Physics engines should not import one another's private implementation details. 
 | Scoped QALC Core validation-report extraction | Implemented in branch; CI pending |
 | General QALC Core observable/eigensystem extraction and typed cross-engine artifact exchange | Not implemented |
 | Dependency-aware workflow DAG | Not implemented |
+| Portable local project workspace and CLI | Implemented in branch; dedicated CI run pending |
 | Basic Cartesian JSON-Pointer sweep expansion | Implemented in experiment schema v1; no aggregate/uncertainty manager yet |
 | Persistent run database, checkpoints and resume | Not implemented |
 | Remote/distributed execution | Not implemented |
@@ -153,7 +154,7 @@ The present experiment runner is synchronous and in-memory. It does not yet prov
 - [ ] Add multi-process transactional coordination and crash-recovery policy.
 - [ ] Introduce checksummed binary sidecars for large arrays rather than bloating JSON reports.
 
-**Current status:** the typed record/validation layer, two explicit native extractors and a local content-addressed JSON store are implemented on the integration branch. A first explicit experiment-to-store ingestion path is now implemented: it verifies the experiment manifest and per-task engine-result hashes, extracts only the currently supported QALC Core validation and Superatom radial-eigensystem objects, records unsupported operations/errors, and deduplicates the resulting artifacts in the local store. Cross-engine exchange/dataflow, scalable binary storage and multi-process coordination are not implemented. CI is pending for the ingestion commit series.
+**Current status:** the typed record/validation layer, two explicit native extractors, local content-addressed JSON store and experiment-to-store ingestion path are implemented on the integration branch. The full validation run for that layer passed all 15 CI jobs in [Actions run 50663487029](https://github.com/AgentZarif/QALC/actions/runs/50663487029). Subsequent project-workspace additions are in the current commit series and are awaiting their own CI result. Cross-engine exchange/dataflow, scalable binary storage and multi-process coordination are not implemented.
 
 **Gate:** every supported artifact round-trips with metadata intact; unsupported conversions fail loudly.
 
@@ -177,11 +178,16 @@ The present experiment runner is synchronous and in-memory. It does not yet prov
 
 ### Milestone 3.0-F — research-grade release and researcher experience
 
-- Complete an independent scientific-software audit and threat/resource review.
-- Publish API, schema, engine-author and experiment-author documentation.
-- Provide notebook/Python workflows, structured reports and publication-ready tabular exports.
-- Audit attribution, licenses, citations, supported platforms and failure messages.
-- Freeze schemas and migration policies for the 3.0 line.
+- [x] Add a portable local project manifest and `ProjectWorkspace` Python API.
+- [x] Add `qalc project init/run/add-experiment/list/verify` workflows over the existing experiment, ingestion and artifact-store contracts.
+- [x] Publish the project-manifest JSON Schema and document project integrity verification.
+- [ ] Complete an independent scientific-software audit and threat/resource review.
+- [ ] Publish final API, schema, engine-author and experiment-author documentation.
+- [ ] Provide notebooks, structured reports and publication-ready tabular exports.
+- [ ] Audit attribution, licenses, citations, supported platforms and failure messages.
+- [ ] Freeze schemas and migration policies for the 3.0 line.
+
+**Current status:** the local project workflow is implemented on the branch; its dedicated end-to-end test and wheel/source packaging checks are being validated in the next CI run. It remains a single-writer local format, not a team collaboration or hosted platform.
 
 **Gate:** the release candidate passes all automated tests, packaging checks, external reference tests, representative experiment reproductions and an explicit scientific-scope review.
 
