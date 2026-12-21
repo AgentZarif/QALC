@@ -7,6 +7,7 @@ import io
 import json
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import qalc_cli
@@ -87,6 +88,27 @@ class ProjectWorkspaceTests(unittest.TestCase):
             self.assertEqual(audit["status"], "valid", audit)
             self.assertEqual(audit["verified_experiment_count"], 1)
             self.assertEqual(audit["artifact_reference_count"], 1)
+
+    def test_same_process_concurrent_adds_serialize_duplicate_experiment_ids(self):
+        with tempfile.TemporaryDirectory() as directory:
+            workspace = ProjectWorkspace.create(
+                Path(directory) / "project",
+                project_id="thread-serialized",
+                title="Thread serialization",
+            )
+            result = completed_result()
+
+            def add_once():
+                try:
+                    return workspace.add_experiment_result(result)["status"]
+                except ProjectError:
+                    return "duplicate"
+
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                outcomes = list(pool.map(lambda _: add_once(), range(2)))
+            self.assertCountEqual(outcomes, ["added", "duplicate"])
+            self.assertEqual(len(workspace.list_experiments()), 1)
+            self.assertEqual(workspace.verify()["status"], "valid")
 
     def test_duplicate_experiment_id_is_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
