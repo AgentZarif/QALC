@@ -762,6 +762,45 @@ class ScientificArtifactTests(unittest.TestCase):
         self.assertAlmostEqual(artifact["payload"]["norm"], 1.0, places=10)
         self.assertEqual(len(artifact["provenance"]["source_result_sha256"]), 64)
 
+    def test_wavefunction_artifact_checks_norm_consistency_and_basis_dimension(self):
+        engine_result = run_engine(
+            "qalc-core",
+            {"model": "periodic_chain", "n_sites": 8, "steps": 2, "dt": 0.02},
+        )
+        artifact = extract_qalc_core_wavefunction_state(engine_result)
+        bad = copy.deepcopy(artifact)
+        bad["payload"]["norm"] = 0.5
+        with self.assertRaisesRegex(ArtifactValidationError, "does not match"):
+            validate_artifact(bad)
+        bad = copy.deepcopy(artifact)
+        bad["scientific_context"]["basis"]["dimension"] = 9
+        with self.assertRaisesRegex(ArtifactValidationError, "does not match basis dimension"):
+            validate_artifact(bad)
+
+    def test_hamiltonian_artifact_requires_explicit_basis_normalization(self):
+        bad = {
+            "schema": ARTIFACT_SCHEMA,
+            "schema_version": 1,
+            "artifact_id": "missing-basis-normalization",
+            "artifact_type": "qalc.hamiltonian.matrix",
+            "created_at_utc": "2026-12-20T00:00:00Z",
+            "producer": {"engine_id": "qalc-core"},
+            "scientific_context": {
+                "units": {"energy": "eV"},
+                "basis": {"ordering": "site-major"},
+            },
+            "payload": {
+                "representation": "dense-row-major",
+                "matrix_kind": "hamiltonian",
+                "shape": [2, 2],
+                "hermitian": True,
+                "values": [[1.0, 0.0], [0.0, 1.0]],
+            },
+            "provenance": {"source_result_sha256": SOURCE_HASH},
+        }
+        with self.assertRaisesRegex(ArtifactValidationError, "normalization"):
+            validate_artifact(bad)
+
     def test_qalc_core_wavefunction_extractor_rejects_unsupported_basis_and_tampered_input(self):
         unsupported = run_engine(
             "qalc-core",
