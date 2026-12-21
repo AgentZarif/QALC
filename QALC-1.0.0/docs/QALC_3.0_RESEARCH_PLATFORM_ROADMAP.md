@@ -177,11 +177,18 @@ The complete validation matrix passed **15/15 jobs** in [Actions run 50747933653
 
 ### Milestone 3.0-E — dependency-aware research workflows
 
-- Introduce a directed acyclic graph of tasks and typed artifact inputs/outputs.
-- Add explicit task dependencies on validated artifact references, beginning with analysis stages that consume a prior task's Hamiltonian artifact.
-- Validate compatibility before running downstream tasks.
-- Support resumable execution and safe caching based on canonical inputs and engine versions.
-- Make task dependencies, data transformations and unit conversions visible in the run graph.
+- [x] Publish a separate `qalc.workflow` v1 DAG manifest and `qalc.workflow-run-result` v1 result contract, preserving experiment v1 semantics.
+- [x] Validate task IDs, dependency references, duplicate dependencies and cycles before execution.
+- [x] Schedule independent ready nodes with bounded concurrency and preserve manifest order in reports.
+- [x] Add an explicit typed-artifact input from a producer task to a downstream analysis node.
+- [x] Support the first downstream operation: diagonalize a producer's validated, explicitly orthonormal QALC Core periodic-chain Hamiltonian into spectrum/eigenpair artifacts.
+- [x] Record dependency failures as downstream skips, and include artifact extraction skips/errors in workflow status.
+- [ ] Add a broader analysis-operation registry with explicit typed input/output contracts.
+- [ ] Add safely composable multi-stage analyses and a compatibility matrix for artifact inputs.
+- [ ] Support resumable execution, checkpointing and content-addressed task caching.
+- [ ] Make large-array sidecars and resource-aware scheduling available to graph nodes.
+
+**Current status:** a first task DAG is implemented on the integration branch. The example pipeline runs QALC Core, publishes a Hamiltonian artifact, and then schedules a dependent diagonalization node that consumes the exact artifact referenced by task ID and SHA-256. The scheduler runs independent ready nodes concurrently, checks dependency cycles before execution, and skips downstream work after dependency failure. It does not infer unit conversion or physical coupling. The current v1 DAG has one analysis operation and supports ordinary Hermitian Hamiltonians only; generalized eigenproblems, arbitrary engine-to-engine converters, chained analysis nodes, checkpoint/resume and distributed scheduling remain future work. The current DAG implementation is awaiting CI validation.
 
 **Gate:** a multi-stage workflow can be interrupted, resumed and independently audited without changing its scientific inputs.
 
