@@ -389,6 +389,17 @@ class ProjectWorkspace:
             "error_count": ingestion["summary"]["error_count"],
         }
 
+    def describe(self) -> dict[str, Any]:
+        """Return the project identity and experiment count without loading results."""
+        manifest = self._read_manifest()
+        return {
+            "schema": PROJECT_SCHEMA,
+            "schema_version": PROJECT_SCHEMA_VERSION,
+            "project": dict(manifest["project"]),
+            "experiment_count": len(manifest["experiments"]),
+            "root": str(self.root),
+        }
+
     def list_experiments(self) -> list[dict[str, Any]]:
         """Return project experiment entries without loading results or artifacts."""
         manifest = self._read_manifest()
