@@ -98,6 +98,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="write the ingestion report JSON; '-' writes to stdout",
     )
 
+    workflow = commands.add_parser("workflow", help="run a dependency-aware typed-artifact research workflow")
+    workflow_actions = workflow.add_subparsers(dest="workflow_action", required=True)
+    workflow_run = workflow_actions.add_parser("run", help="execute a task DAG and pass declared typed artifacts to analysis nodes")
+    workflow_run.add_argument("--config", type=Path, required=True, help="qalc.workflow v1 JSON manifest")
+    workflow_run.add_argument(
+        "--output", type=Path, default=Path("-"),
+        help="write the qalc.workflow-run-result JSON; '-' writes to stdout",
+    )
+
     project = commands.add_parser("project", help="manage a portable local QALC research project")
     project_actions = project.add_subparsers(dest="project_action", required=True)
 
@@ -647,6 +656,15 @@ def _artifact_store_verify_command(args: argparse.Namespace) -> int:
     result = ArtifactStore(args.store).verify()
     _write_json(result, Path("-"))
     return 0 if result["status"] in {"empty", "valid"} else 1
+
+
+def _workflow_run_command(args: argparse.Namespace) -> int:
+    """Execute a dependency-aware QALC research workflow."""
+    from qalc_engines import run_research_workflow
+
+    report = run_research_workflow(_load_request(args.config))
+    _write_json(report, args.output)
+    return 0 if report["status"] == "succeeded" else 1
 
 
 def _project_init_command(args: argparse.Namespace) -> int:
@@ -1653,6 +1671,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             parser.error("an experiment action is required")
         except Exception as exc:
             sys.stderr.write(f"QALC experiment error: {exc}\n")
+            return 2
+    if args.command == "workflow":
+        try:
+            if args.workflow_action == "run":
+                return _workflow_run_command(args)
+            parser.error("a workflow action is required")
+        except Exception as exc:
+            sys.stderr.write(f"QALC workflow error: {exc}\\n")
             return 2
     if args.command == "project":
         try:
