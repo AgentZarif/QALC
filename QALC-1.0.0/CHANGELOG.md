@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.0.0 development — portable local research-project workspace (unreleased)
+
+- Expose the local `ProjectWorkspace` API and versioned `qalc.research-project` v1 manifest.
+- Add `qalc project init/run/add-experiment/list/verify` to run experiments into a project, preserve original result records and ingestion reports, and reference content-addressed artifacts.
+- Verify project result/report hashes, ingestion provenance links, artifact references, object-store integrity and unindexed files.
+- Add a formal project-manifest JSON Schema and end-to-end tests for the Python and CLI workflows, including corruption and path-safety checks.
+- Keep the project workspace local and single-writer across processes; transactional locking, hosted collaboration and remote synchronization remain future work.
+
 ## 3.0.0 development — explicit experiment artifact ingestion (unreleased)
 
 - Add `ingest_experiment_artifacts` to verify a completed multi-engine experiment result and deposit supported typed artifacts into a local store.
