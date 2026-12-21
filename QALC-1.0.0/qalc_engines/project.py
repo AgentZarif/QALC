@@ -516,6 +516,10 @@ class ProjectWorkspace:
             title = workflow_id
         if any(item["workflow_id"] == workflow_id for item in data["workflows"]):
             raise ProjectError(f"workflow {workflow_id!r} is already part of this project")
+        result_relative = f"workflows/{workflow_id}/result.json"
+        result_path = self._safe_path(result_relative)
+        if result_path.exists():
+            raise ProjectError(f"workflow directory for {workflow_id!r} already contains a result")
 
         provenance = result_value.get("provenance")
         if not isinstance(provenance, Mapping):
@@ -548,6 +552,18 @@ class ProjectWorkspace:
             raise ProjectError("workflow result contains duplicate task IDs")
         if provenance.get("task_order") != task_ids:
             raise ProjectError("workflow task order does not match the preserved result records")
+        manifest_tasks = input_manifest.get("tasks")
+        if not isinstance(manifest_tasks, list):
+            raise ProjectError("workflow input manifest tasks must be an array")
+        manifest_ids = [
+            task.get("id") if isinstance(task, Mapping) else None
+            for task in manifest_tasks
+        ]
+        if manifest_ids != task_ids:
+            raise ProjectError("workflow result task IDs do not match the preserved input manifest")
+        manifest_task_index = {
+            task["id"]: task for task in manifest_tasks if isinstance(task, Mapping)
+        }
         dependencies = provenance.get("dependencies")
         if not isinstance(dependencies, Mapping):
             raise ProjectError("workflow provenance.dependencies must be an object")
@@ -555,8 +571,20 @@ class ProjectWorkspace:
             task["task_id"]: task.get("depends_on", [])
             for task in tasks
         }
-        if dict(dependencies) != expected_dependencies:
-            raise ProjectError("workflow dependency graph does not match its task records")
+        manifest_dependencies = {
+            task["id"]: task.get("depends_on", [])
+            for task in manifest_tasks
+        }
+        if dict(dependencies) != expected_dependencies or expected_dependencies != manifest_dependencies:
+            raise ProjectError("workflow dependency graph does not match its preserved input manifest")
+        for task in tasks:
+            manifest_task = manifest_task_index[task["task_id"]]
+            if task.get("kind") != manifest_task.get("kind"):
+                raise ProjectError(f"workflow task {task['task_id']!r} kind does not match its input")
+            if task.get("kind") == "engine" and task.get("engine_id") != manifest_task.get("engine"):
+                raise ProjectError(f"workflow task {task['task_id']!r} engine does not match its input")
+            if task.get("kind") == "analysis" and task.get("operation") != manifest_task.get("operation"):
+                raise ProjectError(f"workflow task {task['task_id']!r} operation does not match its input")
 
         succeeded = sum(task.get("status") == "succeeded" for task in tasks)
         failed = sum(task.get("status") == "failed" for task in tasks)
@@ -594,6 +622,7 @@ class ProjectWorkspace:
             raise ProjectError("workflow overall status does not match its task/artifact outcomes")
 
         task_artifacts: dict[str, dict[str, dict[str, str]]] = {}
+        artifacts_to_store: list[dict[str, Any]] = []
         artifact_refs: list[dict[str, str]] = []
         seen_hashes: set[str] = set()
         for task in tasks:
@@ -631,7 +660,7 @@ class ProjectWorkspace:
                 artifact_type = artifact.get("artifact_type")
                 if item.get("artifact_id") != artifact_id or item.get("artifact_type") != artifact_type:
                     raise ProjectError(f"workflow task {task_id!r} artifact identity metadata mismatch")
-                self.store.put(dict(artifact))
+                artifacts_to_store.append(dict(artifact))
                 task_artifacts[task_id][artifact_type] = {
                     "artifact_id": artifact_id,
                     "sha256": digest,
@@ -675,11 +704,11 @@ class ProjectWorkspace:
                 raise ProjectError(f"analysis task {task['task_id']!r} input artifact reference mismatch")
 
         result_sha256 = hashlib.sha256(result_bytes).hexdigest()
-        result_relative = f"workflows/{workflow_id}/result.json"
-        result_path = self._safe_path(result_relative)
-        if result_path.exists():
-            raise ProjectError(f"workflow directory for {workflow_id!r} already contains a result")
+        # Commit the workflow result first; if artifact storage then fails,
+        # verify() will identify the unindexed workflow record for recovery.
         _atomic_write(result_path, result_bytes)
+        for artifact in artifacts_to_store:
+            self.store.put(artifact)
 
         new_entry = {
             "workflow_id": workflow_id,
