@@ -107,9 +107,12 @@ def _validate_project_manifest(manifest: Any) -> dict[str, Any]:
     if not isinstance(manifest, Mapping):
         raise ProjectError("project manifest must be a JSON object")
     data = dict(manifest)
-    allowed = {"schema", "schema_version", "project", "layout", "experiments"}
-    if set(data) != allowed:
+    required = {"schema", "schema_version", "project", "layout", "experiments"}
+    allowed = required | {"workflows"}
+    if required - set(data) or set(data) - allowed:
         raise ProjectError("project manifest has missing or unsupported top-level fields")
+    # Additive v1 field: older projects without a workflow index remain readable.
+    data.setdefault("workflows", [])
     if data.get("schema") != PROJECT_SCHEMA:
         raise ProjectError(f"project schema must be {PROJECT_SCHEMA!r}")
     if data.get("schema_version") != PROJECT_SCHEMA_VERSION:
@@ -134,10 +137,12 @@ def _validate_project_manifest(manifest: Any) -> dict[str, Any]:
     _timestamp(project.get("updated_at_utc"), "project.updated_at_utc")
 
     layout = data.get("layout")
-    if not isinstance(layout, Mapping) or dict(layout) != {
+    legacy_layout = {
         "experiments_directory": "experiments",
         "artifact_store_directory": "artifacts",
-    }:
+    }
+    workflow_layout = {**legacy_layout, "workflows_directory": "workflows"}
+    if not isinstance(layout, Mapping) or dict(layout) not in (legacy_layout, workflow_layout):
         raise ProjectError("project layout does not match the supported v1 directory contract")
 
     experiments = data.get("experiments")
@@ -197,6 +202,68 @@ def _validate_project_manifest(manifest: Any) -> dict[str, Any]:
             for field in ("artifact_id", "artifact_type", "task_id", "engine_id"):
                 if not isinstance(ref.get(field), str) or not ref[field].strip():
                     raise ProjectError(f"artifact reference {field} must be a non-empty string")
+    workflows = data.get("workflows")
+    if not isinstance(workflows, list):
+        raise ProjectError("project.workflows must be an array")
+    workflow_ids: set[str] = set()
+    workflow_entry_fields = {
+        "workflow_id", "title", "status", "result_path", "result_sha256",
+        "input_sha256", "task_count", "succeeded_tasks", "failed_tasks",
+        "skipped_tasks", "artifact_skip_count", "artifact_error_count",
+        "artifact_refs", "added_at_utc",
+    }
+    artifact_ref_fields = {
+        "sha256", "artifact_id", "artifact_type", "task_id", "producer"
+    }
+    for index, value in enumerate(workflows):
+        if not isinstance(value, Mapping) or set(value) != workflow_entry_fields:
+            raise ProjectError(f"project.workflows[{index}] has missing or unsupported fields")
+        entry = dict(value)
+        workflow_id = entry.get("workflow_id")
+        if not isinstance(workflow_id, str) or not _PROJECT_ID.fullmatch(workflow_id):
+            raise ProjectError(f"project.workflows[{index}].workflow_id is invalid")
+        if workflow_id in workflow_ids:
+            raise ProjectError(f"project contains duplicate workflow ID {workflow_id!r}")
+        workflow_ids.add(workflow_id)
+        if not isinstance(entry.get("title"), str) or not entry["title"].strip():
+            raise ProjectError(f"project.workflows[{index}].title is invalid")
+        if entry.get("status") not in {"succeeded", "partial_failure", "failed"}:
+            raise ProjectError(f"project.workflows[{index}].status is unsupported")
+        expected_path = f"workflows/{workflow_id}/result.json"
+        if entry.get("result_path") != expected_path:
+            raise ProjectError(f"project.workflows[{index}].result_path is not canonical")
+        _digest(entry.get("result_sha256"), f"project.workflows[{index}].result_sha256")
+        _digest(entry.get("input_sha256"), f"project.workflows[{index}].input_sha256")
+        for field in (
+            "task_count", "succeeded_tasks", "failed_tasks", "skipped_tasks",
+            "artifact_skip_count", "artifact_error_count",
+        ):
+            number = entry.get(field)
+            if isinstance(number, bool) or not isinstance(number, int) or number < 0:
+                raise ProjectError(f"project.workflows[{index}].{field} must be a non-negative integer")
+        _timestamp(entry.get("added_at_utc"), f"project.workflows[{index}].added_at_utc")
+        refs = entry.get("artifact_refs")
+        if not isinstance(refs, list):
+            raise ProjectError(f"project.workflows[{index}].artifact_refs must be an array")
+        seen_workflow_hashes: set[str] = set()
+        for ref_index, ref_value in enumerate(refs):
+            if not isinstance(ref_value, Mapping) or set(ref_value) != artifact_ref_fields:
+                raise ProjectError(
+                    f"project.workflows[{index}].artifact_refs[{ref_index}] is invalid"
+                )
+            artifact_ref = dict(ref_value)
+            digest = _digest(artifact_ref.get("sha256"), "workflow artifact reference sha256")
+            if digest in seen_workflow_hashes:
+                raise ProjectError(
+                    f"project workflow contains duplicate artifact hash {digest}"
+                )
+            seen_workflow_hashes.add(digest)
+            for field in ("artifact_id", "artifact_type", "task_id", "producer"):
+                if not isinstance(artifact_ref.get(field), str) or not artifact_ref[field].strip():
+                    raise ProjectError(
+                        f"workflow artifact reference {field} must be a non-empty string"
+                    )
+
     return data
 
 
@@ -213,6 +280,7 @@ class ProjectWorkspace:
         self.root = Path(root).expanduser()
         self.manifest_path = self.root / self.manifest_name
         self.experiments_path = self.root / "experiments"
+        self.workflows_path = self.root / "workflows"
         self.artifacts_path = self.root / "artifacts"
         self.store = ArtifactStore(self.artifacts_path)
 
@@ -256,6 +324,7 @@ class ProjectWorkspace:
         try:
             workspace.root.mkdir(parents=True, exist_ok=True)
             workspace.experiments_path.mkdir(exist_ok=True)
+            workspace.workflows_path.mkdir(exist_ok=True)
             workspace.artifacts_path.mkdir(exist_ok=True)
         except OSError as exc:
             raise ProjectError(f"could not initialize project directory: {exc}") from exc
@@ -273,8 +342,10 @@ class ProjectWorkspace:
             "layout": {
                 "experiments_directory": "experiments",
                 "artifact_store_directory": "artifacts",
+                "workflows_directory": "workflows",
             },
             "experiments": [],
+            "workflows": [],
         }
         workspace._write_manifest(_validate_project_manifest(manifest))
         return workspace
