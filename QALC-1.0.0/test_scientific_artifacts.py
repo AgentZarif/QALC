@@ -863,6 +863,27 @@ class ScientificArtifactTests(unittest.TestCase):
             1e-10,
         )
 
+    def test_qalc_core_hamiltonian_reconstruction_cross_checks_report_metadata_and_state(self):
+        configuration = {
+            "model": "periodic_chain",
+            "n_sites": 8,
+            "hopping_eV": 0.25,
+            "onsite_eV": -0.05,
+            "lattice_spacing": 1.25,
+            "steps": 3,
+            "dt": 0.02,
+        }
+        engine_result = run_engine("qalc-core", configuration)
+        bad_metadata = copy.deepcopy(engine_result)
+        bad_metadata["native_result"]["report"]["model_metadata"]["hopping_eV"] = 0.5
+        with self.assertRaisesRegex(ArtifactValidationError, "does not match the preserved input"):
+            extract_qalc_core_hamiltonian_matrix(bad_metadata)
+
+        bad_state = copy.deepcopy(engine_result)
+        bad_state["native_result"]["report"]["final_state"]["energy"] += 0.1
+        with self.assertRaisesRegex(ArtifactValidationError, "does not match the reconstructed Hamiltonian"):
+            extract_qalc_core_hamiltonian_matrix(bad_state)
+
     def test_diagonalization_rejects_overlap_and_non_hermitian_inputs(self):
         overlap = create_artifact(
             artifact_id="overlap-not-hamiltonian",
