@@ -203,3 +203,22 @@ The abbreviated record above is illustrative only; the endpoint requires a compl
 Overlap matrices and generalized eigenproblems are rejected; the endpoint does not silently reduce `H c = E S c` to `H c = E c`. The periodic-chain basis mapping is not inferred for the Mackay-cluster or projected-surface models; those model-specific extractors remain future work.
 
 CLI equivalents are `qalc artifact extract-qalc-core-wavefunction`, `qalc artifact extract-qalc-core-hamiltonian` and `qalc artifact diagonalize`. The Python API is documented in [SCIENTIFIC_ARTIFACTS.md](SCIENTIFIC_ARTIFACTS.md).
+
+
+## `POST /workflows/run` — dependency-aware research workflow DAG (QALC 3.0 preview)
+
+Submit a `qalc.workflow` v1 manifest to run engine and analysis tasks through an explicit dependency graph:
+
+```bash
+curl -X POST http://127.0.0.1:8000/workflows/run \
+  -H "Content-Type: application/json" \
+  --data-binary @examples/periodic_chain_dag_workflow.json
+```
+
+The example runs a QALC Core periodic-chain engine task, obtains its typed `qalc.hamiltonian.matrix` artifact, then passes that exact artifact to a dependent `diagonalize_hermitian` analysis task. The analysis response is represented in the workflow report as typed `qalc.spectrum` and `qalc.eigensystem` artifacts. The input reference records the producer task, artifact ID/type and SHA-256. The diagonalizer requires an explicitly orthonormal basis and checks eigenpair and orthogonality residuals.
+
+The scheduler validates dependencies and rejects unknown task IDs, duplicate IDs and cycles before any engine executes. Independent ready tasks may run concurrently within the configured worker limit. A downstream task is skipped if one of its prerequisites fails; completed task records are returned in manifest order. Artifact-extraction skips/errors are reflected in the workflow status and execution summary.
+
+Workflow v1 supports engine tasks plus one analysis operation (`diagonalize_hermitian`) consuming a `qalc.hamiltonian.matrix`. It does not support arbitrary engine-to-engine data conversion, generalized eigenproblems with overlap matrices, chained analysis nodes, remote scheduling or checkpoint/resume. A task dependency expresses execution/data availability; it does not claim physical coupling between the QALC Core and Superatom models.
+
+The result contract is `qalc.workflow-run-result` v1. See `schemas/qalc-workflow-v1.schema.json` and `schemas/qalc-workflow-run-result-v1.schema.json`.
