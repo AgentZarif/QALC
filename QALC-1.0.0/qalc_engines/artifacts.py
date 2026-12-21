@@ -168,6 +168,15 @@ def _validate_matrix(context: dict[str, Any], payload: dict[str, Any]) -> None:
         raise ArtifactValidationError("matrix_kind must be 'hamiltonian' or 'overlap'")
     _unit(context, "energy" if kind == "hamiltonian" else "matrix", artifact_type)
     _basis_ordering(context, artifact_type)
+    if kind == "hamiltonian":
+        normalization = _object(
+            context.get("normalization"),
+            "Hamiltonian scientific_context.normalization",
+        )
+        _text(
+            normalization.get("convention"),
+            "Hamiltonian scientific_context.normalization.convention",
+        )
     shape = payload.get("shape")
     values = payload.get("values")
     if (
@@ -1133,6 +1142,7 @@ def extract_qalc_core_hamiltonian_matrix(
                 "lattice_spacing": lattice_spacing,
             },
             "boundary_conditions": {"spatial": "periodic ring"},
+            "normalization": {"convention": "orthonormal_site_basis"},
             "conventions": {
                 "hbar": 1,
                 "hopping_eV": hopping,
@@ -1196,11 +1206,10 @@ def diagonalize_hermitian_hamiltonian_artifact(
     basis = _object(context.get("basis"), "Hamiltonian scientific_context.basis")
     _text(basis.get("ordering"), "Hamiltonian basis ordering")
     convention = _text(
-        _object(context.get("normalization"), "Hamiltonian scientific_context.normalization").get("convention")
-        if "normalization" in context else "orthonormal_basis",
+        _object(context.get("normalization"), "Hamiltonian scientific_context.normalization").get("convention"),
         "Hamiltonian basis normalization convention",
     )
-    if convention not in {"orthonormal_basis", "euclidean_l2"}:
+    if convention not in {"orthonormal_basis", "orthonormal_site_basis", "euclidean_l2"}:
         raise ArtifactValidationError(
             "ordinary Hermitian diagonalization requires an explicitly orthonormal basis"
         )
