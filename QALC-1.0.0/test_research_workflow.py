@@ -68,7 +68,7 @@ class ResearchWorkflowValidationTests(unittest.TestCase):
 
     def test_unknown_dependency_is_rejected_before_engine_execution(self):
         request = periodic_chain_workflow()
-        request["tasks"][0]["depends_on"] = ["missing-task"]
+        request["tasks"][0]["depends_on"] = ["core-periodic-chain", "missing-task"]
         with self.assertRaisesRegex(EngineError, "unknown task"):
             run_research_workflow(request)
 
@@ -279,7 +279,7 @@ class ResearchWorkflowInterfaceTests(unittest.TestCase):
             report = json.loads(output_path.read_text(encoding="utf-8"))
             self.assertEqual(report["status"], "succeeded")
             self.assertEqual(report["schema"], "qalc.workflow-run-result")
-            self.assertEqual(json.loads(stdout.getvalue())["status"], "succeeded")
+            self.assertEqual(stdout.getvalue(), "")
 
     def test_published_workflow_schemas_match_python_contract(self):
         root = Path(__file__).resolve().parent / "docs" / "schemas"
