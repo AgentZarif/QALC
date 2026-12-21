@@ -22,6 +22,7 @@ ARTIFACT_TYPES = (
     "qalc.eigensystem",
     "qalc.spectrum",
     "qalc.observable-series",
+    "qalc.wavefunction-state",
     "superatom.radial-eigensystem",
     "qalc.validation-report",
 )
@@ -225,6 +226,60 @@ def _validate_eigensystem(context: dict[str, Any], payload: dict[str, Any]) -> N
         raise ArtifactValidationError("all eigenvectors must have the same basis dimension")
 
 
+def _validate_wavefunction_state(
+    context: dict[str, Any], payload: dict[str, Any]
+) -> None:
+    artifact_type = "qalc.wavefunction-state"
+    _only_keys(
+        payload,
+        {"time", "amplitudes", "norm", "energy_expectation", "energy_variance", "is_stable"},
+        {"time", "amplitudes", "norm", "energy_expectation", "energy_variance", "is_stable"},
+    )
+    _unit(context, "energy", artifact_type)
+    _unit(context, "time", artifact_type)
+    _unit(context, "amplitude", artifact_type)
+    _basis_ordering(context, artifact_type)
+    basis = _object(context.get("basis"), "scientific_context.basis")
+    dimension = basis.get("dimension")
+    if isinstance(dimension, bool) or not isinstance(dimension, int) or dimension < 1:
+        raise ArtifactValidationError(
+            "wavefunction scientific_context.basis.dimension must be a positive integer"
+        )
+    normalization = _object(
+        context.get("normalization"), "scientific_context.normalization"
+    )
+    _text(normalization.get("convention"), "scientific_context.normalization.convention")
+    tolerance = _number(
+        normalization.get("consistency_tolerance"),
+        "scientific_context.normalization.consistency_tolerance",
+    )
+    if tolerance < 0:
+        raise ArtifactValidationError("normalization consistency_tolerance must be non-negative")
+
+    amplitudes = _number_array(
+        payload.get("amplitudes"), "payload.amplitudes", allow_complex=True
+    )
+    if len(amplitudes) != dimension:
+        raise ArtifactValidationError(
+            "wavefunction amplitude count does not match basis dimension"
+        )
+    recorded_norm = _number(payload.get("norm"), "payload.norm")
+    if recorded_norm <= 0:
+        raise ArtifactValidationError("wavefunction norm must be positive")
+    calculated_norm = sum(abs(value) ** 2 for value in amplitudes)
+    if abs(calculated_norm - recorded_norm) > tolerance * max(1.0, abs(recorded_norm)):
+        raise ArtifactValidationError(
+            "wavefunction norm does not match the supplied complex amplitudes"
+        )
+    _number(payload.get("time"), "payload.time")
+    _number(payload.get("energy_expectation"), "payload.energy_expectation")
+    variance = _number(payload.get("energy_variance"), "payload.energy_variance")
+    if variance < 0:
+        raise ArtifactValidationError("wavefunction energy_variance must be non-negative")
+    if not isinstance(payload.get("is_stable"), bool):
+        raise ArtifactValidationError("payload.is_stable must be a boolean")
+
+
 def _validate_radial_eigensystem(
     context: dict[str, Any], payload: dict[str, Any]
 ) -> None:
@@ -394,6 +449,8 @@ def validate_artifact(artifact: Mapping[str, Any]) -> dict[str, Any]:
         _validate_spectrum(context, data)
     elif artifact_type == "qalc.observable-series":
         _validate_observable_series(context, data)
+    elif artifact_type == "qalc.wavefunction-state":
+        _validate_wavefunction_state(context, data)
     elif artifact_type == "superatom.radial-eigensystem":
         _validate_radial_eigensystem(context, data)
     elif artifact_type == "qalc.validation-report":
@@ -796,6 +853,433 @@ def extract_qalc_core_validation_report(
     )
 
 
+def _qalc_core_source_context(
+    engine_run_result: Mapping[str, Any],
+) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], str, str, str, str]:
+    """Validate the common QALC Core envelope and return its source records."""
+    envelope = _object(engine_run_result, "engine_run_result")
+    _canonical_json(envelope)
+    if envelope.get("schema") != "qalc.engine-run-result" or envelope.get("schema_version") != 1:
+        raise ArtifactValidationError(
+            "engine_run_result must use qalc.engine-run-result schema version 1"
+        )
+    engine = _object(envelope.get("engine"), "engine_run_result.engine")
+    if engine.get("id") != "qalc-core":
+        raise ArtifactValidationError("QALC Core extraction requires the qalc-core engine")
+    engine_version = _text(engine.get("version"), "engine_run_result.engine.version")
+    native = _object(envelope.get("native_result"), "engine_run_result.native_result")
+    if native.get("schema") != "qalc-core.simulation-result" or native.get("schema_version") != 1:
+        raise ArtifactValidationError(
+            "QALC Core extraction requires qalc-core.simulation-result schema version 1"
+        )
+    report = _object(native.get("report"), "engine_run_result.native_result.report")
+    if report.get("completed") is not True:
+        raise ArtifactValidationError("QALC Core extraction requires a completed simulation")
+    provenance = _object(envelope.get("provenance"), "engine_run_result.provenance")
+    source_config_sha256 = provenance.get("configuration_sha256")
+    if not isinstance(source_config_sha256, str) or not _SHA256.fullmatch(source_config_sha256):
+        raise ArtifactValidationError(
+            "QALC Core engine result must include its source configuration SHA-256"
+        )
+    input_configuration = _object(
+        provenance.get("input_configuration"),
+        "engine_run_result.provenance.input_configuration",
+    )
+    try:
+        canonical_input = json.dumps(
+            input_configuration, sort_keys=True, separators=(",", ":"), allow_nan=False
+        )
+    except (TypeError, ValueError) as exc:
+        raise ArtifactValidationError(
+            f"QALC Core input configuration is not strict JSON: {exc}"
+        ) from exc
+    calculated_config_sha256 = hashlib.sha256(
+        canonical_input.encode("utf-8")
+    ).hexdigest()
+    if calculated_config_sha256 != source_config_sha256:
+        raise ArtifactValidationError(
+            "QALC Core configuration fingerprint does not match its preserved input"
+        )
+    timestamp = _text(
+        provenance.get("executed_at_utc"),
+        "QALC Core engine result provenance.executed_at_utc",
+    )
+    source_result_sha256 = hashlib.sha256(
+        _canonical_json(envelope).encode("utf-8")
+    ).hexdigest()
+    return (
+        envelope, engine, report, engine_version, source_config_sha256,
+        source_result_sha256, timestamp,
+    )
+
+
+def extract_qalc_core_wavefunction_state(
+    engine_run_result: Mapping[str, Any],
+    *,
+    artifact_id: str | None = None,
+) -> dict[str, Any]:
+    """Extract the final QALC Core periodic-chain wavefunction without modification.
+
+    V1 deliberately supports only the periodic-chain site basis, whose ordering
+    is explicitly defined. Other geometries remain unsupported until their
+    canonical basis-to-geometry maps are part of the native report contract.
+    """
+    (
+        envelope, _engine, report, engine_version, source_config_sha256,
+        source_result_sha256, timestamp,
+    ) = _qalc_core_source_context(engine_run_result)
+    input_configuration = _object(
+        envelope["provenance"]["input_configuration"],
+        "engine_run_result.provenance.input_configuration",
+    )
+    if input_configuration.get("model") != "periodic_chain" or report.get("model") != "periodic_chain":
+        raise ArtifactValidationError(
+            "wavefunction extraction v1 supports only the periodic_chain model"
+        )
+    metadata = _object(report.get("model_metadata"), "native QALC Core report.model_metadata")
+    n_sites = input_configuration.get("n_sites")
+    if isinstance(n_sites, bool) or not isinstance(n_sites, int) or n_sites < 4:
+        raise ArtifactValidationError("periodic-chain input must preserve a valid n_sites value")
+    if metadata.get("n_sites") != n_sites:
+        raise ArtifactValidationError(
+            "periodic-chain model metadata site count does not match its preserved input"
+        )
+    state = _object(report.get("final_state"), "native QALC Core report.final_state")
+    amplitudes = _number_array(
+        state.get("psi"), "native QALC Core final_state.psi", allow_complex=True
+    )
+    if len(amplitudes) != n_sites:
+        raise ArtifactValidationError(
+            "QALC Core final-state vector length does not match periodic-chain site count"
+        )
+    dt = _number(input_configuration.get("dt"), "QALC Core input dt")
+    steps = input_configuration.get("steps")
+    if isinstance(steps, bool) or not isinstance(steps, int) or steps < 1 or dt <= 0:
+        raise ArtifactValidationError(
+            "QALC Core input must preserve a positive step count and time step"
+        )
+    expected_time = dt * steps
+    actual_time = _number(state.get("time"), "native QALC Core final_state.time")
+    if not math.isclose(actual_time, expected_time, rel_tol=1e-12, abs_tol=1e-14):
+        raise ArtifactValidationError(
+            "native final-state time does not match the requested periodic-chain propagation"
+        )
+    lattice_spacing = _number(
+        input_configuration.get("lattice_spacing"),
+        "QALC Core periodic-chain lattice_spacing",
+    )
+    if lattice_spacing <= 0:
+        raise ArtifactValidationError("periodic-chain lattice_spacing must be positive")
+    tolerance = _number(
+        input_configuration.get("norm_tolerance"),
+        "QALC Core input norm_tolerance",
+    )
+    if tolerance < 0:
+        raise ArtifactValidationError("QALC Core norm_tolerance must be non-negative")
+    if artifact_id is None:
+        artifact_id = f"qalc-core-{source_result_sha256[:20]}-wavefunction"
+
+    return create_artifact(
+        artifact_id=artifact_id,
+        artifact_type="qalc.wavefunction-state",
+        producer={"engine_id": "qalc-core", "engine_version": engine_version},
+        scientific_context={
+            "units": {
+                "energy": "eV",
+                "time": "eV^-1 (hbar=1)",
+                "amplitude": "dimensionless",
+                "position": "lattice units",
+            },
+            "basis": {
+                "model": "periodic_chain",
+                "dimension": n_sites,
+                "ordering": "one orbital per site; ascending periodic-chain site index 0..N-1",
+                "site_positions": [float(index) * lattice_spacing for index in range(n_sites)],
+                "lattice_spacing": lattice_spacing,
+            },
+            "normalization": {
+                "convention": "sum_i |psi_i|^2",
+                "consistency_tolerance": max(tolerance, 1e-12),
+            },
+            "boundary_conditions": {"spatial": "periodic ring"},
+            "conventions": {"hbar": 1},
+            "validation": {
+                "source_state_completed": True,
+                "note": "The vector is copied from the native final_state; no renormalization or phase fixing is performed.",
+            },
+        },
+        payload={
+            "time": actual_time,
+            "amplitudes": state["psi"],
+            "norm": _number(state.get("norm"), "native QALC Core final_state.norm"),
+            "energy_expectation": _number(
+                state.get("energy"), "native QALC Core final_state.energy"
+            ),
+            "energy_variance": _number(
+                state.get("energy_variance"),
+                "native QALC Core final_state.energy_variance",
+            ),
+            "is_stable": state.get("is_stable"),
+        },
+        provenance={
+            "source_config_sha256": source_config_sha256,
+            "source_result_sha256": source_result_sha256,
+            "notes": (
+                "Copied from the native completed QALC Core periodic-chain final state. "
+                "The native engine result remains the authoritative full execution report."
+            ),
+        },
+        created_at_utc=timestamp,
+    )
+
+
+def extract_qalc_core_hamiltonian_matrix(
+    engine_run_result: Mapping[str, Any],
+    *,
+    artifact_id: str | None = None,
+) -> dict[str, Any]:
+    """Reconstruct a periodic-chain Hamiltonian from the hash-verified run input.
+
+    The matrix is rebuilt with QALC Core's existing model constructor from the
+    exact normalized input preserved in the engine result. It is not claimed to
+    have been serialized by the native simulation report.
+    """
+    (
+        envelope, _engine, report, engine_version, source_config_sha256,
+        source_result_sha256, timestamp,
+    ) = _qalc_core_source_context(engine_run_result)
+    input_configuration = _object(
+        envelope["provenance"]["input_configuration"],
+        "engine_run_result.provenance.input_configuration",
+    )
+    if input_configuration.get("model") != "periodic_chain" or report.get("model") != "periodic_chain":
+        raise ArtifactValidationError(
+            "Hamiltonian extraction v1 supports only the periodic_chain model"
+        )
+    metadata = _object(report.get("model_metadata"), "native QALC Core report.model_metadata")
+    n_sites = input_configuration.get("n_sites")
+    if isinstance(n_sites, bool) or not isinstance(n_sites, int) or n_sites < 4:
+        raise ArtifactValidationError("periodic-chain input must preserve a valid n_sites value")
+    if metadata.get("n_sites") != n_sites:
+        raise ArtifactValidationError(
+            "periodic-chain model metadata site count does not match its preserved input"
+        )
+    try:
+        from main_api import SimulationRequest, _make_model
+        request = SimulationRequest.model_validate(input_configuration)
+        hamiltonian, _initial_state, _model_metadata, _topology = _make_model(request)
+        matrix = hamiltonian.toarray() if hasattr(hamiltonian, "toarray") else hamiltonian
+    except Exception as exc:
+        raise ArtifactValidationError(
+            f"QALC Core could not reconstruct the periodic-chain Hamiltonian: {exc}"
+        ) from exc
+    import numpy as np
+
+    matrix = np.asarray(matrix, dtype=np.complex128)
+    if matrix.shape != (n_sites, n_sites) or not bool(np.all(np.isfinite(matrix))):
+        raise ArtifactValidationError(
+            "reconstructed periodic-chain Hamiltonian has invalid shape or non-finite values"
+        )
+    hermitian_error = float(np.linalg.norm(matrix - matrix.conj().T, ord="fro"))
+    hermitian_tolerance = 1e-12
+    if not math.isfinite(hermitian_error) or hermitian_error > hermitian_tolerance:
+        raise ArtifactValidationError(
+            f"reconstructed periodic-chain Hamiltonian is not Hermitian: residual={hermitian_error:.6g}"
+        )
+    lattice_spacing = _number(
+        input_configuration.get("lattice_spacing"),
+        "QALC Core periodic-chain lattice_spacing",
+    )
+    if lattice_spacing <= 0:
+        raise ArtifactValidationError("periodic-chain lattice_spacing must be positive")
+    hopping = _number(input_configuration.get("hopping_eV"), "QALC Core hopping_eV")
+    onsite = _number(input_configuration.get("onsite_eV"), "QALC Core onsite_eV")
+    if artifact_id is None:
+        artifact_id = f"qalc-core-{source_result_sha256[:20]}-hamiltonian"
+
+    return create_artifact(
+        artifact_id=artifact_id,
+        artifact_type="qalc.hamiltonian.matrix",
+        producer={"engine_id": "qalc-core", "engine_version": engine_version},
+        scientific_context={
+            "units": {"energy": "eV"},
+            "basis": {
+                "model": "periodic_chain",
+                "dimension": n_sites,
+                "ordering": "one orbital per site; ascending periodic-chain site index 0..N-1",
+                "site_positions": [float(index) * lattice_spacing for index in range(n_sites)],
+                "lattice_spacing": lattice_spacing,
+            },
+            "boundary_conditions": {"spatial": "periodic ring"},
+            "conventions": {
+                "hbar": 1,
+                "hopping_eV": hopping,
+                "onsite_eV": onsite,
+                "construction": "QALC Core periodic_chain_system model builder",
+            },
+            "validation": {
+                "hermiticity_frobenius_residual": hermitian_error,
+                "hermiticity_tolerance": hermitian_tolerance,
+                "reconstruction": "rebuilt from the exact normalized, SHA-256-verified engine input",
+            },
+        },
+        payload={
+            "representation": "dense-row-major",
+            "matrix_kind": "hamiltonian",
+            "shape": [n_sites, n_sites],
+            "hermitian": True,
+            "hermitian_tolerance": hermitian_tolerance,
+            "values": [
+                [
+                    {"real": float(value.real), "imag": float(value.imag)}
+                    for value in row
+                ]
+                for row in matrix
+            ],
+        },
+        provenance={
+            "source_config_sha256": source_config_sha256,
+            "source_result_sha256": source_result_sha256,
+            "notes": (
+                "Reconstructed by the QALC Core periodic-chain model builder from the "
+                "hash-verified normalized input; the source run's native report is unchanged."
+            ),
+        },
+        created_at_utc=timestamp,
+    )
+
+
+def diagonalize_hermitian_hamiltonian_artifact(
+    hamiltonian_artifact: Mapping[str, Any],
+    *,
+    tolerance: float = 1e-10,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Diagonalize a validated Hermitian Hamiltonian artifact into spectrum/eigenpairs.
+
+    V1 supports an ordinary orthonormal-basis Hamiltonian only. Generalized
+    eigenproblems requiring an overlap matrix are rejected rather than silently
+    treated as ordinary eigenproblems.
+    """
+    import numpy as np
+
+    parent = validate_artifact(hamiltonian_artifact)
+    if parent["artifact_type"] != "qalc.hamiltonian.matrix":
+        raise ArtifactValidationError("diagonalization requires a qalc.hamiltonian.matrix artifact")
+    matrix_payload = parent["payload"]
+    if matrix_payload.get("matrix_kind") != "hamiltonian" or matrix_payload.get("hermitian") is not True:
+        raise ArtifactValidationError(
+            "diagonalization requires an explicitly Hermitian Hamiltonian matrix"
+        )
+    context = parent["scientific_context"]
+    basis = _object(context.get("basis"), "Hamiltonian scientific_context.basis")
+    _text(basis.get("ordering"), "Hamiltonian basis ordering")
+    convention = _text(
+        _object(context.get("normalization"), "Hamiltonian scientific_context.normalization").get("convention")
+        if "normalization" in context else "orthonormal_basis",
+        "Hamiltonian basis normalization convention",
+    )
+    if convention not in {"orthonormal_basis", "euclidean_l2"}:
+        raise ArtifactValidationError(
+            "ordinary Hermitian diagonalization requires an explicitly orthonormal basis"
+        )
+    threshold = _number(tolerance, "diagonalization tolerance")
+    if threshold <= 0:
+        raise ArtifactValidationError("diagonalization tolerance must be positive")
+    rows = matrix_payload["values"]
+    matrix = np.asarray([
+        [_complex(value, f"H[{i},{j}]") for j, value in enumerate(row)]
+        for i, row in enumerate(rows)
+    ], dtype=np.complex128)
+    try:
+        eigenvalues, eigenvectors = np.linalg.eigh(matrix)
+    except np.linalg.LinAlgError as exc:
+        raise ArtifactValidationError(f"Hermitian diagonalization failed: {exc}") from exc
+    residual = float(
+        np.linalg.norm(matrix @ eigenvectors - eigenvectors * eigenvalues[np.newaxis, :], ord="fro")
+        / max(float(np.linalg.norm(matrix, ord="fro")), 1.0)
+    )
+    orthogonality = float(
+        np.linalg.norm(eigenvectors.conj().T @ eigenvectors - np.eye(matrix.shape[0]), ord="fro")
+    )
+    if not math.isfinite(residual) or not math.isfinite(orthogonality):
+        raise ArtifactValidationError("diagonalization produced non-finite validation residuals")
+    if residual > threshold or orthogonality > threshold:
+        raise ArtifactValidationError(
+            "diagonalization residual exceeds requested tolerance "
+            f"(eigenpair={residual:.6g}, orthogonality={orthogonality:.6g}, tolerance={threshold:.6g})"
+        )
+
+    parent_hash = artifact_sha256(parent)
+    source_provenance = parent["provenance"]
+    provenance: dict[str, Any] = {
+        "parent_artifact_ids": [parent["artifact_id"]],
+        "notes": f"Derived from parent artifact SHA-256 {parent_hash}.",
+    }
+    for key in ("source_config_sha256", "source_result_sha256"):
+        if key in source_provenance:
+            provenance[key] = source_provenance[key]
+    producer = dict(parent["producer"])
+    inherited_context: dict[str, Any] = {
+        "units": dict(context["units"]),
+        "basis": dict(basis),
+        "normalization": {"convention": "euclidean_l2", "consistency_tolerance": threshold},
+        "boundary_conditions": dict(context.get("boundary_conditions", {})),
+        "conventions": {
+            **dict(context.get("conventions", {})),
+            "eigensolver": "numpy.linalg.eigh",
+            "eigenvector_layout": "one normalized state-major vector per eigenvalue",
+            "phase_convention": "raw NumPy LAPACK eigenvector gauge; phases and degenerate-subspace bases are not canonicalized",
+        },
+        "validation": {
+            "eigenpair_relative_frobenius_residual": residual,
+            "orthogonality_frobenius_residual": orthogonality,
+            "requested_tolerance": threshold,
+            "status": "passed",
+        },
+    }
+    eigensystem_id = f"qalc-eig-{parent_hash[:20]}-eigenpairs"
+    spectrum_id = f"qalc-eig-{parent_hash[:20]}-spectrum"
+    eigen_artifact = create_artifact(
+        artifact_id=eigensystem_id,
+        artifact_type="qalc.eigensystem",
+        producer=producer,
+        scientific_context=inherited_context,
+        payload={
+            "eigenvalues": [float(value) for value in eigenvalues],
+            "eigenvectors": [
+                [
+                    {"real": float(value.real), "imag": float(value.imag)}
+                    for value in eigenvectors[:, index]
+                ]
+                for index in range(eigenvectors.shape[1])
+            ],
+        },
+        provenance=provenance,
+        created_at_utc=parent["created_at_utc"],
+    )
+    spectrum_context = {
+        "units": dict(context["units"]),
+        "basis": dict(basis),
+        "conventions": {"eigensolver": "numpy.linalg.eigh"},
+        "validation": {
+            "eigenpair_relative_frobenius_residual": residual,
+            "orthogonality_frobenius_residual": orthogonality,
+            "requested_tolerance": threshold,
+            "status": "passed",
+        },
+    }
+    spectrum_artifact = create_artifact(
+        artifact_id=spectrum_id,
+        artifact_type="qalc.spectrum",
+        producer=producer,
+        scientific_context=spectrum_context,
+        payload={"energy_values": [float(value) for value in eigenvalues]},
+        provenance=provenance,
+        created_at_utc=parent["created_at_utc"],
+    )
+    return spectrum_artifact, eigen_artifact
+
+
 __all__ = [
     "ARTIFACT_SCHEMA",
     "ARTIFACT_SCHEMA_VERSION",
@@ -806,4 +1290,7 @@ __all__ = [
     "artifact_sha256",
     "extract_superatom_radial_eigensystem",
     "extract_qalc_core_validation_report",
+    "extract_qalc_core_wavefunction_state",
+    "extract_qalc_core_hamiltonian_matrix",
+    "diagonalize_hermitian_hamiltonian_artifact",
 ]
