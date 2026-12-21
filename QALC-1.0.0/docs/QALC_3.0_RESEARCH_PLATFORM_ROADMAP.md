@@ -109,10 +109,10 @@ Physics engines should not import one another's private implementation details. 
 | Typed artifact record and validation API (seven initial types) | Implemented and validated in run 50747933653 |
 | Explicit Superatom radial eigensystem extraction | Implemented; previously CI-validated |
 | Scoped QALC Core validation-report extraction | Implemented; previously CI-validated |
-| Periodic-chain QALC Core wavefunction and Hamiltonian artifacts | Implemented in current branch; CI pending |
-| Hermitian spectrum/eigenpair derivation with residual checks | Implemented in current branch; CI pending |
+| Periodic-chain QALC Core wavefunction and Hamiltonian artifacts | Implemented and validated in run 50750205856 |
+| Hermitian spectrum/eigenpair derivation with residual checks | Implemented and validated in run 50750205856 |
 | General QALC Core observable/eigensystem extraction and typed cross-engine artifact exchange | Not implemented |
-| Dependency-aware workflow DAG | Not implemented |
+| Dependency-aware typed-artifact workflow DAG (one analysis operation) | Implemented and validated in run 50750205856 |
 | Portable local project workspace and CLI | Implemented; full 15-job CI passed in run 50725490660 |
 | Basic Cartesian JSON-Pointer sweep expansion | Implemented in experiment schema v1; no aggregate/uncertainty manager yet |
 | Persistent run database, checkpoints and resume | Not implemented |
@@ -162,7 +162,7 @@ The present experiment runner is synchronous and in-memory. It does not yet prov
 
 **Current status:** the typed record/validation layer, Superatom radial extraction, QALC Core validation extraction, periodic-chain final-state extraction, hash-verified periodic-chain Hamiltonian reconstruction and residual-checked ordinary Hermitian diagonalization are implemented on the integration branch. Experiment ingestion stores the periodic-chain wavefunction, Hamiltonian, spectrum and eigenpairs alongside its validation record. Other QALC Core geometries remain explicitly unsupported for basis-dependent extraction. The content-addressed store, experiment ingestion and local project workspace remain local-first. Cross-engine exchange/dataflow, generalized eigenproblems with overlap matrices, scalable binary storage and multi-process coordination are not implemented.
 
-The complete validation matrix passed **15/15 jobs** in [Actions run 50747933653](https://github.com/AgentZarif/QALC/actions/runs/50747933653). The multi-engine/artifact/project suite passed 154 tests (1 optional skip), and the installed-wheel smoke test executed the new periodic-chain state/Hamiltonian/spectrum/eigenpair pipeline. All supported Python versions, minimum dependencies, Windows/macOS portability and configured external-provider checks passed.
+The complete 15-job validation matrix passed in [Actions run 50750205856](https://github.com/AgentZarif/QALC/actions/runs/50750205856). The multi-engine/artifact/project/DAG suite passed 171 tests (1 optional skip), and the installed wheel executed both periodic-chain extraction/diagonalization and the dependent DAG workflow. Packaging verified 377 source-distribution entries and 64 wheel entries; all supported Python versions, minimum dependencies, Windows/macOS portability and configured external-provider checks passed.
 
 **Gate:** every supported artifact round-trips with metadata intact; unsupported conversions fail loudly.
 
@@ -188,9 +188,9 @@ The complete validation matrix passed **15/15 jobs** in [Actions run 50747933653
 - [ ] Support resumable execution, checkpointing and content-addressed task caching.
 - [ ] Make large-array sidecars and resource-aware scheduling available to graph nodes.
 
-**Current status:** a first dependency-aware task DAG is implemented on the integration branch under a separate `qalc.workflow` v1 contract. The example pipeline runs QALC Core, publishes a Hamiltonian artifact, and schedules a dependent diagonalization node that consumes the exact artifact referenced by task ID and SHA-256. The scheduler runs independent ready nodes concurrently, checks dependency cycles before execution, preserves manifest order in reports, and skips downstream work after dependency failure. Artifact-extraction skips/errors affect the overall result status.
+**Current status:** the first dependency-aware task DAG is implemented and validated in [full CI run 50750205856](https://github.com/AgentZarif/QALC/actions/runs/50750205856). Its dedicated suite passed 171 tests (1 optional skip); the installed wheel ran the producer-to-analysis DAG and verified the typed Hamiltonian reference. The scheduler runs independent ready nodes concurrently, checks dependency cycles before execution, preserves manifest order in reports, and skips downstream work after dependency failure. Artifact-extraction skips/errors affect the overall result status.
 
-The first DAG implementation is wired through Python, CLI and local API, with formal input/result schemas and an installed-wheel smoke test. It supports one analysis operation and ordinary Hermitian Hamiltonians in explicitly orthonormal bases only. Generalized eigenproblems, arbitrary engine-to-engine converters, chained analysis nodes, checkpoint/resume and distributed scheduling remain future work. This DAG series is awaiting its first CI validation.
+The current DAG supports one analysis operation and ordinary Hermitian Hamiltonians in explicitly orthonormal bases only. Generalized eigenproblems, arbitrary engine-to-engine converters, chained analysis nodes, checkpoint/resume and distributed scheduling remain future work.
 
 **Gate:** a multi-stage workflow can be interrupted, resumed and independently audited without changing its scientific inputs.
 
