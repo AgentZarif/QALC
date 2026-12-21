@@ -38,37 +38,18 @@ def sha256(value):
 
 
 def core_engine_result():
-    input_configuration = {
-        "model": "periodic_chain",
-        "n_sites": 8,
-        "steps": 3,
-        "dt": 0.02,
-        "norm_tolerance": 1e-10,
-        "relative_energy_tolerance": 1e-8,
-    }
-    config_hash = sha256(input_configuration)
-    return {
-        "schema": "qalc.engine-run-result",
-        "schema_version": 1,
-        "engine": {"id": "qalc-core", "name": "QALC Core", "version": "2.0.0"},
-        "native_result": {
-            "schema": "qalc-core.simulation-result",
-            "schema_version": 1,
-            "report": {
-                "completed": True,
-                "steps_requested": 3,
-                "dt": 0.02,
-                "total_time": 0.06,
-                "max_residuals": {"norm": 1e-14, "energy": 1e-15},
-            },
-        },
-        "provenance": {
-            "configuration_sha256": config_hash,
-            "executed_at_utc": "2026-12-20T00:00:00+00:00",
-            "input_configuration": input_configuration,
-        },
-    }
+    """Use an actual QALC Core run so its native state and metadata are complete."""
+    from qalc_engines import run_engine
 
+    return run_engine(
+        "qalc-core",
+        {
+            "model": "periodic_chain",
+            "n_sites": 8,
+            "steps": 3,
+            "dt": 0.02,
+        },
+    )
 
 def superatom_engine_result(*, include_unsupported=True):
     input_configuration = {
@@ -229,17 +210,24 @@ class ExperimentArtifactIngestionTests(unittest.TestCase):
             self.assertEqual(report["schema_version"], 1)
             self.assertEqual(report["status"], "partial")
             self.assertEqual(report["summary"]["task_count"], 2)
-            self.assertEqual(report["summary"]["artifact_count"], 2)
+            self.assertEqual(report["summary"]["artifact_count"], 6)
             self.assertEqual(report["summary"]["skipped_count"], 1)
             self.assertEqual(report["summary"]["error_count"], 0)
-            self.assertEqual(len(store.list()), 2)
+            self.assertEqual(len(store.list()), 6)
             self.assertEqual(store.verify()["status"], "valid")
             self.assertEqual(source, snapshot)
 
             artifact_types = {entry["artifact_type"] for entry in report["artifacts"]}
             self.assertEqual(
                 artifact_types,
-                {"qalc.validation-report", "superatom.radial-eigensystem"},
+                {
+                    "qalc.validation-report",
+                    "qalc.wavefunction-state",
+                    "qalc.hamiltonian.matrix",
+                    "qalc.spectrum",
+                    "qalc.eigensystem",
+                    "superatom.radial-eigensystem",
+                },
             )
             superatom_task = next(
                 task for task in report["tasks"] if task["engine_id"] == "superatom-ti"
@@ -257,7 +245,7 @@ class ExperimentArtifactIngestionTests(unittest.TestCase):
             first = ingest_experiment_artifacts(source, store)
             second = ingest_experiment_artifacts(source, store)
             self.assertEqual(first["source_experiment_sha256"], second["source_experiment_sha256"])
-            self.assertEqual(len(store.list()), 2)
+            self.assertEqual(len(store.list()), 6)
             self.assertTrue(all(item["deduplicated"] for item in second["artifacts"]))
             self.assertEqual(store.verify()["status"], "valid")
 
@@ -280,8 +268,8 @@ class ExperimentArtifactIngestionTests(unittest.TestCase):
             self.assertEqual(code, 0)
             report = json.loads(output_path.read_text(encoding="utf-8"))
             self.assertEqual(report["status"], "ingested")
-            self.assertEqual(report["summary"]["artifact_count"], 2)
-            self.assertEqual(len(ArtifactStore(store_path).list()), 2)
+            self.assertEqual(report["summary"]["artifact_count"], 6)
+            self.assertEqual(len(ArtifactStore(store_path).list()), 6)
 
     def test_tampered_experiment_manifest_is_rejected_before_storage(self):
         source = experiment_result()
@@ -428,11 +416,18 @@ class ExperimentArtifactIngestionTests(unittest.TestCase):
             store = ArtifactStore(directory)
             report = ingest_experiment_artifacts(result, store)
             self.assertEqual(report["status"], "ingested")
-            self.assertEqual(report["summary"]["artifact_count"], 2)
+            self.assertEqual(report["summary"]["artifact_count"], 6)
             self.assertEqual(store.verify()["status"], "valid")
             self.assertEqual(
                 {entry["artifact_type"] for entry in report["artifacts"]},
-                {"qalc.validation-report", "superatom.radial-eigensystem"},
+                {
+                    "qalc.validation-report",
+                    "qalc.wavefunction-state",
+                    "qalc.hamiltonian.matrix",
+                    "qalc.spectrum",
+                    "qalc.eigensystem",
+                    "superatom.radial-eigensystem",
+                },
             )
 
 
