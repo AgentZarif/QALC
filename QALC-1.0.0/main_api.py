@@ -443,4 +443,86 @@ def extract_qalc_core_validation_artifact(engine_run_result: dict[str, Any]) -> 
     }
 
 
-__all__ = ["SimulationRequest", "app", "health", "simulate", "engine_catalog", "engine_details", "execute_engine_request", "execute_experiment_request", "validate_scientific_artifact", "extract_superatom_radial_artifact", "extract_qalc_core_validation_artifact"]
+@app.post("/artifacts/extract/qalc-core-wavefunction-state")
+def extract_qalc_core_wavefunction_artifact(engine_run_result: dict[str, Any]) -> dict[str, Any]:
+    """Extract the final periodic-chain wavefunction from a QALC Core result."""
+    from qalc_engines import (
+        ArtifactValidationError,
+        artifact_sha256,
+        extract_qalc_core_wavefunction_state,
+    )
+
+    try:
+        artifact = extract_qalc_core_wavefunction_state(engine_run_result)
+    except ArtifactValidationError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "artifact_extraction_failed", "reason": str(exc)},
+        ) from exc
+    return {"artifact": artifact, "artifact_sha256": artifact_sha256(artifact)}
+
+
+@app.post("/artifacts/extract/qalc-core-hamiltonian")
+def extract_qalc_core_hamiltonian_artifact(engine_run_result: dict[str, Any]) -> dict[str, Any]:
+    """Rebuild the periodic-chain Hamiltonian from the hashed QALC Core input."""
+    from qalc_engines import (
+        ArtifactValidationError,
+        artifact_sha256,
+        extract_qalc_core_hamiltonian_matrix,
+    )
+
+    try:
+        artifact = extract_qalc_core_hamiltonian_matrix(engine_run_result)
+    except ArtifactValidationError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "artifact_extraction_failed", "reason": str(exc)},
+        ) from exc
+    return {"artifact": artifact, "artifact_sha256": artifact_sha256(artifact)}
+
+
+@app.post("/artifacts/analyze/diagonalize")
+def diagonalize_hamiltonian_artifact(configuration: dict[str, Any]) -> dict[str, Any]:
+    """Produce a validated spectrum and eigensystem from a Hermitian H artifact."""
+    from qalc_engines import (
+        ArtifactValidationError,
+        artifact_sha256,
+        diagonalize_hermitian_hamiltonian_artifact,
+    )
+
+    unknown = sorted(set(configuration) - {"hamiltonian_artifact", "tolerance"})
+    if unknown:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "artifact_analysis_failed",
+                "reason": f"unsupported request fields: {', '.join(unknown)}",
+            },
+        )
+    if "hamiltonian_artifact" not in configuration:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "artifact_analysis_failed",
+                "reason": "hamiltonian_artifact is required",
+            },
+        )
+    try:
+        spectrum, eigensystem = diagonalize_hermitian_hamiltonian_artifact(
+            configuration["hamiltonian_artifact"],
+            tolerance=configuration.get("tolerance", 1e-10),
+        )
+    except ArtifactValidationError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "artifact_analysis_failed", "reason": str(exc)},
+        ) from exc
+    return {
+        "spectrum": spectrum,
+        "spectrum_sha256": artifact_sha256(spectrum),
+        "eigensystem": eigensystem,
+        "eigensystem_sha256": artifact_sha256(eigensystem),
+    }
+
+
+__all__ = ["SimulationRequest", "app", "health", "simulate", "engine_catalog", "engine_details", "execute_engine_request", "execute_experiment_request", "validate_scientific_artifact", "extract_superatom_radial_artifact", "extract_qalc_core_validation_artifact", "extract_qalc_core_wavefunction_artifact", "extract_qalc_core_hamiltonian_artifact", "diagonalize_hamiltonian_artifact"]
