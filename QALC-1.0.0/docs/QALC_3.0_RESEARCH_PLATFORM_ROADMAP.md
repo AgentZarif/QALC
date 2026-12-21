@@ -111,7 +111,7 @@ Physics engines should not import one another's private implementation details. 
 | Scoped QALC Core validation-report extraction | Implemented in branch; CI pending |
 | General QALC Core observable/eigensystem extraction and typed cross-engine artifact exchange | Not implemented |
 | Dependency-aware workflow DAG | Not implemented |
-| Portable local project workspace and CLI | Implemented in branch; dedicated CI run pending |
+| Portable local project workspace and CLI | Implemented; full 15-job CI passed in run 50725490660 |
 | Basic Cartesian JSON-Pointer sweep expansion | Implemented in experiment schema v1; no aggregate/uncertainty manager yet |
 | Persistent run database, checkpoints and resume | Not implemented |
 | Remote/distributed execution | Not implemented |
@@ -187,7 +187,7 @@ The present experiment runner is synchronous and in-memory. It does not yet prov
 - [ ] Audit attribution, licenses, citations, supported platforms and failure messages.
 - [ ] Freeze schemas and migration policies for the 3.0 line.
 
-**Current status:** the local project workflow is implemented on the branch; its dedicated end-to-end test and wheel/source packaging checks are being validated in the next CI run. It remains a single-writer local format, not a team collaboration or hosted platform.
+**Current status:** the local project workflow, concurrency guards, end-to-end tests and wheel/source packaging checks passed in [full CI run 50725490660](https://github.com/AgentZarif/QALC/actions/runs/50725490660), alongside the complete 15-job validation matrix. It remains a single-writer local format across processes, not a team collaboration or hosted platform.
 
 **Gate:** the release candidate passes all automated tests, packaging checks, external reference tests, representative experiment reproductions and an explicit scientific-scope review.
 
