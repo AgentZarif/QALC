@@ -127,6 +127,26 @@ Sweep expansion produces stable task IDs (`<task-id>-0001`, etc.) and records ea
 
 This is experimental QALC 3.0 development on `qalc-3.0.0/superatom-integration`, not a released feature. See the [product vision and technical roadmap](QALC_3.0_RESEARCH_PLATFORM_ROADMAP.md) and [architecture/release gates](QALC_3.0_SUPERATOM_INTEGRATION.md).
 
+## Dependency-aware research workflows (QALC 3.0 development)
+
+Run the first version of the workflow DAG:
+
+```bash
+qalc workflow run \
+  --config examples/periodic_chain_dag_workflow.json \
+  --output outputs/periodic-chain-dag.json
+```
+
+The manifest contains:
+- An engine task that runs QALC Core's periodic-chain model.
+- A dependent analysis task that requests the producer's `qalc.hamiltonian.matrix` artifact and runs `diagonalize_hermitian`.
+
+The scheduler validates task identifiers, dependency references and cycles before executing any engine. Independent ready tasks may run concurrently; a dependent task is launched only after every dependency succeeds. Output task records remain in manifest order and include producer/consumer references, SHA-256 identities and numerical residual checks. A downstream task is marked skipped when a dependency fails. Artifact extraction skips and errors are included in the overall workflow status.
+
+Workflow v1 deliberately supports only the Hermitian diagonalization analysis node consuming an explicitly orthonormal QALC Core periodic-chain Hamiltonian. It rejects unsupported artifact types, generalized eigenproblems and implicit unit/basis conversions. Engine tasks may publish supported artifacts; non-periodic QALC Core geometries do not publish guessed Hamiltonian mappings. This DAG contract is separate from `qalc.experiment` v1, whose tasks remain independent.
+
+The local API exposes the same runner as `POST /workflows/run`. Machine-readable contracts are in `docs/schemas/qalc-workflow-v1.schema.json` and `docs/schemas/qalc-workflow-run-result-v1.schema.json`.
+
 ## Portable local research projects (QALC 3.0 development)
 
 Create a project directory and run an experiment directly into it:
