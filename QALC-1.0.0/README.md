@@ -102,6 +102,20 @@ qalc artifact diagonalize --input artifacts/H.json --spectrum-output artifacts/s
 
 The diagonalization path checks the eigenpair and orthogonality residuals and rejects overlap matrices/generalized eigenproblems. These extractors intentionally support `periodic_chain` only until the cluster and projected-surface basis orderings are fully documented and tested. Experiment ingestion now stores all five supported QALC Core artifacts (validation report, final state, Hamiltonian, spectrum and eigensystem) alongside Superatom radial artifacts where available.
 
+### Dependency-aware typed-artifact workflows (QALC 3.0-E development)
+
+A separate `qalc.workflow` v1 manifest supports an initial directed acyclic workflow: an engine task publishes validated artifacts, and a downstream analysis task consumes a declared artifact reference only after its producer succeeds.
+
+```bash
+qalc workflow run \
+  --config examples/periodic_chain_dag_workflow.json \
+  --output outputs/periodic-chain-dag.json
+```
+
+The example runs QALC Core, extracts its explicitly reconstructed periodic-chain Hamiltonian, then executes a dependent `diagonalize_hermitian` analysis node to produce spectrum and eigensystem artifacts. Ready tasks execute concurrently within bounded worker limits; dependent tasks are skipped when their prerequisites fail. The workflow result records task dependencies, the source artifact ID/hash, output artifacts, residual checks and manifest provenance.
+
+The first DAG release supports one downstream analysis operation and one declared input type: `qalc.hamiltonian.matrix`. It does not yet support arbitrary engine-to-engine conversion, generalized eigenproblems, chained analysis nodes, checkpoint/resume or distributed scheduling. The original `qalc.experiment` v1 contract remains unchanged for independent experiments. See [the dependency-aware workflow schema](docs/schemas/qalc-workflow-v1.schema.json) and [result schema](docs/schemas/qalc-workflow-run-result-v1.schema.json).
+
 ## What is included
 
 - `qalc_core.py`, `symbolic_verifier.py` — immutable state snapshots, solver interface, SymPy residual verification, orchestrator, and fail-fast sentinels.
