@@ -728,6 +728,11 @@ class ProjectWorkspace:
         }
         data["workflows"].append(new_entry)
         data["workflows"].sort(key=lambda item: item["workflow_id"])
+        data["layout"] = {
+            "experiments_directory": "experiments",
+            "artifact_store_directory": "artifacts",
+            "workflows_directory": "workflows",
+        }
         data["project"]["updated_at_utc"] = _utc_now()
         self._write_manifest(data)
         return {
@@ -906,12 +911,39 @@ class ProjectWorkspace:
                     raise ProjectError("workflow result contains duplicate task IDs")
                 if provenance.get("task_order") != task_ids:
                     raise ProjectError("workflow task order does not match its result records")
+                manifest_tasks = input_manifest.get("tasks")
+                if not isinstance(manifest_tasks, list):
+                    raise ProjectError("workflow input manifest tasks must be an array")
+                manifest_ids = [
+                    task.get("id") if isinstance(task, Mapping) else None
+                    for task in manifest_tasks
+                ]
+                if manifest_ids != task_ids:
+                    raise ProjectError("workflow result task IDs do not match its preserved input")
                 expected_dependencies = {
                     task["task_id"]: task.get("depends_on", [])
                     for task in tasks
                 }
-                if provenance.get("dependencies") != expected_dependencies:
-                    raise ProjectError("workflow dependency graph does not match its task records")
+                manifest_dependencies = {
+                    task["id"]: task.get("depends_on", [])
+                    for task in manifest_tasks if isinstance(task, Mapping)
+                }
+                if (
+                    provenance.get("dependencies") != expected_dependencies
+                    or expected_dependencies != manifest_dependencies
+                ):
+                    raise ProjectError("workflow dependency graph does not match its preserved input")
+                manifest_task_index = {
+                    task["id"]: task for task in manifest_tasks if isinstance(task, Mapping)
+                }
+                for task in tasks:
+                    manifest_task = manifest_task_index[task["task_id"]]
+                    if task.get("kind") != manifest_task.get("kind"):
+                        raise ProjectError(f"workflow task {task['task_id']!r} kind does not match its input")
+                    if task.get("kind") == "engine" and task.get("engine_id") != manifest_task.get("engine"):
+                        raise ProjectError(f"workflow task {task['task_id']!r} engine does not match its input")
+                    if task.get("kind") == "analysis" and task.get("operation") != manifest_task.get("operation"):
+                        raise ProjectError(f"workflow task {task['task_id']!r} operation does not match its input")
 
                 succeeded = sum(task.get("status") == "succeeded" for task in tasks)
                 failed = sum(task.get("status") == "failed" for task in tasks)
