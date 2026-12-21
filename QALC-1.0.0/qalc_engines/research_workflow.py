@@ -490,8 +490,11 @@ def run_research_workflow(request: Mapping[str, Any]) -> dict[str, Any]:
     succeeded = sum(item["status"] == "succeeded" for item in ordered)
     failed = sum(item["status"] == "failed" for item in ordered)
     skipped_count = sum(item["status"] == "skipped" for item in ordered)
+    artifact_skip_count = sum(len(item.get("skipped", [])) for item in ordered)
+    artifact_error_count = sum(len(item.get("artifact_errors", [])) for item in ordered)
     status = (
-        "succeeded" if failed == 0 and skipped_count == 0
+        "succeeded"
+        if failed == 0 and skipped_count == 0 and artifact_skip_count == 0 and artifact_error_count == 0
         else ("partial_failure" if succeeded else "failed")
     )
     return json.loads(_canonical_json({
@@ -507,6 +510,8 @@ def run_research_workflow(request: Mapping[str, Any]) -> dict[str, Any]:
             "succeeded_tasks": succeeded,
             "failed_tasks": failed,
             "skipped_tasks": skipped_count,
+            "artifact_skipped_count": artifact_skip_count,
+            "artifact_error_count": artifact_error_count,
             "started_at_utc": started_at,
             "finished_at_utc": _utc_now(),
             "duration_seconds": round(time.perf_counter() - workflow_clock, 6),
