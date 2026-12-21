@@ -18,6 +18,7 @@ from .ingestion import (
     INGESTION_SCHEMA_VERSION,
     ingest_experiment_artifacts,
 )
+from .project import PROJECT_SCHEMA, PROJECT_SCHEMA_VERSION, ProjectError, ProjectWorkspace
 from .registry import EngineError, get_engine_info, list_engines
 from .runner import run_engine, superatom_dependencies_available, superatom_dependency_status
 from .workflow import run_experiment
@@ -30,6 +31,10 @@ __all__ = [
     "ArtifactStore",
     "ArtifactStoreError",
     "ArtifactIngestionError",
+    "PROJECT_SCHEMA",
+    "PROJECT_SCHEMA_VERSION",
+    "ProjectError",
+    "ProjectWorkspace",
     "INGESTION_SCHEMA",
     "INGESTION_SCHEMA_VERSION",
     "ingest_experiment_artifacts",
