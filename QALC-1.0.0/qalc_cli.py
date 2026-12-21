@@ -124,6 +124,26 @@ def build_parser() -> argparse.ArgumentParser:
     project_add.add_argument("--root", type=Path, required=True, help="existing project directory")
     project_add.add_argument("--input", type=Path, required=True, help="qalc.experiment-run-result JSON")
 
+    project_run_workflow = project_actions.add_parser(
+        "run-workflow",
+        help="run a dependency-aware DAG and preserve its artifacts in the project",
+    )
+    project_run_workflow.add_argument("--root", type=Path, required=True, help="existing project directory")
+    project_run_workflow.add_argument("--config", type=Path, required=True, help="qalc.workflow v1 JSON manifest")
+
+    project_add_workflow = project_actions.add_parser(
+        "add-workflow",
+        help="ingest a saved qalc.workflow-run-result into the project",
+    )
+    project_add_workflow.add_argument("--root", type=Path, required=True, help="existing project directory")
+    project_add_workflow.add_argument("--input", type=Path, required=True, help="qalc.workflow-run-result JSON")
+
+    project_list_workflows = project_actions.add_parser(
+        "list-workflows",
+        help="list preserved dependency-aware workflow runs",
+    )
+    project_list_workflows.add_argument("--root", type=Path, required=True, help="existing project directory")
+
     project_list = project_actions.add_parser("list", help="list the project's preserved experiments")
     project_list.add_argument("--root", type=Path, required=True, help="existing project directory")
 
@@ -719,6 +739,53 @@ def _project_add_experiment_command(args: argparse.Namespace) -> int:
     addition = workspace.add_experiment_result(result)
     _write_json(addition, Path("-"))
     return 0 if addition["error_count"] == 0 else 1
+
+
+def _project_run_workflow_command(args: argparse.Namespace) -> int:
+    """Run a dependency-aware DAG and preserve its outputs in the local project."""
+    from qalc_engines import ProjectWorkspace, run_research_workflow
+
+    workspace = ProjectWorkspace.open(args.root)
+    result = run_research_workflow(_load_request(args.config))
+    addition = workspace.add_workflow_result(result)
+    _write_json({
+        "status": "saved",
+        "project_id": addition["project_id"],
+        "workflow_id": addition["workflow_id"],
+        "execution_status": result["status"],
+        "result_sha256": addition["result_sha256"],
+        "artifact_count": addition["artifact_count"],
+        "skipped_count": addition["skipped_count"],
+        "error_count": addition["error_count"],
+        "project_root": str(workspace.root),
+    }, Path("-"))
+    return 0 if result["status"] == "succeeded" and addition["error_count"] == 0 else 1
+
+
+def _project_add_workflow_command(args: argparse.Namespace) -> int:
+    """Preserve and store a previously executed dependency-aware workflow."""
+    from qalc_engines import ProjectWorkspace
+
+    workspace = ProjectWorkspace.open(args.root)
+    result = _load_request(args.input)
+    addition = workspace.add_workflow_result(result)
+    _write_json(addition, Path("-"))
+    return 0 if addition["error_count"] == 0 else 1
+
+
+def _project_list_workflows_command(args: argparse.Namespace) -> int:
+    """List preserved workflow DAG runs without loading result/artifact payloads."""
+    from qalc_engines import ProjectWorkspace
+
+    workspace = ProjectWorkspace.open(args.root)
+    entries = workspace.list_workflows()
+    _write_json({
+        "status": "ok",
+        "project_id": workspace.describe()["project"]["id"],
+        "workflow_count": len(entries),
+        "workflows": entries,
+    }, Path("-"))
+    return 0
 
 
 def _project_list_command(args: argparse.Namespace) -> int:
@@ -1688,6 +1755,12 @@ def main(argv: Sequence[str] | None = None) -> int:
                 return _project_run_command(args)
             if args.project_action == "add-experiment":
                 return _project_add_experiment_command(args)
+            if args.project_action == "run-workflow":
+                return _project_run_workflow_command(args)
+            if args.project_action == "add-workflow":
+                return _project_add_workflow_command(args)
+            if args.project_action == "list-workflows":
+                return _project_list_workflows_command(args)
             if args.project_action == "list":
                 return _project_list_command(args)
             if args.project_action == "verify":
