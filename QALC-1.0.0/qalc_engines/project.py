@@ -94,6 +94,44 @@ def _json_contains_expected_fields(actual: Any, expected: Any) -> bool:
     return actual == expected
 
 
+def _verify_workflow_analysis_artifact_lineage(
+    task: Mapping[str, Any],
+    parent_artifact: Mapping[str, Any],
+) -> None:
+    """Require each diagonalization output to name the exact consumed parent."""
+    task_id = task.get("task_id", "<unknown>")
+    outputs = task.get("artifacts")
+    if not isinstance(outputs, list):
+        raise ProjectError(f"analysis task {task_id!r} outputs must be an array")
+    expected_types = {"qalc.spectrum", "qalc.eigensystem"}
+    actual_types = {
+        item.get("artifact_type")
+        for item in outputs if isinstance(item, Mapping)
+    }
+    if actual_types != expected_types or len(outputs) != len(expected_types):
+        raise ProjectError(
+            f"analysis task {task_id!r} must publish exactly one spectrum and one eigensystem"
+        )
+    parent_id = parent_artifact.get("artifact_id")
+    parent_hash = artifact_sha256(parent_artifact)
+    for item in outputs:
+        if not isinstance(item, Mapping) or not isinstance(item.get("artifact"), Mapping):
+            raise ProjectError(f"analysis task {task_id!r} contains an invalid output artifact")
+        artifact = item["artifact"]
+        provenance = artifact.get("provenance")
+        if not isinstance(provenance, Mapping):
+            raise ProjectError(f"analysis output {artifact.get('artifact_id')!r} has no provenance")
+        if provenance.get("parent_artifact_ids") != [parent_id]:
+            raise ProjectError(
+                f"analysis output {artifact.get('artifact_id')!r} does not name its exact parent artifact"
+            )
+        notes = provenance.get("notes")
+        if not isinstance(notes, str) or parent_hash not in notes:
+            raise ProjectError(
+                f"analysis output {artifact.get('artifact_id')!r} does not preserve its parent SHA-256"
+            )
+
+
 def _verify_workflow_engine_provenance(
     engine_result: Mapping[str, Any],
     input_task: Mapping[str, Any],
@@ -802,6 +840,18 @@ class ProjectWorkspace:
                 or source.get("artifact_sha256") != source_artifact["sha256"]
             ):
                 raise ProjectError(f"analysis task {task['task_id']!r} input artifact reference mismatch")
+            parent_entry = next(
+                (
+                    item for item in task_index[source_task_id].get("artifacts", [])
+                    if isinstance(item, Mapping)
+                    and item.get("artifact_id") == source_artifact["artifact_id"]
+                    and item.get("artifact_type") == source_type
+                ),
+                None,
+            )
+            if not isinstance(parent_entry, Mapping) or not isinstance(parent_entry.get("artifact"), Mapping):
+                raise ProjectError(f"analysis task {task['task_id']!r} producer artifact payload is missing")
+            _verify_workflow_analysis_artifact_lineage(task, parent_entry["artifact"])
 
         result_sha256 = hashlib.sha256(result_bytes).hexdigest()
         # Commit the workflow result first; if artifact storage then fails,
@@ -1165,6 +1215,18 @@ class ProjectWorkspace:
                         or source.get("artifact_sha256") != source_artifact["sha256"]
                     ):
                         raise ProjectError(f"analysis task {task['task_id']!r} producer artifact reference mismatch")
+                    parent_entry = next(
+                        (
+                            item for item in task_index[source_task_id].get("artifacts", [])
+                            if isinstance(item, Mapping)
+                            and item.get("artifact_id") == source_artifact["artifact_id"]
+                            and item.get("artifact_type") == source_type
+                        ),
+                        None,
+                    )
+                    if not isinstance(parent_entry, Mapping) or not isinstance(parent_entry.get("artifact"), Mapping):
+                        raise ProjectError(f"analysis task {task['task_id']!r} producer artifact payload is missing")
+                    _verify_workflow_analysis_artifact_lineage(task, parent_entry["artifact"])
 
                 if result_refs != entry["artifact_refs"]:
                     raise ProjectError("workflow artifact references do not match the preserved result")
