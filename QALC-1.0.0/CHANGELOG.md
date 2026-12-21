@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.0.0 development — workflow persistence in local research projects (unreleased)
+
+- Extend the local `ProjectWorkspace` API with `add_workflow_result` and `list_workflows`.
+- Preserve full `qalc.workflow-run-result` documents under `workflows/<workflow-id>/result.json` and store all producer/analysis output artifacts in the shared content-addressed store.
+- Verify workflow input-manifest fingerprints, task IDs/order/kinds, engine-result hashes, output artifact digests, dependency graphs and exact producer-to-consumer artifact references.
+- Add `qalc project run-workflow`, `add-workflow` and `list-workflows` CLI commands.
+- Extend the project manifest with an optional workflow index while retaining compatibility with older v1 manifests and the original directory layout.
+- Add end-to-end project persistence, lineage tampering, legacy compatibility and CLI regressions; extend installed-wheel smoke coverage.
+
 ## 3.0.0 development — dependency-aware typed-artifact research workflow DAG (unreleased)
 
 - Add a separate `qalc.workflow` v1 DAG manifest and `qalc.workflow-run-result` v1 result contract; the existing independent-task `qalc.experiment` v1 contract is unchanged.
