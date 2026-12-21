@@ -14,7 +14,10 @@ from typing import Any
 
 from .artifact_store import ArtifactStore
 from .artifacts import (
+    diagonalize_hermitian_hamiltonian_artifact,
+    extract_qalc_core_hamiltonian_matrix,
     extract_qalc_core_validation_report,
+    extract_qalc_core_wavefunction_state,
     extract_superatom_radial_eigensystem,
 )
 
@@ -281,8 +284,60 @@ def ingest_experiment_artifacts(
                 task_report["artifacts"].append(entry)
                 artifact_entries.append(entry)
             except Exception as exc:
-                task_report["errors"].append(_task_error("qalc_core_extraction_or_storage", exc))
+                task_report["errors"].append(_task_error("qalc_core_validation_extraction_or_storage", exc))
                 error_count += 1
+
+            input_configuration = envelope.get("provenance", {}).get("input_configuration", {})
+            model_id = input_configuration.get("model") if isinstance(input_configuration, Mapping) else None
+            native_report = envelope.get("native_result", {}).get("report", {})
+            reported_model = native_report.get("model") if isinstance(native_report, Mapping) else None
+            if model_id != "periodic_chain" or reported_model != "periodic_chain":
+                skipped_count += 1
+                task_report["skipped"].append({
+                    "reason": "unsupported_qalc_core_model_artifacts",
+                    "model": model_id,
+                    "supported_model": "periodic_chain",
+                    "message": (
+                        "The run's model or native report does not expose the currently "
+                        "supported periodic-chain basis contract. Its scoped validation "
+                        "report was still ingested."
+                    ),
+                })
+            else:
+                try:
+                    wavefunction = extract_qalc_core_wavefunction_state(envelope)
+                    entry = _store_one(
+                        target_store, wavefunction, task_id=task_id, engine_id=engine_id
+                    )
+                    task_report["artifacts"].append(entry)
+                    artifact_entries.append(entry)
+                except Exception as exc:
+                    task_report["errors"].append(
+                        _task_error("qalc_core_wavefunction_extraction_or_storage", exc)
+                    )
+                    error_count += 1
+
+                try:
+                    hamiltonian = extract_qalc_core_hamiltonian_matrix(envelope)
+                    entry = _store_one(
+                        target_store, hamiltonian, task_id=task_id, engine_id=engine_id
+                    )
+                    task_report["artifacts"].append(entry)
+                    artifact_entries.append(entry)
+                    spectrum, eigensystem = diagonalize_hermitian_hamiltonian_artifact(
+                        hamiltonian
+                    )
+                    for derived in (spectrum, eigensystem):
+                        entry = _store_one(
+                            target_store, derived, task_id=task_id, engine_id=engine_id
+                        )
+                        task_report["artifacts"].append(entry)
+                        artifact_entries.append(entry)
+                except Exception as exc:
+                    task_report["errors"].append(
+                        _task_error("qalc_core_hamiltonian_analysis_or_storage", exc)
+                    )
+                    error_count += 1
         elif engine_id == "superatom-ti":
             try:
                 native = _object(
@@ -410,13 +465,14 @@ def ingest_experiment_artifacts(
         "tasks": task_reports,
         "artifacts": artifact_entries,
         "scientific_scope": {
-            "native_extraction_only": True,
+            "native_extraction_and_explicit_analysis_only": True,
             "physical_coupling_implied": False,
             "note": (
-                "Only explicitly supported native result types are extracted. "
-                "Skipped operations remain in the source experiment result; "
-                "no unit conversion, basis inference or cross-engine conversion "
-                "is performed."
+                "Only explicitly supported native result types and the documented "
+                "periodic-chain Hamiltonian reconstruction/ordinary Hermitian "
+                "diagonalization are performed. Skipped operations remain in the "
+                "source experiment result; no unit conversion, basis inference, "
+                "overlap-matrix reduction or cross-engine conversion is performed."
             ),
         },
     }
