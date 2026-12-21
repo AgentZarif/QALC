@@ -359,6 +359,20 @@ def execute_experiment_request(configuration: dict[str, Any]) -> dict[str, Any]:
 
 
 
+@app.post("/workflows/run")
+def execute_research_workflow_request(configuration: dict[str, Any]) -> dict[str, Any]:
+    """Run a dependency-aware workflow with explicit typed-artifact references."""
+    from qalc_engines import EngineError, run_research_workflow
+
+    try:
+        return run_research_workflow(configuration)
+    except (EngineError, ValueError, TypeError, OverflowError) as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "workflow_validation_failed", "reason": str(exc)},
+        ) from exc
+
+
 @app.post("/artifacts/validate")
 def validate_scientific_artifact(artifact: dict[str, Any]) -> dict[str, Any]:
     """Validate one typed scientific artifact and return its stable fingerprint."""
@@ -525,4 +539,4 @@ def diagonalize_hamiltonian_artifact(configuration: dict[str, Any]) -> dict[str,
     }
 
 
-__all__ = ["SimulationRequest", "app", "health", "simulate", "engine_catalog", "engine_details", "execute_engine_request", "execute_experiment_request", "validate_scientific_artifact", "extract_superatom_radial_artifact", "extract_qalc_core_validation_artifact", "extract_qalc_core_wavefunction_artifact", "extract_qalc_core_hamiltonian_artifact", "diagonalize_hamiltonian_artifact"]
+__all__ = ["SimulationRequest", "app", "health", "simulate", "engine_catalog", "engine_details", "execute_engine_request", "execute_experiment_request", "validate_scientific_artifact", "extract_superatom_radial_artifact", "extract_qalc_core_validation_artifact", "extract_qalc_core_wavefunction_artifact", "extract_qalc_core_hamiltonian_artifact", "diagonalize_hamiltonian_artifact", "execute_research_workflow_request"]
