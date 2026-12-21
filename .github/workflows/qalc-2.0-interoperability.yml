@@ -204,6 +204,9 @@ jobs:
           /tmp/qalc-wheel-smoke/bin/qalc artifact extract-qalc-core-hamiltonian --help
           /tmp/qalc-wheel-smoke/bin/qalc artifact diagonalize --help
           /tmp/qalc-wheel-smoke/bin/qalc workflow run --help
+          /tmp/qalc-wheel-smoke/bin/qalc project run-workflow --help
+          /tmp/qalc-wheel-smoke/bin/qalc project add-workflow --help
+          /tmp/qalc-wheel-smoke/bin/qalc project list-workflows --help
           /tmp/qalc-wheel-smoke/bin/qalc artifact extract-superatom-radial --help
           /tmp/qalc-wheel-smoke/bin/qalc artifact extract-qalc-core-validation --help
           /tmp/qalc-wheel-smoke/bin/qalc artifact put --help
@@ -282,6 +285,18 @@ jobs:
           assert analysis["status"] == "succeeded"
           assert {item["artifact_type"] for item in analysis["artifacts"]} == {"qalc.spectrum", "qalc.eigensystem"}
           print("Installed-wheel dependency-aware typed-artifact DAG workflow passed")
+          PY
+          /tmp/qalc-wheel-smoke/bin/qalc project init --root /tmp/qalc-wheel-project --id wheel-project --title "Installed wheel project"
+          /tmp/qalc-wheel-smoke/bin/qalc project add-workflow --root /tmp/qalc-wheel-project --input /tmp/qalc-wheel-dag-result.json
+          /tmp/qalc-wheel-smoke/bin/qalc project list-workflows --root /tmp/qalc-wheel-project
+          /tmp/qalc-wheel-smoke/bin/qalc project verify --root /tmp/qalc-wheel-project
+          /tmp/qalc-wheel-smoke/bin/python - <<'PY'
+          import json
+          from pathlib import Path
+          manifest = json.loads(Path("/tmp/qalc-wheel-project/qalc-project.json").read_text(encoding="utf-8"))
+          assert len(manifest["workflows"]) == 1
+          assert manifest["workflows"][0]["artifact_count"] == 5
+          print("Installed-wheel project workspace preserved and verified DAG outputs")
           PY
           /tmp/qalc-wheel-smoke/bin/python - <<'PY'
           import numpy as np
