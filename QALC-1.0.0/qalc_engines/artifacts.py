@@ -1125,6 +1125,62 @@ def extract_qalc_core_hamiltonian_matrix(
         raise ArtifactValidationError("periodic-chain lattice_spacing must be positive")
     hopping = _number(input_configuration.get("hopping_eV"), "QALC Core hopping_eV")
     onsite = _number(input_configuration.get("onsite_eV"), "QALC Core onsite_eV")
+    for field, expected in (
+        ("hopping_eV", hopping),
+        ("onsite_eV", onsite),
+        ("lattice_spacing", lattice_spacing),
+    ):
+        recorded = _number(
+            metadata.get(field),
+            f"native QALC Core model_metadata.{field}",
+        )
+        if not math.isclose(recorded, expected, rel_tol=1e-13, abs_tol=1e-14):
+            raise ArtifactValidationError(
+                f"native QALC Core model_metadata.{field} does not match the preserved input"
+            )
+
+    native_state = _object(
+        report.get("final_state"),
+        "native QALC Core report.final_state",
+    )
+    state_amplitudes = _number_array(
+        native_state.get("psi"),
+        "native QALC Core final_state.psi",
+        allow_complex=True,
+    )
+    if len(state_amplitudes) != n_sites:
+        raise ArtifactValidationError(
+            "native final-state dimension does not match the reconstructed Hamiltonian"
+        )
+    vector = np.asarray(state_amplitudes, dtype=np.complex128)
+    state_norm = float(np.real(np.vdot(vector, vector)))
+    reported_norm = _number(native_state.get("norm"), "native QALC Core final_state.norm")
+    energy_vector = matrix @ vector
+    reconstructed_energy = float(np.real(np.vdot(vector, energy_vector)))
+    centered_energy_vector = energy_vector - reconstructed_energy * vector
+    reconstructed_variance = float(
+        np.real(np.vdot(centered_energy_vector, centered_energy_vector))
+    )
+    for label, actual, reconstructed in (
+        ("norm", reported_norm, state_norm),
+        (
+            "energy",
+            _number(native_state.get("energy"), "native QALC Core final_state.energy"),
+            reconstructed_energy,
+        ),
+        (
+            "energy_variance",
+            _number(
+                native_state.get("energy_variance"),
+                "native QALC Core final_state.energy_variance",
+            ),
+            reconstructed_variance,
+        ),
+    ):
+        if not math.isclose(actual, reconstructed, rel_tol=1e-10, abs_tol=1e-12):
+            raise ArtifactValidationError(
+                f"native QALC Core final-state {label} does not match the reconstructed Hamiltonian"
+            )
     if artifact_id is None:
         artifact_id = f"qalc-core-{source_result_sha256[:20]}-hamiltonian"
 
