@@ -77,7 +77,7 @@ QALC must distinguish software correctness, numerical convergence, independent p
 
 ### E. Researcher workspace and ecosystem
 
-The stable foundation should be a Python API, CLI, local HTTP API, documented schemas and open examples. **A first local project workspace is now implemented in this branch:** `qalc project init/run/add-experiment/list/verify` stores canonical experiment results, ingestion reports and a content-addressed artifact store in one portable directory. The project manifest is versioned, and verification checks result/report hashes, artifact references, store integrity and unindexed project files.
+The stable foundation should be a Python API, CLI, local HTTP API, documented schemas and open examples. **A local project workspace is now implemented in this branch:** `qalc project init/run/add-experiment/list/verify` preserves independent experiment runs, and `qalc project run-workflow/add-workflow/list-workflows` preserves dependency-aware DAG runs in the same project directory. The project manifest indexes experiment and workflow results, ingestion reports and a content-addressed artifact store. Workflow persistence verifies the original input-manifest hash, each engine-result hash, every output artifact digest, the dependency map and the exact producer artifact ID/SHA-256 consumed by successful analysis nodes. Its `workflows` index is additive and optional so older v1 project manifests remain readable.
 
 This is a CLI/Python workspace foundation, not yet a graphical environment. Notebooks, visualization, shared registries, remote execution and team collaboration remain future work. These user-facing layers must call the same orchestration and artifact APIs; a future graphical interface should not become a separate numerical implementation.
 
@@ -198,14 +198,17 @@ The current DAG supports one analysis operation and ordinary Hermitian Hamiltoni
 
 - [x] Add a portable local project manifest and `ProjectWorkspace` Python API.
 - [x] Add `qalc project init/run/add-experiment/list/verify` workflows over the existing experiment, ingestion and artifact-store contracts.
-- [x] Publish the project-manifest JSON Schema and document project integrity verification.
+- [x] Add `qalc project run-workflow/add-workflow/list-workflows` to persist DAG results and all typed outputs in the same project workspace.
+- [x] Cross-check workflow input and engine hashes, task dependencies, artifact fingerprints, and producer-to-consumer artifact references during project verification.
+- [x] Keep the `workflows` index optional and support the older v1 project manifest/layout.
+- [x] Publish the backward-compatible project-manifest JSON Schema and document project integrity verification.
 - [ ] Complete an independent scientific-software audit and threat/resource review.
 - [ ] Publish final API, schema, engine-author and experiment-author documentation.
 - [ ] Provide notebooks, structured reports and publication-ready tabular exports.
 - [ ] Audit attribution, licenses, citations, supported platforms and failure messages.
 - [ ] Freeze schemas and migration policies for the 3.0 line.
 
-**Current status:** the local project workflow, concurrency guards, end-to-end tests and wheel/source packaging checks passed in [full CI run 50725490660](https://github.com/AgentZarif/QALC/actions/runs/50725490660), alongside the complete 15-job validation matrix. It remains a single-writer local format across processes, not a team collaboration or hosted platform.
+**Current status:** the original experiment-only project workspace passed its full end-to-end and packaging checks in [CI run 50725490660](https://github.com/AgentZarif/QALC/actions/runs/50725490660). Workflow-result persistence, workflow-lineage verification, CLI commands and the backward-compatible manifest extension are now implemented with dedicated tests and installed-wheel smoke coverage; this extension is awaiting its own full CI run. The workspace remains single-writer across processes, not a team collaboration or hosted platform.
 
 **Gate:** the release candidate passes all automated tests, packaging checks, external reference tests, representative experiment reproductions and an explicit scientific-scope review.
 
