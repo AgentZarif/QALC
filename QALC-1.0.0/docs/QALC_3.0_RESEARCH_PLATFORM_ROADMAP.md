@@ -106,9 +106,11 @@ Physics engines should not import one another's private implementation details. 
 | Concurrent independent tasks | Implemented with bounded thread pool |
 | Partial failure and ordered results | Implemented |
 | Input/result SHA-256 fingerprints | Implemented |
-| Typed artifact record and validation API (six initial types) | Implemented in branch; CI pending |
-| Explicit Superatom radial eigensystem extraction | Implemented in branch; CI pending |
-| Scoped QALC Core validation-report extraction | Implemented in branch; CI pending |
+| Typed artifact record and validation API (seven initial types) | Implemented in branch; CI pending |
+| Explicit Superatom radial eigensystem extraction | Implemented; previously CI-validated |
+| Scoped QALC Core validation-report extraction | Implemented; previously CI-validated |
+| Periodic-chain QALC Core wavefunction and Hamiltonian artifacts | Implemented in current branch; CI pending |
+| Hermitian spectrum/eigenpair derivation with residual checks | Implemented in current branch; CI pending |
 | General QALC Core observable/eigensystem extraction and typed cross-engine artifact exchange | Not implemented |
 | Dependency-aware workflow DAG | Not implemented |
 | Portable local project workspace and CLI | Implemented; full 15-job CI passed in run 50725490660 |
@@ -158,7 +160,7 @@ The present experiment runner is synchronous and in-memory. It does not yet prov
 - [ ] Add multi-process transactional coordination and crash-recovery policy.
 - [ ] Introduce checksummed binary sidecars for large arrays rather than bloating JSON reports.
 
-**Current status:** the typed record/validation layer, Superatom radial extraction, QALC Core validation extraction, a periodic-chain final-state extractor, a hash-verified periodic-chain Hamiltonian reconstruction, and a residual-checked ordinary Hermitian diagonalization path are implemented on the branch. Experiment ingestion now stores the periodic-chain wavefunction, Hamiltonian, spectrum and eigenpairs alongside its validation record. Other QALC Core geometries remain explicitly unsupported for basis-dependent extraction. The content-addressed store, experiment ingestion and local project workspace remain local-first. Cross-engine exchange/dataflow, generalized eigenproblems with overlap matrices, scalable binary storage and multi-process coordination are not implemented. The latest implementation/packaging run passed 15/15 jobs before this new extraction series; the current extraction series is awaiting its own CI result.
+**Current status:** the typed record/validation layer, Superatom radial extraction, QALC Core validation extraction, periodic-chain final-state extraction, hash-verified periodic-chain Hamiltonian reconstruction and residual-checked ordinary Hermitian diagonalization are implemented on the integration branch. Experiment ingestion stores the periodic-chain wavefunction, Hamiltonian, spectrum and eigenpairs alongside its validation record. Other QALC Core geometries remain explicitly unsupported for basis-dependent extraction. The content-addressed store, experiment ingestion and local project workspace remain local-first. Cross-engine exchange/dataflow, generalized eigenproblems with overlap matrices, scalable binary storage and multi-process coordination are not implemented. This new extraction/analysis series is awaiting CI validation.
 
 **Gate:** every supported artifact round-trips with metadata intact; unsupported conversions fail loudly.
 
