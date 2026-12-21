@@ -1,0 +1,47 @@
+{
+  "schema": "qalc.workflow",
+  "schema_version": 1,
+  "workflow": {
+    "id": "periodic-chain-spectral-pipeline",
+    "title": "Periodic-chain propagation and spectral analysis",
+    "description": "Run QALC Core, publish the explicitly reconstructed periodic-chain Hamiltonian as a typed artifact, then diagonalize it in a dependent analysis task.",
+    "tags": [
+      "qalc-3.0",
+      "workflow-dag",
+      "typed-artifacts",
+      "periodic-chain"
+    ]
+  },
+  "execution": {
+    "max_workers": 2
+  },
+  "tasks": [
+    {
+      "id": "core-periodic-chain",
+      "kind": "engine",
+      "engine": "qalc-core",
+      "config": {
+        "model": "periodic_chain",
+        "n_sites": 16,
+        "hopping_eV": 0.1,
+        "onsite_eV": 0,
+        "lattice_spacing": 1,
+        "steps": 100,
+        "dt": 0.05
+      }
+    },
+    {
+      "id": "analyze-spectrum",
+      "kind": "analysis",
+      "operation": "diagonalize_hermitian",
+      "input": {
+        "task_id": "core-periodic-chain",
+        "artifact_type": "qalc.hamiltonian.matrix"
+      },
+      "depends_on": [
+        "core-periodic-chain"
+      ],
+      "tolerance": 1e-10
+    }
+  ]
+}

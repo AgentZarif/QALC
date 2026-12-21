@@ -296,4 +296,247 @@ def simulate(request: SimulationRequest) -> dict[str, Any]:
         ) from exc
 
 
-__all__ = ["SimulationRequest", "app", "health", "simulate"]
+@app.get("/engines")
+def engine_catalog() -> dict[str, Any]:
+    """Return metadata for every registered first-party physics engine."""
+    from qalc_engines import list_engines
+
+    return {"engines": list_engines()}
+
+
+@app.get("/engines/{engine_id}")
+def engine_details(engine_id: str) -> dict[str, Any]:
+    """Return the supported model family, operations and runtime state of an engine."""
+    from qalc_engines import EngineError, get_engine_info
+
+    try:
+        return get_engine_info(engine_id)
+    except EngineError as exc:
+        raise HTTPException(
+            status_code=404,
+            detail={"code": "unknown_engine", "reason": str(exc)},
+        ) from exc
+
+
+@app.post("/engines/{engine_id}/run")
+def execute_engine_request(
+    engine_id: str,
+    configuration: dict[str, Any],
+) -> dict[str, Any]:
+    """Run a registered engine and return the common QALC result envelope."""
+    from qalc_engines import EngineError, run_engine
+    from qalc_engines.registry import canonical_engine_id
+
+    try:
+        canonical_engine_id(engine_id)
+    except EngineError as exc:
+        raise HTTPException(
+            status_code=404,
+            detail={"code": "unknown_engine", "reason": str(exc)},
+        ) from exc
+
+    try:
+        return run_engine(engine_id, configuration)
+    except (EngineError, ValueError, TypeError, OverflowError) as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "engine_execution_failed", "reason": str(exc)},
+        ) from exc
+
+
+@app.post("/experiments/run")
+def execute_experiment_request(configuration: dict[str, Any]) -> dict[str, Any]:
+    """Run independent multi-engine tasks as one reproducible experiment."""
+    from qalc_engines import EngineError, run_experiment
+
+    try:
+        return run_experiment(configuration)
+    except (EngineError, ValueError, TypeError, OverflowError) as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "experiment_validation_failed", "reason": str(exc)},
+        ) from exc
+
+
+
+@app.post("/workflows/run")
+def execute_research_workflow_request(configuration: dict[str, Any]) -> dict[str, Any]:
+    """Run a dependency-aware workflow with explicit typed-artifact references."""
+    from qalc_engines import EngineError, run_research_workflow
+
+    try:
+        return run_research_workflow(configuration)
+    except (EngineError, ValueError, TypeError, OverflowError) as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "workflow_validation_failed", "reason": str(exc)},
+        ) from exc
+
+
+@app.post("/artifacts/validate")
+def validate_scientific_artifact(artifact: dict[str, Any]) -> dict[str, Any]:
+    """Validate one typed scientific artifact and return its stable fingerprint."""
+    from qalc_engines import ArtifactValidationError, artifact_sha256, validate_artifact
+
+    try:
+        normalized = validate_artifact(artifact)
+        digest = artifact_sha256(normalized)
+    except ArtifactValidationError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "artifact_validation_failed", "reason": str(exc)},
+        ) from exc
+
+    return {
+        "status": "valid",
+        "schema": normalized["schema"],
+        "schema_version": normalized["schema_version"],
+        "artifact_id": normalized["artifact_id"],
+        "artifact_type": normalized["artifact_type"],
+        "artifact_sha256": digest,
+    }
+
+
+@app.post("/artifacts/extract/superatom-radial-eigensystem")
+def extract_superatom_radial_artifact(configuration: dict[str, Any]) -> dict[str, Any]:
+    """Extract one supported Superatom radial eigensystem into a typed artifact."""
+    from qalc_engines import (
+        ArtifactValidationError,
+        artifact_sha256,
+        extract_superatom_radial_eigensystem,
+    )
+
+    allowed = {"engine_run_result", "calculation_id", "artifact_id"}
+    unknown = sorted(set(configuration) - allowed)
+    if unknown:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "artifact_extraction_failed",
+                "reason": f"unsupported request fields: {', '.join(unknown)}",
+            },
+        )
+    try:
+        calculation_id = configuration.get("calculation_id")
+        if not isinstance(calculation_id, str) or not calculation_id.strip():
+            raise ArtifactValidationError("calculation_id must be a non-empty string")
+        artifact = extract_superatom_radial_eigensystem(
+            configuration.get("engine_run_result"),
+            calculation_id,
+            artifact_id=configuration.get("artifact_id"),
+        )
+    except ArtifactValidationError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "artifact_extraction_failed", "reason": str(exc)},
+        ) from exc
+
+    return {
+        "artifact": artifact,
+        "artifact_sha256": artifact_sha256(artifact),
+    }
+
+
+@app.post("/artifacts/extract/qalc-core-validation")
+def extract_qalc_core_validation_artifact(engine_run_result: dict[str, Any]) -> dict[str, Any]:
+    """Extract a scoped validation report from a completed QALC Core run."""
+    from qalc_engines import artifact_sha256, extract_qalc_core_validation_report
+    from qalc_engines import ArtifactValidationError
+
+    try:
+        artifact = extract_qalc_core_validation_report(engine_run_result)
+    except ArtifactValidationError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "artifact_extraction_failed", "reason": str(exc)},
+        ) from exc
+
+    return {
+        "artifact": artifact,
+        "artifact_sha256": artifact_sha256(artifact),
+    }
+
+
+@app.post("/artifacts/extract/qalc-core-wavefunction-state")
+def extract_qalc_core_wavefunction_artifact(engine_run_result: dict[str, Any]) -> dict[str, Any]:
+    """Extract the final periodic-chain wavefunction from a QALC Core result."""
+    from qalc_engines import (
+        ArtifactValidationError,
+        artifact_sha256,
+        extract_qalc_core_wavefunction_state,
+    )
+
+    try:
+        artifact = extract_qalc_core_wavefunction_state(engine_run_result)
+    except ArtifactValidationError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "artifact_extraction_failed", "reason": str(exc)},
+        ) from exc
+    return {"artifact": artifact, "artifact_sha256": artifact_sha256(artifact)}
+
+
+@app.post("/artifacts/extract/qalc-core-hamiltonian")
+def extract_qalc_core_hamiltonian_artifact(engine_run_result: dict[str, Any]) -> dict[str, Any]:
+    """Rebuild the periodic-chain Hamiltonian from the hashed QALC Core input."""
+    from qalc_engines import (
+        ArtifactValidationError,
+        artifact_sha256,
+        extract_qalc_core_hamiltonian_matrix,
+    )
+
+    try:
+        artifact = extract_qalc_core_hamiltonian_matrix(engine_run_result)
+    except ArtifactValidationError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "artifact_extraction_failed", "reason": str(exc)},
+        ) from exc
+    return {"artifact": artifact, "artifact_sha256": artifact_sha256(artifact)}
+
+
+@app.post("/artifacts/analyze/diagonalize")
+def diagonalize_hamiltonian_artifact(configuration: dict[str, Any]) -> dict[str, Any]:
+    """Produce a validated spectrum and eigensystem from a Hermitian H artifact."""
+    from qalc_engines import (
+        ArtifactValidationError,
+        artifact_sha256,
+        diagonalize_hermitian_hamiltonian_artifact,
+    )
+
+    unknown = sorted(set(configuration) - {"hamiltonian_artifact", "tolerance"})
+    if unknown:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "artifact_analysis_failed",
+                "reason": f"unsupported request fields: {', '.join(unknown)}",
+            },
+        )
+    if "hamiltonian_artifact" not in configuration:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "code": "artifact_analysis_failed",
+                "reason": "hamiltonian_artifact is required",
+            },
+        )
+    try:
+        spectrum, eigensystem = diagonalize_hermitian_hamiltonian_artifact(
+            configuration["hamiltonian_artifact"],
+            tolerance=configuration.get("tolerance", 1e-10),
+        )
+    except ArtifactValidationError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "artifact_analysis_failed", "reason": str(exc)},
+        ) from exc
+    return {
+        "spectrum": spectrum,
+        "spectrum_sha256": artifact_sha256(spectrum),
+        "eigensystem": eigensystem,
+        "eigensystem_sha256": artifact_sha256(eigensystem),
+    }
+
+
+__all__ = ["SimulationRequest", "app", "health", "simulate", "engine_catalog", "engine_details", "execute_engine_request", "execute_experiment_request", "validate_scientific_artifact", "extract_superatom_radial_artifact", "extract_qalc_core_validation_artifact", "extract_qalc_core_wavefunction_artifact", "extract_qalc_core_hamiltonian_artifact", "diagonalize_hamiltonian_artifact", "execute_research_workflow_request"]

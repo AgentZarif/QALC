@@ -62,6 +62,160 @@ def build_parser() -> argparse.ArgumentParser:
         help="print the model catalogue as JSON",
     )
 
+    engines = commands.add_parser("engines", help="list registered physics engines")
+    engines.add_argument("--json", action="store_true", help="print engine metadata as JSON")
+
+    engine = commands.add_parser("engine", help="inspect or run a registered physics engine")
+    engine_actions = engine.add_subparsers(dest="engine_action", required=True)
+    engine_info = engine_actions.add_parser("info", help="show one engine's model scope and operations")
+    engine_info.add_argument("engine_id", help="registered engine identifier")
+    engine_info.add_argument("--json", action="store_true", help="print engine metadata as JSON")
+    engine_run = engine_actions.add_parser("run", help="execute a versioned engine configuration")
+    engine_run.add_argument("engine_id", choices=("qalc-core", "superatom-ti", "superatom"), help="engine to execute")
+    engine_run.add_argument("--config", type=Path, required=True, help="engine configuration JSON file")
+    engine_run.add_argument(
+        "--output", type=Path, default=Path("-"),
+        help="write the versioned QALC engine result JSON; '-' writes to stdout",
+    )
+
+    experiment = commands.add_parser("experiment", help="run a reproducible multi-engine experiment")
+    experiment_actions = experiment.add_subparsers(dest="experiment_action", required=True)
+    experiment_run = experiment_actions.add_parser("run", help="execute independent engine tasks concurrently")
+    experiment_run.add_argument("--config", type=Path, required=True, help="QALC experiment JSON file")
+    experiment_run.add_argument(
+        "--output", type=Path, default=Path("-"),
+        help="write the experiment result JSON; '-' writes to stdout",
+    )
+
+    experiment_ingest = experiment_actions.add_parser(
+        "ingest-artifacts",
+        help="extract supported artifacts from an experiment result into a local store",
+    )
+    experiment_ingest.add_argument("--input", type=Path, required=True, help="completed qalc.experiment-run-result JSON file")
+    experiment_ingest.add_argument("--store", type=Path, required=True, help="local content-addressed artifact store")
+    experiment_ingest.add_argument(
+        "--output", type=Path, default=Path("-"),
+        help="write the ingestion report JSON; '-' writes to stdout",
+    )
+
+    workflow = commands.add_parser("workflow", help="run a dependency-aware typed-artifact research workflow")
+    workflow_actions = workflow.add_subparsers(dest="workflow_action", required=True)
+    workflow_run = workflow_actions.add_parser("run", help="execute a task DAG and pass declared typed artifacts to analysis nodes")
+    workflow_run.add_argument("--config", type=Path, required=True, help="qalc.workflow v1 JSON manifest")
+    workflow_run.add_argument(
+        "--output", type=Path, default=Path("-"),
+        help="write the qalc.workflow-run-result JSON; '-' writes to stdout",
+    )
+
+    project = commands.add_parser("project", help="manage a portable local QALC research project")
+    project_actions = project.add_subparsers(dest="project_action", required=True)
+
+    project_init = project_actions.add_parser("init", help="initialize a local research project")
+    project_init.add_argument("--root", type=Path, required=True, help="new project directory")
+    project_init.add_argument("--id", required=True, help="stable project identifier")
+    project_init.add_argument("--title", required=True, help="human-readable project title")
+    project_init.add_argument("--description", default="", help="optional project description")
+
+    project_run = project_actions.add_parser("run", help="run an experiment and preserve it in the project")
+    project_run.add_argument("--root", type=Path, required=True, help="existing project directory")
+    project_run.add_argument("--config", type=Path, required=True, help="qalc.experiment v1 manifest")
+
+    project_add = project_actions.add_parser("add-experiment", help="ingest a saved experiment result into the project")
+    project_add.add_argument("--root", type=Path, required=True, help="existing project directory")
+    project_add.add_argument("--input", type=Path, required=True, help="qalc.experiment-run-result JSON")
+
+    project_run_workflow = project_actions.add_parser(
+        "run-workflow",
+        help="run a dependency-aware DAG and preserve its artifacts in the project",
+    )
+    project_run_workflow.add_argument("--root", type=Path, required=True, help="existing project directory")
+    project_run_workflow.add_argument("--config", type=Path, required=True, help="qalc.workflow v1 JSON manifest")
+
+    project_add_workflow = project_actions.add_parser(
+        "add-workflow",
+        help="ingest a saved qalc.workflow-run-result into the project",
+    )
+    project_add_workflow.add_argument("--root", type=Path, required=True, help="existing project directory")
+    project_add_workflow.add_argument("--input", type=Path, required=True, help="qalc.workflow-run-result JSON")
+
+    project_list_workflows = project_actions.add_parser(
+        "list-workflows",
+        help="list preserved dependency-aware workflow runs",
+    )
+    project_list_workflows.add_argument("--root", type=Path, required=True, help="existing project directory")
+
+    project_list = project_actions.add_parser("list", help="list the project's preserved experiments")
+    project_list.add_argument("--root", type=Path, required=True, help="existing project directory")
+
+    project_verify = project_actions.add_parser("verify", help="verify project records and artifact integrity")
+    project_verify.add_argument("--root", type=Path, required=True, help="existing project directory")
+
+    artifact = commands.add_parser("artifact", help="validate and fingerprint a typed scientific artifact")
+    artifact_actions = artifact.add_subparsers(dest="artifact_action", required=True)
+    artifact_validate = artifact_actions.add_parser("validate", help="validate an artifact against its v1 scientific contract")
+    artifact_validate.add_argument("--input", type=Path, required=True, help="scientific artifact JSON file")
+    artifact_validate.add_argument(
+        "--normalized-output", type=Path,
+        help="optionally write the validated normalized artifact JSON to this path",
+    )
+
+    artifact_extract = artifact_actions.add_parser(
+        "extract-superatom-radial",
+        help="extract a typed radial eigensystem from a saved Superatom engine result",
+    )
+    artifact_extract.add_argument("--input", type=Path, required=True, help="Superatom qalc.engine-run-result JSON file")
+    artifact_extract.add_argument("--calculation-id", required=True, help="native fd_eigensystem calculation ID")
+    artifact_extract.add_argument("--artifact-id", help="optional stable artifact identifier")
+    artifact_extract.add_argument("--output", type=Path, required=True, help="output scientific artifact JSON file")
+
+    core_validation = artifact_actions.add_parser(
+        "extract-qalc-core-validation",
+        help="extract a scoped numerical validation report from a QALC Core run",
+    )
+    core_validation.add_argument("--input", type=Path, required=True, help="QALC Core qalc.engine-run-result JSON file")
+    core_validation.add_argument("--artifact-id", help="optional stable artifact identifier")
+    core_validation.add_argument("--output", type=Path, required=True, help="output validation artifact JSON file")
+
+    core_wavefunction = artifact_actions.add_parser(
+        "extract-qalc-core-wavefunction",
+        help="extract the final periodic-chain wavefunction from a QALC Core run",
+    )
+    core_wavefunction.add_argument("--input", type=Path, required=True, help="QALC Core qalc.engine-run-result JSON file")
+    core_wavefunction.add_argument("--artifact-id", help="optional stable artifact identifier")
+    core_wavefunction.add_argument("--output", type=Path, required=True, help="output wavefunction artifact JSON file")
+
+    core_hamiltonian = artifact_actions.add_parser(
+        "extract-qalc-core-hamiltonian",
+        help="reconstruct a periodic-chain Hamiltonian from a QALC Core run's verified input",
+    )
+    core_hamiltonian.add_argument("--input", type=Path, required=True, help="QALC Core qalc.engine-run-result JSON file")
+    core_hamiltonian.add_argument("--artifact-id", help="optional stable artifact identifier")
+    core_hamiltonian.add_argument("--output", type=Path, required=True, help="output Hamiltonian artifact JSON file")
+
+    artifact_diagonalize = artifact_actions.add_parser(
+        "diagonalize",
+        help="diagonalize a validated Hermitian Hamiltonian artifact",
+    )
+    artifact_diagonalize.add_argument("--input", type=Path, required=True, help="Hamiltonian scientific-artifact JSON file")
+    artifact_diagonalize.add_argument("--spectrum-output", type=Path, required=True, help="output spectrum artifact JSON file")
+    artifact_diagonalize.add_argument("--eigensystem-output", type=Path, required=True, help="output eigensystem artifact JSON file")
+    artifact_diagonalize.add_argument("--tolerance", type=float, default=1e-10, help="maximum relative eigenpair/orthogonality residual (default: 1e-10)")
+
+    artifact_put = artifact_actions.add_parser("put", help="store a validated artifact by content hash")
+    artifact_put.add_argument("--store", type=Path, required=True, help="local artifact-store directory")
+    artifact_put.add_argument("--input", type=Path, required=True, help="scientific artifact JSON file")
+
+    artifact_get = artifact_actions.add_parser("get", help="retrieve and verify one stored artifact")
+    artifact_get.add_argument("--store", type=Path, required=True, help="local artifact-store directory")
+    artifact_get.add_argument("--sha256", required=True, help="64-character content SHA-256")
+    artifact_get.add_argument("--output", type=Path, required=True, help="destination artifact JSON file")
+
+    artifact_list = artifact_actions.add_parser("list", help="list indexed artifacts without loading payloads")
+    artifact_list.add_argument("--store", type=Path, required=True, help="local artifact-store directory")
+
+    artifact_verify = artifact_actions.add_parser("verify", help="verify the complete local artifact store")
+    artifact_verify.add_argument("--store", type=Path, required=True, help="local artifact-store directory")
+
     run = commands.add_parser("run", help="run a finite-system simulation")
     run.add_argument(
         "--request",
@@ -270,6 +424,394 @@ def _write_json(payload: Any, destination: Path) -> None:
         return
     destination.parent.mkdir(parents=True, exist_ok=True)
     destination.write_text(rendered, encoding="utf-8")
+
+
+def _engines_command(args: argparse.Namespace) -> int:
+    """List all first-party physics engines."""
+    from qalc_engines import list_engines
+
+    engines = list_engines()
+    if args.json:
+        _write_json(engines, Path("-"))
+    else:
+        for item in engines:
+            sys.stdout.write(f'{item["id"]} — {item["name"]}\n')
+            sys.stdout.write(f'  {item["scientific_scope"]}\n')
+    return 0
+
+
+def _engine_info_command(args: argparse.Namespace) -> int:
+    """Show the interface and scientific scope of one engine."""
+    from qalc_engines import get_engine_info
+
+    info = get_engine_info(args.engine_id)
+    if args.json:
+        _write_json(info, Path("-"))
+    else:
+        sys.stdout.write(f'{info["name"]} [{info["id"]}]\n')
+        sys.stdout.write(f'Kind: {info["kind"]}\n')
+        sys.stdout.write(f'Model families: {", ".join(info["model_families"])}\n')
+        sys.stdout.write(f'Operations: {", ".join(info["operations"])}\n')
+        sys.stdout.write(f'Scope: {info["scientific_scope"]}\n')
+        if not info["runtime"]["available"]:
+            sys.stdout.write(f'Unavailable requirements: {", ".join(info["runtime"]["missing_requirements"])}\n')
+            sys.stdout.write(f'Install: {info["runtime"]["install_hint"]}\n')
+    return 0
+
+
+def _engine_run_command(args: argparse.Namespace) -> int:
+    """Run a named engine and emit the common QALC result envelope."""
+    from qalc_engines import run_engine
+
+    config = _load_request(args.config)
+    report = run_engine(args.engine_id, config)
+    _write_json(report, args.output)
+    return 0
+
+
+def _experiment_run_command(args: argparse.Namespace) -> int:
+    """Execute a bounded-concurrency multi-engine experiment."""
+    from qalc_engines import run_experiment
+
+    config = _load_request(args.config)
+    report = run_experiment(config)
+    _write_json(report, args.output)
+    return 0 if report["status"] == "succeeded" else 1
+
+
+def _experiment_ingest_artifacts_command(args: argparse.Namespace) -> int:
+    """Ingest supported typed artifacts from a finished experiment report."""
+    from qalc_engines import ingest_experiment_artifacts
+
+    experiment_result = _load_request(args.input)
+    report = ingest_experiment_artifacts(experiment_result, args.store)
+    _write_json(report, args.output)
+    return 0 if report["status"] in {"ingested", "no_artifacts"} else 1
+
+
+def _artifact_validate_command(args: argparse.Namespace) -> int:
+    """Validate a typed scientific artifact and report its stable fingerprint."""
+    from qalc_engines import artifact_sha256, validate_artifact
+
+    artifact = _load_request(args.input)
+    normalized = validate_artifact(artifact)
+    digest = artifact_sha256(normalized)
+    if args.normalized_output is not None:
+        _write_json(normalized, args.normalized_output)
+    _write_json({
+        "status": "valid",
+        "schema": normalized["schema"],
+        "schema_version": normalized["schema_version"],
+        "artifact_id": normalized["artifact_id"],
+        "artifact_type": normalized["artifact_type"],
+        "artifact_sha256": digest,
+        "normalized_output": (
+            None if args.normalized_output is None else str(args.normalized_output)
+        ),
+    }, Path("-"))
+    return 0
+
+
+def _artifact_extract_superatom_radial_command(args: argparse.Namespace) -> int:
+    """Extract one typed radial eigensystem from a saved Superatom run result."""
+    from qalc_engines import artifact_sha256, extract_superatom_radial_eigensystem
+
+    engine_result = _load_request(args.input)
+    artifact = extract_superatom_radial_eigensystem(
+        engine_result,
+        args.calculation_id,
+        artifact_id=args.artifact_id,
+    )
+    _write_json(artifact, args.output)
+    _write_json({
+        "status": "extracted",
+        "artifact_id": artifact["artifact_id"],
+        "artifact_type": artifact["artifact_type"],
+        "artifact_sha256": artifact_sha256(artifact),
+        "output": str(args.output),
+    }, Path("-"))
+    return 0
+
+
+def _artifact_extract_qalc_core_validation_command(args: argparse.Namespace) -> int:
+    """Extract a validation-scope artifact from a completed QALC Core run."""
+    from qalc_engines import artifact_sha256, extract_qalc_core_validation_report
+
+    engine_result = _load_request(args.input)
+    artifact = extract_qalc_core_validation_report(
+        engine_result,
+        artifact_id=args.artifact_id,
+    )
+    _write_json(artifact, args.output)
+    _write_json({
+        "status": "extracted",
+        "artifact_id": artifact["artifact_id"],
+        "artifact_type": artifact["artifact_type"],
+        "artifact_sha256": artifact_sha256(artifact),
+        "output": str(args.output),
+        "validation_scope": artifact["scientific_context"]["validation"]["scope"],
+    }, Path("-"))
+    return 0
+
+
+def _artifact_extract_qalc_core_wavefunction_command(args: argparse.Namespace) -> int:
+    """Extract the final periodic-chain wavefunction from a QALC Core result."""
+    from qalc_engines import artifact_sha256, extract_qalc_core_wavefunction_state
+
+    artifact = extract_qalc_core_wavefunction_state(
+        _load_request(args.input),
+        artifact_id=args.artifact_id,
+    )
+    _write_json(artifact, args.output)
+    _write_json({
+        "status": "extracted",
+        "artifact_id": artifact["artifact_id"],
+        "artifact_type": artifact["artifact_type"],
+        "artifact_sha256": artifact_sha256(artifact),
+        "output": str(args.output),
+    }, Path("-"))
+    return 0
+
+
+def _artifact_extract_qalc_core_hamiltonian_command(args: argparse.Namespace) -> int:
+    """Reconstruct a periodic-chain Hamiltonian from a verified QALC Core input."""
+    from qalc_engines import artifact_sha256, extract_qalc_core_hamiltonian_matrix
+
+    artifact = extract_qalc_core_hamiltonian_matrix(
+        _load_request(args.input),
+        artifact_id=args.artifact_id,
+    )
+    _write_json(artifact, args.output)
+    _write_json({
+        "status": "extracted",
+        "artifact_id": artifact["artifact_id"],
+        "artifact_type": artifact["artifact_type"],
+        "artifact_sha256": artifact_sha256(artifact),
+        "output": str(args.output),
+        "reconstruction": "rebuilt from the hash-verified normalized input",
+    }, Path("-"))
+    return 0
+
+
+def _artifact_diagonalize_command(args: argparse.Namespace) -> int:
+    """Diagonalize one validated ordinary Hermitian Hamiltonian artifact."""
+    from qalc_engines import (
+        artifact_sha256,
+        diagonalize_hermitian_hamiltonian_artifact,
+    )
+
+    spectrum, eigensystem = diagonalize_hermitian_hamiltonian_artifact(
+        _load_request(args.input),
+        tolerance=args.tolerance,
+    )
+    _write_json(spectrum, args.spectrum_output)
+    _write_json(eigensystem, args.eigensystem_output)
+    _write_json({
+        "status": "diagonalized",
+        "spectrum": {
+            "artifact_id": spectrum["artifact_id"],
+            "artifact_type": spectrum["artifact_type"],
+            "artifact_sha256": artifact_sha256(spectrum),
+            "output": str(args.spectrum_output),
+        },
+        "eigensystem": {
+            "artifact_id": eigensystem["artifact_id"],
+            "artifact_type": eigensystem["artifact_type"],
+            "artifact_sha256": artifact_sha256(eigensystem),
+            "output": str(args.eigensystem_output),
+        },
+        "validation": eigensystem["scientific_context"]["validation"],
+    }, Path("-"))
+    return 0
+
+
+def _artifact_store_put_command(args: argparse.Namespace) -> int:
+    """Validate and store an artifact by its canonical content hash."""
+    from qalc_engines import ArtifactStore
+
+    result = ArtifactStore(args.store).put(_load_request(args.input))
+    _write_json(result, Path("-"))
+    return 0
+
+
+def _artifact_store_get_command(args: argparse.Namespace) -> int:
+    """Retrieve an indexed artifact after validating its content and manifest metadata."""
+    from qalc_engines import ArtifactStore
+
+    store_root = args.store.expanduser().resolve()
+    output_path = args.output.expanduser().resolve()
+    if output_path == store_root or store_root in output_path.parents:
+        raise ValueError(
+            "artifact export output must be outside the artifact store directory"
+        )
+    artifact = ArtifactStore(args.store).get(args.sha256)
+    _write_json(artifact, output_path)
+    _write_json({
+        "status": "retrieved",
+        "sha256": args.sha256,
+        "artifact_id": artifact["artifact_id"],
+        "artifact_type": artifact["artifact_type"],
+        "output": str(output_path),
+    }, Path("-"))
+    return 0
+
+
+def _artifact_store_list_command(args: argparse.Namespace) -> int:
+    """List indexed artifact metadata without loading array payloads."""
+    from qalc_engines import ArtifactStore
+
+    entries = ArtifactStore(args.store).list()
+    _write_json({
+        "status": "ok",
+        "object_count": len(entries),
+        "objects": entries,
+    }, Path("-"))
+    return 0
+
+
+def _artifact_store_verify_command(args: argparse.Namespace) -> int:
+    """Verify every indexed artifact and report orphaned object files."""
+    from qalc_engines import ArtifactStore
+
+    result = ArtifactStore(args.store).verify()
+    _write_json(result, Path("-"))
+    return 0 if result["status"] in {"empty", "valid"} else 1
+
+
+def _workflow_run_command(args: argparse.Namespace) -> int:
+    """Execute a dependency-aware QALC research workflow."""
+    from qalc_engines import run_research_workflow
+
+    report = run_research_workflow(_load_request(args.config))
+    _write_json(report, args.output)
+    return 0 if report["status"] == "succeeded" else 1
+
+
+def _project_init_command(args: argparse.Namespace) -> int:
+    """Initialize a portable local QALC research project."""
+    from qalc_engines import ProjectWorkspace
+
+    workspace = ProjectWorkspace.create(
+        args.root,
+        project_id=args.id,
+        title=args.title,
+        description=args.description,
+    )
+    _write_json({
+        "status": "created",
+        "project_id": args.id,
+        "title": args.title,
+        "root": str(workspace.root),
+        "manifest": str(workspace.manifest_path),
+    }, Path("-"))
+    return 0
+
+
+def _project_run_command(args: argparse.Namespace) -> int:
+    """Run an experiment, preserve its report, and ingest supported artifacts."""
+    from qalc_engines import ProjectWorkspace, run_experiment
+
+    workspace = ProjectWorkspace.open(args.root)
+    result = run_experiment(_load_request(args.config))
+    addition = workspace.add_experiment_result(result)
+    _write_json({
+        "status": "saved",
+        "project_id": addition["project_id"],
+        "experiment_id": addition["experiment_id"],
+        "execution_status": result["status"],
+        "ingestion_status": addition["experiment_status"],
+        "result_sha256": addition["result_sha256"],
+        "ingestion_report_sha256": addition["ingestion_report_sha256"],
+        "artifact_count": addition["artifact_count"],
+        "skipped_count": addition["skipped_count"],
+        "error_count": addition["error_count"],
+        "project_root": str(workspace.root),
+    }, Path("-"))
+    return 0 if result["status"] == "succeeded" and addition["error_count"] == 0 else 1
+
+
+def _project_add_experiment_command(args: argparse.Namespace) -> int:
+    """Preserve and ingest a previously executed experiment result."""
+    from qalc_engines import ProjectWorkspace
+
+    workspace = ProjectWorkspace.open(args.root)
+    result = _load_request(args.input)
+    addition = workspace.add_experiment_result(result)
+    _write_json(addition, Path("-"))
+    return 0 if addition["error_count"] == 0 else 1
+
+
+def _project_run_workflow_command(args: argparse.Namespace) -> int:
+    """Run a dependency-aware DAG and preserve its outputs in the local project."""
+    from qalc_engines import ProjectWorkspace, run_research_workflow
+
+    workspace = ProjectWorkspace.open(args.root)
+    result = run_research_workflow(_load_request(args.config))
+    addition = workspace.add_workflow_result(result)
+    _write_json({
+        "status": "saved",
+        "project_id": addition["project_id"],
+        "workflow_id": addition["workflow_id"],
+        "execution_status": result["status"],
+        "result_sha256": addition["result_sha256"],
+        "artifact_count": addition["artifact_count"],
+        "skipped_count": addition["skipped_count"],
+        "error_count": addition["error_count"],
+        "project_root": str(workspace.root),
+    }, Path("-"))
+    return 0 if result["status"] == "succeeded" and addition["error_count"] == 0 else 1
+
+
+def _project_add_workflow_command(args: argparse.Namespace) -> int:
+    """Preserve and store a previously executed dependency-aware workflow."""
+    from qalc_engines import ProjectWorkspace
+
+    workspace = ProjectWorkspace.open(args.root)
+    result = _load_request(args.input)
+    addition = workspace.add_workflow_result(result)
+    _write_json(addition, Path("-"))
+    return 0 if addition["error_count"] == 0 else 1
+
+
+def _project_list_workflows_command(args: argparse.Namespace) -> int:
+    """List preserved workflow DAG runs without loading result/artifact payloads."""
+    from qalc_engines import ProjectWorkspace
+
+    workspace = ProjectWorkspace.open(args.root)
+    entries = workspace.list_workflows()
+    _write_json({
+        "status": "ok",
+        "project_id": workspace.describe()["project"]["id"],
+        "workflow_count": len(entries),
+        "workflows": entries,
+    }, Path("-"))
+    return 0
+
+
+
+def _project_list_command(args: argparse.Namespace) -> int:
+    """List saved project experiments without loading result payloads."""
+    from qalc_engines import ProjectWorkspace
+
+    workspace = ProjectWorkspace.open(args.root)
+    entries = workspace.list_experiments()
+    _write_json({
+        "status": "ok",
+        "project_id": workspace.describe()["project"]["id"],
+        "experiment_count": len(entries),
+        "workflow_count": workspace.describe()["workflow_count"],
+        "experiments": entries,
+    }, Path("-"))
+    return 0
+
+
+def _project_verify_command(args: argparse.Namespace) -> int:
+    """Verify project manifests, result/report links and the artifact store."""
+    from qalc_engines import ProjectWorkspace
+
+    result = ProjectWorkspace.open(args.root).verify()
+    _write_json(result, Path("-"))
+    return 0 if result["status"] in {"valid", "empty"} else 1
 
 
 def _run_command(args: argparse.Namespace) -> int:
@@ -1173,6 +1715,88 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
 
+    if args.command == "engines":
+        try:
+            return _engines_command(args)
+        except Exception as exc:
+            sys.stderr.write(f"QALC engine registry error: {exc}\n")
+            return 2
+    if args.command == "engine":
+        try:
+            if args.engine_action == "info":
+                return _engine_info_command(args)
+            if args.engine_action == "run":
+                return _engine_run_command(args)
+            parser.error("an engine action is required")
+        except Exception as exc:
+            sys.stderr.write(f"QALC engine error: {exc}\n")
+            return 2
+    if args.command == "experiment":
+        try:
+            if args.experiment_action == "run":
+                return _experiment_run_command(args)
+            if args.experiment_action == "ingest-artifacts":
+                return _experiment_ingest_artifacts_command(args)
+            parser.error("an experiment action is required")
+        except Exception as exc:
+            sys.stderr.write(f"QALC experiment error: {exc}\n")
+            return 2
+    if args.command == "workflow":
+        try:
+            if args.workflow_action == "run":
+                return _workflow_run_command(args)
+            parser.error("a workflow action is required")
+        except Exception as exc:
+            sys.stderr.write(f"QALC workflow error: {exc}\\n")
+            return 2
+    if args.command == "project":
+        try:
+            if args.project_action == "init":
+                return _project_init_command(args)
+            if args.project_action == "run":
+                return _project_run_command(args)
+            if args.project_action == "add-experiment":
+                return _project_add_experiment_command(args)
+            if args.project_action == "run-workflow":
+                return _project_run_workflow_command(args)
+            if args.project_action == "add-workflow":
+                return _project_add_workflow_command(args)
+            if args.project_action == "list-workflows":
+                return _project_list_workflows_command(args)
+            if args.project_action == "list":
+                return _project_list_command(args)
+            if args.project_action == "verify":
+                return _project_verify_command(args)
+            parser.error("a project action is required")
+        except Exception as exc:
+            sys.stderr.write(f"QALC project error: {exc}\\n")
+            return 2
+    if args.command == "artifact":
+        try:
+            if args.artifact_action == "validate":
+                return _artifact_validate_command(args)
+            if args.artifact_action == "extract-superatom-radial":
+                return _artifact_extract_superatom_radial_command(args)
+            if args.artifact_action == "extract-qalc-core-validation":
+                return _artifact_extract_qalc_core_validation_command(args)
+            if args.artifact_action == "extract-qalc-core-wavefunction":
+                return _artifact_extract_qalc_core_wavefunction_command(args)
+            if args.artifact_action == "extract-qalc-core-hamiltonian":
+                return _artifact_extract_qalc_core_hamiltonian_command(args)
+            if args.artifact_action == "diagonalize":
+                return _artifact_diagonalize_command(args)
+            if args.artifact_action == "put":
+                return _artifact_store_put_command(args)
+            if args.artifact_action == "get":
+                return _artifact_store_get_command(args)
+            if args.artifact_action == "list":
+                return _artifact_store_list_command(args)
+            if args.artifact_action == "verify":
+                return _artifact_store_verify_command(args)
+            parser.error("an artifact action is required")
+        except Exception as exc:
+            sys.stderr.write(f"QALC artifact error: {exc}\n")
+            return 2
     if args.command == "models":
         if args.json:
             _write_json(list(MODEL_CATALOG), Path("-"))

@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/AgentZarif/QALC/blob/main/QALC-1.0.0/docs/schemas/qalc-experiment-v1.schema.json",
+  "title": "QALC experiment manifest v1",
+  "description": "A reproducible manifest of independent QALC engine tasks executed as one experiment.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "schema_version",
+    "tasks"
+  ],
+  "properties": {
+    "schema": {
+      "const": "qalc.experiment"
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "experiment": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "execution": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_workers": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4,
+          "default": 2
+        }
+      }
+    },
+    "tasks": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "engine",
+          "config"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$"
+          },
+          "engine": {
+            "type": "string",
+            "enum": [
+              "qalc-core",
+              "superatom-ti"
+            ]
+          },
+          "config": {
+            "type": "object",
+            "description": "Native configuration object for the selected engine."
+          },
+          "sweep": {
+            "type": "object",
+            "minProperties": 1,
+            "description": "Optional Cartesian parameter grid. Keys are JSON Pointers to existing fields in config; each value is a non-empty array of scalar overrides.",
+            "additionalProperties": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "propertyNames": {
+              "pattern": "^/(?:[^~/]|~[01])+(?:/(?:[^~/]|~[01])*)*$"
+            }
+          }
+        }
+      }
+    }
+  }
+}

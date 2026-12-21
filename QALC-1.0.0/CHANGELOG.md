@@ -1,5 +1,118 @@
 # Changelog
 
+## 3.0.0 development — workflow persistence in local research projects (unreleased)
+
+- Extend the local `ProjectWorkspace` API with `add_workflow_result` and `list_workflows`.
+- Preserve full `qalc.workflow-run-result` documents under `workflows/<workflow-id>/result.json` and store all producer/analysis output artifacts in the shared content-addressed store.
+- Verify workflow input-manifest fingerprints, task IDs/order/kinds, engine-result hashes, output artifact digests, dependency graphs and exact producer-to-consumer artifact references.
+- Add `qalc project run-workflow`, `add-workflow` and `list-workflows` CLI commands.
+- Extend the project manifest with an optional workflow index while retaining compatibility with older v1 manifests and the original directory layout.
+- Add end-to-end project persistence, lineage tampering, legacy compatibility and CLI regressions; extend installed-wheel smoke coverage.
+
+## 3.0.0 development — dependency-aware typed-artifact research workflow DAG (unreleased)
+
+- Add a separate `qalc.workflow` v1 DAG manifest and `qalc.workflow-run-result` v1 result contract; the existing independent-task `qalc.experiment` v1 contract is unchanged.
+- Validate task IDs, unknown/duplicate dependencies, supported typed inputs and dependency cycles before scheduling.
+- Execute independent ready nodes concurrently within a bounded worker pool while preserving manifest order in results.
+- Add a typed artifact reference from a QALC Core periodic-chain producer task to a dependent `diagonalize_hermitian` analysis node.
+- Record producer task ID, artifact ID/type and SHA-256 in the consumer report; generate spectrum/eigensystem artifacts with numerical residual evidence.
+- Skip downstream tasks when prerequisites fail, and reflect artifact extraction skips/errors in workflow status.
+- Expose the DAG runner through Python, CLI and the local API; publish schemas, a runnable workflow example and DAG regression tests.
+- Keep the initial DAG deliberately narrow: no generalized eigenproblems, implicit unit conversions, cross-engine physical coupling, chained analysis nodes, checkpoint/resume or distributed scheduler.
+
+## 3.0.0 development — dependency-aware typed-artifact research workflows (unreleased)
+
+- Add a separate `qalc.workflow` v1 DAG manifest and `qalc.workflow-run-result` v1 report, without changing independent-task `qalc.experiment` v1 semantics.
+- Validate task IDs, dependency references, duplicate dependencies and cycles before execution.
+- Schedule independent ready nodes concurrently within bounded worker limits and preserve manifest order in results.
+- Add typed artifact references from producer tasks to dependent analysis tasks, including producer task ID and content SHA-256.
+- Add the first analysis node, `diagonalize_hermitian`, which consumes a validated, explicitly orthonormal QALC Core periodic-chain Hamiltonian and produces spectrum/eigenpair artifacts with numerical residual checks.
+- Preserve partial failures and mark downstream tasks skipped when dependencies fail; reflect artifact extraction skips/errors in the overall workflow status.
+- Expose the workflow through Python, CLI and local API; add formal input/result schemas, a runnable example and DAG regressions.
+
+## 3.0.0 development — QALC Core scientific-output pipeline (unreleased)
+
+- Add the `qalc.wavefunction-state` type for periodic-chain final wavefunctions, retaining exact complex amplitudes, time, norm, energy moments, basis ordering and source hashes.
+- Add a periodic-chain Hamiltonian reconstruction from the normalized QALC Core input after verifying its SHA-256 against the engine-run provenance.
+- Add ordinary Hermitian diagonalization to typed spectrum/eigensystem artifacts, including eigenpair and orthogonality residuals.
+- Require explicit orthonormal-basis metadata; reject overlap matrices/generalized eigenproblems and unsupported QALC Core geometry mappings.
+- Extend experiment ingestion, API/CLI, schemas, tests and installed-wheel smoke checks.
+
+## 3.0.0 development — QALC Core scientific-output pipeline (unreleased)
+
+- Add a typed `qalc.wavefunction-state` artifact for the completed QALC Core periodic-chain final state, preserving complex amplitudes, time, norm, energy expectation/variance, site ordering and source hashes.
+- Add deterministic periodic-chain Hamiltonian reconstruction from the SHA-256-verified normalized QALC Core input, explicitly documenting that the matrix is reconstructed by the existing model builder rather than copied from the native report.
+- Add a scoped `numpy.linalg.eigh` analysis operation that emits typed spectrum/eigensystem artifacts and records eigenpair and orthogonality residuals.
+- Reject overlap matrices, generalized eigenproblems and unsupported model basis mappings instead of silently treating them as ordinary orthonormal Hermitian matrices.
+- Extend CLI, local API, experiment ingestion, artifact-store schema, end-to-end tests and installed-wheel smoke coverage for this workflow.
+
+## 3.0.0 development — portable local research-project workspace (unreleased)
+
+- Expose the local `ProjectWorkspace` API and versioned `qalc.research-project` v1 manifest.
+- Add `qalc project init/run/add-experiment/list/verify` to run experiments into a project, preserve original result records and ingestion reports, and reference content-addressed artifacts.
+- Verify project result/report hashes, ingestion provenance links, artifact references, object-store integrity and unindexed files.
+- Add a formal project-manifest JSON Schema and end-to-end tests for the Python and CLI workflows, including corruption and path-safety checks.
+- Keep the project workspace local and single-writer across processes; transactional locking, hosted collaboration and remote synchronization remain future work.
+
+## 3.0.0 development — explicit experiment artifact ingestion (unreleased)
+
+- Add `ingest_experiment_artifacts` to verify a completed multi-engine experiment result and deposit supported typed artifacts into a local store.
+- Verify the preserved experiment input-manifest hash, task order, each successful engine-result hash, and engine identity before extraction.
+- Extract QALC Core scoped validation reports and completed Superatom radial eigensystems; record unsupported operations, failed source tasks and per-task extraction/storage errors.
+- Add the `qalc experiment ingest-artifacts` CLI command and a versioned ingestion-report JSON Schema.
+- Preserve the original experiment result, keep physics engines independent, and deduplicate repeat ingestion using content-addressed artifact hashes.
+
+## 3.0.0 development — local content-addressed artifact store (unreleased)
+
+- Add a local content-addressed store for validated `qalc.scientific-artifact` records, keyed by canonical SHA-256.
+- Add a versioned `qalc.artifact-store` manifest and object layout under `objects/<sha256>.json`.
+- Add Python `ArtifactStore.put/get/list/verify` operations, deduplication, atomic file replacement, retrieval-time hash and manifest-metadata checks, and orphan/corruption reporting.
+- Expose `qalc artifact put/get/list/verify` commands and publish the store manifest JSON Schema.
+- Keep v1 explicitly local and single-writer across processes; multi-process locking, remote synchronization, permissions, backups and binary sidecars remain future work.
+
+## 3.0.0 development — scoped QALC Core validation artifacts (unreleased)
+
+- Add explicit extraction from a completed QALC Core engine result into a typed `qalc.validation-report`.
+- Verify the preserved normalized input configuration against the source SHA-256 before extraction.
+- Record requested propagation completion, distinguish sentinel non-halt from symbolic-law verification, and preserve maximum symbolic residuals plus configured sentinel tolerances.
+- Scope a passed status strictly to the configured QALC Core execution/sentinel gates; do not present it as physical validation, convergence or experimental agreement.
+- Expose the extractor through Python, CLI and the local API, with synthetic and real-engine regressions.
+
+## 3.0.0 development — explicit native Superatom artifact extraction (unreleased)
+
+- Add a narrow extractor for one completed `superatom-ti` `fd_eigensystem` calculation, producing a typed `superatom.radial-eigensystem` artifact.
+- Preserve radial-grid values, energies, spinor components, basis ordering, discrete normalization, grid boundary label, model/sector metadata and source configuration/result hashes.
+- Reject incompatible engine/native schemas, other calculation types, missing states and incomplete provenance; retain the complete native engine report unchanged.
+- Test both a structural fixture and an actual Superatom solver run when optional engine dependencies are installed.
+- This does not convert radial states into a Hamiltonian or generic eigensystem; QALC Core extraction and cross-engine converters remain future work.
+
+## 3.0.0 development — typed scientific artifact contracts (unreleased)
+
+- Add the `qalc.scientific-artifact` v1 envelope, Python creation/validation API and stable SHA-256 fingerprint.
+- Define initial artifact families for Hamiltonian matrices (including explicit complex values), discrete eigensystems, spectra, observable series, Superatom radial eigensystems and validation reports.
+- Enforce scientific-context requirements for units, basis ordering, normalization and boundary conditions where applicable; validate matrix shape and declared Hermiticity, eigenvector dimensions, radial-grid monotonicity and radial-state dimensions.
+- Publish the Draft 2020-12 artifact schema and researcher-facing contract guide; include the module and schema in source/wheel distribution checks.
+- This is a typed-record and validation foundation only. Automatic engine-report extraction, artifact converters, binary sidecars and DAG-based artifact exchange remain future work.
+
+## 3.0.0 development — reproducible multi-engine experiments (unreleased)
+
+- Add the versioned `qalc.experiment` schema, bounded concurrent runner and Cartesian JSON-Pointer parameter sweeps for independent QALC Core and Superatom tasks.
+- Add `qalc experiment run` and `POST /experiments/run` so both specialist engines can run inside one experiment manifest.
+- Preserve manifest task order, native engine result envelopes, per-task status/timing, sweep coordinates, per-task configuration hashes, partial failures, the complete input manifest, runtime metadata, input SHA-256 and result SHA-256.
+- Add a joint-engine example manifest and concurrency, partial-failure, CLI and API regressions.
+- Document the broader research-platform roadmap, typed scientific artifact layer, dependency-aware workflows and long-term researcher workspace.
+- Experiment schema v1 does not imply physical coupling or task-to-task dependencies; durable scheduling, checkpoint/resume and cross-engine artifact exchange remain future milestones.
+
+## 3.0.0 development — unified QALC and Superatom engines (unreleased)
+
+- Add a multi-engine registry for QALC Core and the maintained Superatom TI Toolkit.
+- Vendor Superatom TI Toolkit 0.14.0 from a pinned upstream commit under `qalc_engines.superatom_ti`, preserving its MIT license and upstream provenance while excluding historical research archives.
+- Add a QALC adapter that executes Superatom's public workflow API and wraps the complete native `superatom.run-results` report in a versioned `qalc.engine-run-result` envelope.
+- Expose engine catalog, metadata and execution through the local FastAPI service (`GET /engines`, `GET /engines/{engine_id}`, `POST /engines/{engine_id}/run`), alongside the unified CLI.
+- Add `qalc engines`, `qalc engine info`, and `qalc engine run` commands; dispatch both QALC Core simulation requests and Superatom researcher-study configurations through one versioned result envelope, while retaining each engine’s native result schema and the standalone Superatom package/CLI.
+- Keep QALC `.qalc` Hamiltonian bundles separate from Superatom solver-result reports; do not infer unit conversions or represent radial eigenstates as generic Hamiltonian matrices.
+- Add upstream-toolkit and cross-engine parity regressions plus an isolated CI job. These changes are experimental and do not constitute a QALC 3.0.0 release.
+
 ## 2.0.0 release candidate — 2026-12-17
 
 QALC 2.0.0 is an interoperability release, not a self-consistent ab-initio electronic-structure package.

@@ -18,3 +18,14 @@ The QALC repository's MIT license applies to the QALC-authored source and docume
 ## Scientific method attribution
 
 The project implements or discusses established methods. Please cite the original methodological publications when using those methods in research. A selected reference list is provided in `docs/REFERENCES.md`; the larger focused literature audit is in `docs/STAGE8_NOVELTY_AUDIT.md`.
+
+## Vendored Superatom TI Toolkit source
+
+QALC 3.0 development vendors the maintained Superatom TI Toolkit numerical package under `qalc_engines/superatom_ti`:
+
+- Upstream: https://github.com/AgentZarif/superatom-paper-research
+- Pinned source commit: `932e7433a593336c39f877d2f19c5cc9b5536728`
+- Upstream distribution/version: `superatom-ti-toolkit` 0.14.0
+- License: MIT; the upstream license text is included at `qalc_engines/superatom_ti/LICENSE` in the source distribution and installed package.
+
+Only the maintained runtime package is vendored. The historical research scripts/data and upstream standalone CLI are not included in QALC's runtime. QALC continues to depend on NumPy and SciPy as separately installed packages; the optional `superatom` extra selects versions meeting the upstream solver's declared minimums.

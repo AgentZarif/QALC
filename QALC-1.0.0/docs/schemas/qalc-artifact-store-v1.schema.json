@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:qalc:schema:qalc-artifact-store-v1",
+  "title": "QALC artifact-store manifest v1",
+  "description": "Index for local content-addressed qalc.scientific-artifact v1 objects.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "schema_version",
+    "store_id",
+    "created_at_utc",
+    "updated_at_utc",
+    "objects"
+  ],
+  "properties": {
+    "schema": {
+      "const": "qalc.artifact-store"
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "store_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{32}$"
+    },
+    "created_at_utc": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "(?:Z|\\+00:00)$"
+    },
+    "updated_at_utc": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "(?:Z|\\+00:00)$"
+    },
+    "objects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sha256",
+          "artifact_id",
+          "artifact_type",
+          "producer_engine_id",
+          "created_at_utc"
+        ],
+        "properties": {
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "artifact_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 96
+          },
+          "artifact_type": {
+            "enum": [
+              "qalc.hamiltonian.matrix",
+              "qalc.eigensystem",
+              "qalc.spectrum",
+              "qalc.observable-series",
+              "qalc.wavefunction-state",
+              "superatom.radial-eigensystem",
+              "qalc.validation-report"
+            ]
+          },
+          "producer_engine_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "created_at_utc": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "(?:Z|\\+00:00)$"
+          }
+        }
+      }
+    }
+  }
+}

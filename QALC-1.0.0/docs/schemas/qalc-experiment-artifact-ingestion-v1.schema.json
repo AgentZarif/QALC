@@ -1,0 +1,276 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:qalc:schema:qalc-experiment-artifact-ingestion-v1",
+  "title": "QALC experiment artifact ingestion report v1",
+  "description": "Auditable record of supported typed-artifact extraction and local-store writes from a completed multi-engine experiment report.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "schema_version",
+    "experiment",
+    "status",
+    "source_experiment_sha256",
+    "source_input_sha256",
+    "started_at_utc",
+    "finished_at_utc",
+    "duration_seconds",
+    "summary",
+    "store",
+    "tasks",
+    "artifacts",
+    "scientific_scope"
+  ],
+  "properties": {
+    "schema": {
+      "const": "qalc.experiment-artifact-ingestion"
+    },
+    "schema_version": {
+      "const": 1
+    },
+    "experiment": {
+      "type": "object"
+    },
+    "status": {
+      "enum": [
+        "ingested",
+        "partial",
+        "no_artifacts",
+        "failed"
+      ]
+    },
+    "source_experiment_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "source_input_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "started_at_utc": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "(?:Z|\\+00:00)$"
+    },
+    "finished_at_utc": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "(?:Z|\\+00:00)$"
+    },
+    "duration_seconds": {
+      "type": "number",
+      "minimum": 0
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "task_count",
+        "artifact_count",
+        "skipped_count",
+        "error_count",
+        "store_object_count"
+      ],
+      "properties": {
+        "task_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "artifact_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "skipped_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "error_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "store_object_count": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "store": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "schema_version"
+      ],
+      "properties": {
+        "schema": {
+          "const": "qalc.artifact-store"
+        },
+        "schema_version": {
+          "const": 1
+        }
+      }
+    },
+    "tasks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "task_id",
+          "engine_id",
+          "source_status",
+          "status",
+          "artifacts",
+          "skipped",
+          "errors"
+        ],
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "engine_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_status": {
+            "enum": [
+              "succeeded",
+              "failed"
+            ]
+          },
+          "status": {
+            "enum": [
+              "ingested",
+              "partial",
+              "no_supported_artifacts",
+              "source_task_failed",
+              "failed"
+            ]
+          },
+          "artifacts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/artifactRef"
+            }
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/error"
+            }
+          }
+        }
+      }
+    },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/artifactRef"
+      }
+    },
+    "scientific_scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "native_extraction_and_explicit_analysis_only",
+        "physical_coupling_implied",
+        "note"
+      ],
+      "properties": {
+        "native_extraction_and_explicit_analysis_only": {
+          "const": true
+        },
+        "physical_coupling_implied": {
+          "const": false
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  },
+  "$defs": {
+    "artifactRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "task_id",
+        "engine_id",
+        "artifact_id",
+        "artifact_type",
+        "sha256",
+        "created",
+        "deduplicated"
+      ],
+      "properties": {
+        "task_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "engine_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "calculation_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "artifact_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96
+        },
+        "artifact_type": {
+          "enum": [
+            "qalc.hamiltonian.matrix",
+            "qalc.eigensystem",
+            "qalc.spectrum",
+            "qalc.observable-series",
+            "superatom.radial-eigensystem",
+            "qalc.validation-report"
+          ]
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "created": {
+          "type": "boolean"
+        },
+        "deduplicated": {
+          "type": "boolean"
+        }
+      }
+    },
+    "error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "stage",
+        "error_type",
+        "message"
+      ],
+      "properties": {
+        "stage": {
+          "type": "string",
+          "minLength": 1
+        },
+        "error_type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "message": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}
