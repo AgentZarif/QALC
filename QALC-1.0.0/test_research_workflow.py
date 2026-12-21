@@ -211,6 +211,24 @@ class ResearchWorkflowExecutionTests(unittest.TestCase):
         self.assertIn("did not publish", analysis["error"]["message"])
         self.assertEqual(report["status"], "partial_failure")
 
+    def test_unsupported_model_artifact_skip_is_reflected_in_overall_status(self):
+        request = {
+            "schema": "qalc.workflow",
+            "schema_version": 1,
+            "workflow": {"id": "unsupported-basis-check", "title": "Unsupported basis check"},
+            "tasks": [{
+                "id": "mackay-core",
+                "kind": "engine",
+                "engine": "qalc-core",
+                "config": {"model": "mackay_peierls", "order": 1, "steps": 2, "dt": 0.02},
+            }],
+        }
+        report = run_research_workflow(request)
+        self.assertEqual(report["status"], "partial_failure")
+        self.assertEqual(report["tasks"][0]["status"], "succeeded")
+        self.assertEqual(report["execution"]["artifact_skipped_count"], 1)
+        self.assertEqual(report["execution"]["artifact_error_count"], 0)
+
     def test_workflow_does_not_claim_physical_coupling(self):
         report = run_research_workflow(periodic_chain_workflow())
         self.assertTrue(report["scientific_scope"]["typed_artifact_inputs"])
@@ -271,6 +289,8 @@ class ResearchWorkflowInterfaceTests(unittest.TestCase):
         self.assertEqual(input_schema["properties"]["schema_version"]["const"], 1)
         self.assertEqual(result_schema["properties"]["schema"]["const"], WORKFLOW_RESULT_SCHEMA)
         self.assertEqual(result_schema["properties"]["schema_version"]["const"], 1)
+        self.assertIn("artifact_skipped_count", result_schema["properties"]["execution"]["required"])
+        self.assertIn("artifact_error_count", result_schema["properties"]["execution"]["required"])
 
 
 if __name__ == "__main__":
