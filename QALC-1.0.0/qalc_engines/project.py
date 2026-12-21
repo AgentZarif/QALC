@@ -274,6 +274,8 @@ def _validate_project_manifest(manifest: Any) -> dict[str, Any]:
     workflow_layout = {**legacy_layout, "workflows_directory": "workflows"}
     if not isinstance(layout, Mapping) or dict(layout) not in (legacy_layout, workflow_layout):
         raise ProjectError("project layout does not match the supported v1 directory contract")
+    if data["workflows"] and dict(layout) != workflow_layout:
+        raise ProjectError("a project with workflow entries must declare the workflows directory in its layout")
 
     experiments = data.get("experiments")
     if not isinstance(experiments, list):
