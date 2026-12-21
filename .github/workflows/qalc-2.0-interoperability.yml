@@ -193,6 +193,9 @@ jobs:
           /tmp/qalc-wheel-smoke/bin/qalc evaluate --help
           /tmp/qalc-wheel-smoke/bin/qalc artifact --help
           /tmp/qalc-wheel-smoke/bin/qalc artifact validate --help
+          /tmp/qalc-wheel-smoke/bin/qalc artifact extract-qalc-core-wavefunction --help
+          /tmp/qalc-wheel-smoke/bin/qalc artifact extract-qalc-core-hamiltonian --help
+          /tmp/qalc-wheel-smoke/bin/qalc artifact diagonalize --help
           /tmp/qalc-wheel-smoke/bin/qalc artifact extract-superatom-radial --help
           /tmp/qalc-wheel-smoke/bin/qalc artifact extract-qalc-core-validation --help
           /tmp/qalc-wheel-smoke/bin/qalc artifact put --help
@@ -208,6 +211,31 @@ jobs:
           import qalc_manybody
           import qalc_tensornetwork
           print("Installed-wheel imports passed")
+          PY
+          /tmp/qalc-wheel-smoke/bin/python - <<'PY'
+          import json
+          from pathlib import Path
+          Path("/tmp/qalc-core-request.json").write_text(json.dumps({
+              "model": "periodic_chain", "n_sites": 8, "steps": 4, "dt": 0.02
+          }), encoding="utf-8")
+          PY
+          /tmp/qalc-wheel-smoke/bin/qalc engine run qalc-core --config /tmp/qalc-core-request.json --output /tmp/qalc-wheel-core-run.json
+          /tmp/qalc-wheel-smoke/bin/qalc artifact extract-qalc-core-wavefunction --input /tmp/qalc-wheel-core-run.json --output /tmp/qalc-wheel-wavefunction.json
+          /tmp/qalc-wheel-smoke/bin/qalc artifact extract-qalc-core-hamiltonian --input /tmp/qalc-wheel-core-run.json --output /tmp/qalc-wheel-H.json
+          /tmp/qalc-wheel-smoke/bin/qalc artifact diagonalize --input /tmp/qalc-wheel-H.json --spectrum-output /tmp/qalc-wheel-spectrum.json --eigensystem-output /tmp/qalc-wheel-eigenpairs.json
+          /tmp/qalc-wheel-smoke/bin/python - <<'PY'
+          import json
+          from pathlib import Path
+          wave = json.loads(Path("/tmp/qalc-wheel-wavefunction.json").read_text(encoding="utf-8"))
+          h = json.loads(Path("/tmp/qalc-wheel-H.json").read_text(encoding="utf-8"))
+          spectrum = json.loads(Path("/tmp/qalc-wheel-spectrum.json").read_text(encoding="utf-8"))
+          eigenpairs = json.loads(Path("/tmp/qalc-wheel-eigenpairs.json").read_text(encoding="utf-8"))
+          assert wave["artifact_type"] == "qalc.wavefunction-state"
+          assert h["artifact_type"] == "qalc.hamiltonian.matrix"
+          assert spectrum["artifact_type"] == "qalc.spectrum"
+          assert eigenpairs["artifact_type"] == "qalc.eigensystem"
+          assert len(spectrum["payload"]["energy_values"]) == 8
+          print("Installed-wheel QALC Core wavefunction/Hamiltonian/spectrum/eigenpairs workflow passed")
           PY
           /tmp/qalc-wheel-smoke/bin/python - <<'PY'
           import numpy as np
@@ -285,6 +313,9 @@ jobs:
           qalc engine info qalc-core --json
           qalc engine info superatom-ti --json
           qalc engine run qalc-core --config examples/periodic_chain_request.json --output /tmp/qalc-core-engine-run.json
+          qalc artifact extract-qalc-core-wavefunction --input /tmp/qalc-core-engine-run.json --output /tmp/qalc-core-wavefunction.json
+          qalc artifact extract-qalc-core-hamiltonian --input /tmp/qalc-core-engine-run.json --output /tmp/qalc-core-hamiltonian.json
+          qalc artifact diagonalize --input /tmp/qalc-core-hamiltonian.json --spectrum-output /tmp/qalc-core-spectrum.json --eigensystem-output /tmp/qalc-core-eigenpairs.json
           qalc engine run superatom-ti --config examples/superatom_ti_study.json --output /tmp/qalc-superatom-engine-run.json
           qalc experiment run --config examples/multi_engine_experiment.json --output /tmp/qalc-joint-experiment.json
           qalc experiment ingest-artifacts --help
