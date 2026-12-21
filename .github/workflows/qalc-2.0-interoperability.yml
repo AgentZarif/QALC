@@ -79,9 +79,11 @@ jobs:
               "qalc_engines/workflow.py",
               "qalc_engines/artifacts.py",
               "qalc_engines/project.py",
+              "qalc_engines/research_workflow.py",
               "qalc_engines/artifact_store.py",
               "qalc_engines/ingestion.py",
               "qalc_engines/project.py",
+              "qalc_engines/research_workflow.py",
               "qalc_engines/superatom_ti/__init__.py",
               "qalc_engines/superatom_ti/_exact.py",
               "qalc_engines/superatom_ti/api.py",
@@ -93,6 +95,7 @@ jobs:
               "test_artifact_store.py",
               "test_experiment_ingestion.py",
               "test_project_workspace.py",
+              "test_research_workflow.py",
               "examples/superatom_ti_study.json",
               "examples/multi_engine_experiment.json",
               "docs/QALC_3.0_SUPERATOM_INTEGRATION.md",
@@ -101,6 +104,9 @@ jobs:
               "docs/schemas/qalc-experiment-run-result-v1.schema.json",
               "docs/schemas/qalc-scientific-artifact-v1.schema.json",
               "docs/schemas/qalc-research-project-v1.schema.json",
+              "docs/schemas/qalc-workflow-v1.schema.json",
+              "docs/schemas/qalc-workflow-run-result-v1.schema.json",
+              "examples/periodic_chain_dag_workflow.json",
               "docs/schemas/qalc-artifact-store-v1.schema.json",
               "docs/schemas/qalc-experiment-artifact-ingestion-v1.schema.json",
               "docs/schemas/qalc-experiment-v1.schema.json",
@@ -196,6 +202,7 @@ jobs:
           /tmp/qalc-wheel-smoke/bin/qalc artifact extract-qalc-core-wavefunction --help
           /tmp/qalc-wheel-smoke/bin/qalc artifact extract-qalc-core-hamiltonian --help
           /tmp/qalc-wheel-smoke/bin/qalc artifact diagonalize --help
+          /tmp/qalc-wheel-smoke/bin/qalc workflow run --help
           /tmp/qalc-wheel-smoke/bin/qalc artifact extract-superatom-radial --help
           /tmp/qalc-wheel-smoke/bin/qalc artifact extract-qalc-core-validation --help
           /tmp/qalc-wheel-smoke/bin/qalc artifact put --help
@@ -236,6 +243,44 @@ jobs:
           assert eigenpairs["artifact_type"] == "qalc.eigensystem"
           assert len(spectrum["payload"]["energy_values"]) == 8
           print("Installed-wheel QALC Core wavefunction/Hamiltonian/spectrum/eigenpairs workflow passed")
+          PY
+          /tmp/qalc-wheel-smoke/bin/python - <<'PY'
+          import json
+          from pathlib import Path
+          workflow = {
+              "schema": "qalc.workflow",
+              "schema_version": 1,
+              "workflow": {"id": "wheel-dag-smoke", "title": "Installed-wheel DAG smoke test"},
+              "execution": {"max_workers": 2},
+              "tasks": [
+                  {
+                      "id": "core",
+                      "kind": "engine",
+                      "engine": "qalc-core",
+                      "config": {"model": "periodic_chain", "n_sites": 8, "steps": 3, "dt": 0.02},
+                  },
+                  {
+                      "id": "spectrum",
+                      "kind": "analysis",
+                      "operation": "diagonalize_hermitian",
+                      "input": {"task_id": "core", "artifact_type": "qalc.hamiltonian.matrix"},
+                      "depends_on": ["core"],
+                  },
+              ],
+          }
+          Path("/tmp/qalc-wheel-dag.json").write_text(json.dumps(workflow), encoding="utf-8")
+          PY
+          /tmp/qalc-wheel-smoke/bin/qalc workflow run --config /tmp/qalc-wheel-dag.json --output /tmp/qalc-wheel-dag-result.json
+          /tmp/qalc-wheel-smoke/bin/python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("/tmp/qalc-wheel-dag-result.json").read_text(encoding="utf-8"))
+          assert report["schema"] == "qalc.workflow-run-result"
+          assert report["status"] == "succeeded"
+          analysis = next(task for task in report["tasks"] if task["task_id"] == "spectrum")
+          assert analysis["status"] == "succeeded"
+          assert {item["artifact_type"] for item in analysis["artifacts"]} == {"qalc.spectrum", "qalc.eigensystem"}
+          print("Installed-wheel dependency-aware typed-artifact DAG workflow passed")
           PY
           /tmp/qalc-wheel-smoke/bin/python - <<'PY'
           import numpy as np
@@ -308,7 +353,7 @@ jobs:
           python -m pip install -e ".[superatom]"
       - name: Run upstream toolkit parity and QALC adapter/API tests
         run: |
-          python -m unittest test_superatom_toolkit test_superatom_integration test_scientific_artifacts test_artifact_store test_experiment_ingestion test_project_workspace -v
+          python -m unittest test_superatom_toolkit test_superatom_integration test_scientific_artifacts test_artifact_store test_experiment_ingestion test_project_workspace test_research_workflow -v
           qalc engines --json
           qalc engine info qalc-core --json
           qalc engine info superatom-ti --json
@@ -316,6 +361,7 @@ jobs:
           qalc artifact extract-qalc-core-wavefunction --input /tmp/qalc-core-engine-run.json --output /tmp/qalc-core-wavefunction.json
           qalc artifact extract-qalc-core-hamiltonian --input /tmp/qalc-core-engine-run.json --output /tmp/qalc-core-hamiltonian.json
           qalc artifact diagonalize --input /tmp/qalc-core-hamiltonian.json --spectrum-output /tmp/qalc-core-spectrum.json --eigensystem-output /tmp/qalc-core-eigenpairs.json
+          qalc workflow run --config examples/periodic_chain_dag_workflow.json --output /tmp/qalc-dag-workflow.json
           qalc engine run superatom-ti --config examples/superatom_ti_study.json --output /tmp/qalc-superatom-engine-run.json
           qalc experiment run --config examples/multi_engine_experiment.json --output /tmp/qalc-joint-experiment.json
           qalc experiment ingest-artifacts --help
