@@ -225,6 +225,23 @@ class ProjectWorkspace:
         title: str,
         description: str = "",
     ) -> "ProjectWorkspace":
+        with _PROJECT_LOCK:
+            return cls._create_unlocked(
+                root,
+                project_id=project_id,
+                title=title,
+                description=description,
+            )
+
+    @classmethod
+    def _create_unlocked(
+        cls,
+        root: str | Path,
+        *,
+        project_id: str,
+        title: str,
+        description: str = "",
+    ) -> "ProjectWorkspace":
         workspace = cls(root)
         if workspace.root.is_symlink():
             raise ProjectError("project root must not be a symlink")
@@ -308,6 +325,12 @@ class ProjectWorkspace:
 
     def add_experiment_result(self, result: Mapping[str, Any]) -> dict[str, Any]:
         """Preserve one experiment result and ingest its supported artifacts."""
+        with _PROJECT_LOCK:
+            return self._add_experiment_result_unlocked(result)
+
+    def _add_experiment_result_unlocked(
+        self, result: Mapping[str, Any]
+    ) -> dict[str, Any]:
         data = _validate_project_manifest(self._read_manifest())
         experiment = result.get("experiment") if isinstance(result, Mapping) else None
         if not isinstance(experiment, Mapping):
@@ -407,6 +430,10 @@ class ProjectWorkspace:
 
     def verify(self) -> dict[str, Any]:
         """Verify project files, report-to-result links, artifact references and store."""
+        with _PROJECT_LOCK:
+            return self._verify_unlocked()
+
+    def _verify_unlocked(self) -> dict[str, Any]:
         manifest = self._read_manifest()
         issues: list[dict[str, Any]] = []
         verified_experiments = 0
