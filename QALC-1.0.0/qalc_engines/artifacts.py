@@ -208,8 +208,11 @@ def _validate_eigensystem(context: dict[str, Any], payload: dict[str, Any]) -> N
     _only_keys(payload, {"eigenvalues", "eigenvectors"}, {"eigenvalues", "eigenvectors"})
     _unit(context, "energy", artifact_type)
     _basis_ordering(context, artifact_type)
-    _text(
-        _object(context.get("normalization"), "scientific_context.normalization").get("convention"),
+    normalization = _object(
+        context.get("normalization"), "scientific_context.normalization"
+    )
+    convention = _text(
+        normalization.get("convention"),
         "scientific_context.normalization.convention",
     )
     eigenvalues = _number_array(payload.get("eigenvalues"), "payload.eigenvalues")
@@ -224,6 +227,25 @@ def _validate_eigensystem(context: dict[str, Any], payload: dict[str, Any]) -> N
         dimensions.add(len(parsed))
     if len(dimensions) != 1:
         raise ArtifactValidationError("all eigenvectors must have the same basis dimension")
+    vector_dimension = next(iter(dimensions))
+    basis = _object(context.get("basis"), "scientific_context.basis")
+    if "dimension" in basis and basis["dimension"] != vector_dimension:
+        raise ArtifactValidationError(
+            "eigenvector dimension does not match scientific_context.basis.dimension"
+        )
+    if convention == "euclidean_l2":
+        norm_tolerance = _number(
+            normalization.get("consistency_tolerance", 1e-8),
+            "scientific_context.normalization.consistency_tolerance",
+        )
+        if norm_tolerance < 0:
+            raise ArtifactValidationError("eigensystem normalization tolerance must be non-negative")
+        for index, vector in enumerate(eigenvectors):
+            norm = sum(abs(_complex(item, f"eigenvector[{index}]")) ** 2 for item in vector)
+            if abs(norm - 1.0) > norm_tolerance:
+                raise ArtifactValidationError(
+                    f"eigenvector {index} is not Euclidean-normalized within tolerance"
+                )
 
 
 def _validate_wavefunction_state(
