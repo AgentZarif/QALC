@@ -160,6 +160,25 @@ qalc project verify --root research/my-project
 
 `project run` executes the same versioned `qalc.experiment` manifest as `qalc experiment run`, preserves the complete `qalc.experiment-run-result` under `experiments/<experiment-id>/result.json`, writes an ingestion report beside it, and stores explicitly supported artifacts in the project's content-addressed `artifacts/` store. The source experiment result remains the authoritative execution record; artifact ingestion is a separate, auditable post-run step performed automatically by the project command.
 
+Save a dependency-aware DAG run in the same project workspace:
+
+```bash
+qalc project run-workflow \
+  --root research/my-project \
+  --config examples/periodic_chain_dag_workflow.json
+qalc project list-workflows --root research/my-project
+```
+
+To import a workflow result that was already produced elsewhere:
+
+```bash
+qalc project add-workflow \
+  --root research/my-project \
+  --input outputs/periodic-chain-dag.json
+```
+
+The project preserves the full `qalc.workflow-run-result`, validates its input-manifest and engine-result fingerprints, stores every typed output artifact, and records each artifact's task, type and SHA-256 in the project manifest. It also checks that a successful analysis node consumed the exact artifact published by its declared dependency. `project verify` rechecks those producer/consumer links and the artifacts in the content-addressed store. Older v1 project manifests without a workflow index remain readable; newly created projects include a `workflows/` directory and optional workflow index.
+
 To add a saved result instead of running it again:
 
 ```bash
