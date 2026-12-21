@@ -101,6 +101,50 @@ def _json_contains_expected_fields(actual: Any, expected: Any) -> bool:
     return actual == expected
 
 
+def _verify_workflow_analysis_specification(
+    task: Mapping[str, Any],
+    manifest_task: Mapping[str, Any],
+) -> None:
+    """Tie the completed analysis task and residual gate to its authored node."""
+    task_id = task.get("task_id", "<unknown>")
+    if task.get("kind") != "analysis" or manifest_task.get("kind") != "analysis":
+        raise ProjectError(f"workflow task {task_id!r} analysis specification has the wrong kind")
+    if task.get("operation") != manifest_task.get("operation"):
+        raise ProjectError(f"workflow task {task_id!r} operation does not match its input")
+    actual_input = task.get("input")
+    expected_input = manifest_task.get("input")
+    if not isinstance(actual_input, Mapping) or not isinstance(expected_input, Mapping):
+        raise ProjectError(f"workflow task {task_id!r} analysis input specification is missing")
+    if (
+        actual_input.get("task_id") != expected_input.get("task_id")
+        or actual_input.get("artifact_type") != expected_input.get("artifact_type")
+    ):
+        raise ProjectError(
+            f"workflow task {task_id!r} analysis input specification does not match its input manifest"
+        )
+    requested_tolerance = manifest_task.get("tolerance", 1e-10)
+    if (
+        isinstance(requested_tolerance, bool)
+        or not isinstance(requested_tolerance, (int, float))
+        or not (0 < float(requested_tolerance) < float("inf"))
+    ):
+        raise ProjectError(f"workflow task {task_id!r} manifest tolerance is invalid")
+    validation = task.get("validation")
+    if not isinstance(validation, Mapping):
+        raise ProjectError(f"workflow task {task_id!r} analysis validation record is missing")
+    actual_tolerance = validation.get("requested_tolerance")
+    if (
+        isinstance(actual_tolerance, bool)
+        or not isinstance(actual_tolerance, (int, float))
+        or float(actual_tolerance) != float(requested_tolerance)
+    ):
+        raise ProjectError(
+            f"workflow task {task_id!r} requested tolerance does not match its input manifest"
+        )
+    if validation.get("status") != "passed":
+        raise ProjectError(f"workflow task {task_id!r} has no passed numerical validation record")
+
+
 def _verify_workflow_analysis_artifact_lineage(
     task: Mapping[str, Any],
     parent_artifact: Mapping[str, Any],
@@ -826,15 +870,9 @@ class ProjectWorkspace:
             source = task.get("input")
             if not isinstance(source, Mapping):
                 raise ProjectError(f"analysis task {task['task_id']!r} is missing its input reference")
-            manifest_source = manifest_task_index[task["task_id"]].get("input")
-            if (
-                not isinstance(manifest_source, Mapping)
-                or source.get("task_id") != manifest_source.get("task_id")
-                or source.get("artifact_type") != manifest_source.get("artifact_type")
-            ):
-                raise ProjectError(
-                    f"analysis task {task['task_id']!r} input specification does not match its workflow manifest"
-                )
+            _verify_workflow_analysis_specification(
+                task, manifest_task_index[task["task_id"]]
+            )
             source_task_id = source.get("task_id")
             source_type = source.get("artifact_type")
             if source_task_id not in task_index or source_task_id not in task.get("depends_on", []):
@@ -1101,8 +1139,8 @@ class ProjectWorkspace:
                         raise ProjectError(f"workflow task {task['task_id']!r} kind does not match its input")
                     if task.get("kind") == "engine" and task.get("engine_id") != manifest_task.get("engine"):
                         raise ProjectError(f"workflow task {task['task_id']!r} engine does not match its input")
-                    if task.get("kind") == "analysis" and task.get("operation") != manifest_task.get("operation"):
-                        raise ProjectError(f"workflow task {task['task_id']!r} operation does not match its input")
+                    if task.get("kind") == "analysis" and task.get("status") == "succeeded":
+                        _verify_workflow_analysis_specification(task, manifest_task)
 
                 succeeded = sum(task.get("status") == "succeeded" for task in tasks)
                 failed = sum(task.get("status") == "failed" for task in tasks)
