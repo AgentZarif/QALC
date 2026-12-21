@@ -90,6 +90,7 @@ class ScientificArtifactTests(unittest.TestCase):
             scientific_context={
                 "units": {"energy": "eV"},
                 "basis": {"ordering": "spin-major, site-minor"},
+                "normalization": {"convention": "orthonormal_site_basis"},
             },
             payload={
                 "representation": "dense-row-major",
@@ -116,6 +117,7 @@ class ScientificArtifactTests(unittest.TestCase):
             "scientific_context": {
                 "units": {"energy": "eV"},
                 "basis": {"ordering": "site-major"},
+                "normalization": {"convention": "orthonormal_site_basis"},
             },
             "payload": {
                 "representation": "dense-row-major",
@@ -137,7 +139,11 @@ class ScientificArtifactTests(unittest.TestCase):
             "artifact_type": "qalc.hamiltonian.matrix",
             "created_at_utc": "2026-12-20T00:00:00Z",
             "producer": {"engine_id": "qalc-core"},
-            "scientific_context": {"units": {"energy": "eV"}, "basis": {"ordering": "site-major"}},
+            "scientific_context": {
+                "units": {"energy": "eV"},
+                "basis": {"ordering": "site-major"},
+                "normalization": {"convention": "orthonormal_site_basis"},
+            },
             "payload": {
                 "representation": "dense-row-major",
                 "matrix_kind": "hamiltonian",
@@ -849,6 +855,7 @@ class ScientificArtifactTests(unittest.TestCase):
             "scientific_context": {
                 "units": {"energy": "eV"},
                 "basis": {"ordering": "site-major"},
+                "normalization": {"convention": "orthonormal_site_basis"},
             },
             "payload": {
                 "representation": "dense-row-major",
