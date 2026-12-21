@@ -23,6 +23,13 @@ from .ingestion import (
 )
 from .project import PROJECT_SCHEMA, PROJECT_SCHEMA_VERSION, ProjectError, ProjectWorkspace
 from .registry import EngineError, get_engine_info, list_engines
+from .research_workflow import (
+    WORKFLOW_SCHEMA,
+    WORKFLOW_SCHEMA_VERSION,
+    WORKFLOW_RESULT_SCHEMA,
+    WORKFLOW_RESULT_SCHEMA_VERSION,
+    run_research_workflow,
+)
 from .runner import run_engine, superatom_dependencies_available, superatom_dependency_status
 from .workflow import run_experiment
 
@@ -53,6 +60,11 @@ __all__ = [
     "list_engines",
     "run_engine",
     "run_experiment",
+    "WORKFLOW_SCHEMA",
+    "WORKFLOW_SCHEMA_VERSION",
+    "WORKFLOW_RESULT_SCHEMA",
+    "WORKFLOW_RESULT_SCHEMA_VERSION",
+    "run_research_workflow",
     "superatom_dependencies_available",
     "superatom_dependency_status",
     "validate_artifact",
