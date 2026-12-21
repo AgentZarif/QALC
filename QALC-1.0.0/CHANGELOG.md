@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.0.0 development — dependency-aware typed-artifact research workflow DAG (unreleased)
+
+- Add a separate `qalc.workflow` v1 DAG manifest and `qalc.workflow-run-result` v1 result contract; the existing independent-task `qalc.experiment` v1 contract is unchanged.
+- Validate task IDs, unknown/duplicate dependencies, supported typed inputs and dependency cycles before scheduling.
+- Execute independent ready nodes concurrently within a bounded worker pool while preserving manifest order in results.
+- Add a typed artifact reference from a QALC Core periodic-chain producer task to a dependent `diagonalize_hermitian` analysis node.
+- Record producer task ID, artifact ID/type and SHA-256 in the consumer report; generate spectrum/eigensystem artifacts with numerical residual evidence.
+- Skip downstream tasks when prerequisites fail, and reflect artifact extraction skips/errors in workflow status.
+- Expose the DAG runner through Python, CLI and the local API; publish schemas, a runnable workflow example and DAG regression tests.
+- Keep the initial DAG deliberately narrow: no generalized eigenproblems, implicit unit conversions, cross-engine physical coupling, chained analysis nodes, checkpoint/resume or distributed scheduler.
+
 ## 3.0.0 development — dependency-aware typed-artifact research workflows (unreleased)
 
 - Add a separate `qalc.workflow` v1 DAG manifest and `qalc.workflow-run-result` v1 report, without changing independent-task `qalc.experiment` v1 semantics.
