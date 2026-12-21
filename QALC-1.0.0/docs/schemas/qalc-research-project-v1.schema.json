@@ -53,10 +53,21 @@
       }
     },
     "layout": {
-      "const": {
-        "experiments_directory": "experiments",
-        "artifact_store_directory": "artifacts"
-      }
+      "oneOf": [
+        {
+          "const": {
+            "experiments_directory": "experiments",
+            "artifact_store_directory": "artifacts"
+          }
+        },
+        {
+          "const": {
+            "experiments_directory": "experiments",
+            "artifact_store_directory": "artifacts",
+            "workflows_directory": "workflows"
+          }
+        }
+      ]
     },
     "experiments": {
       "type": "array",
@@ -162,6 +173,124 @@
                   "minLength": 1
                 },
                 "engine_id": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          },
+          "added_at_utc": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "(?:Z|\\+00:00)$"
+          }
+        }
+      }
+    },
+    "workflows": {
+      "type": "array",
+      "description": "Optional dependency-aware workflow index; omitted in older v1 projects.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "workflow_id",
+          "title",
+          "status",
+          "result_path",
+          "result_sha256",
+          "input_sha256",
+          "task_count",
+          "succeeded_tasks",
+          "failed_tasks",
+          "skipped_tasks",
+          "artifact_skip_count",
+          "artifact_error_count",
+          "artifact_refs",
+          "added_at_utc"
+        ],
+        "properties": {
+          "workflow_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "enum": [
+              "succeeded",
+              "partial_failure",
+              "failed"
+            ]
+          },
+          "result_path": {
+            "type": "string",
+            "pattern": "^workflows/[A-Za-z0-9][A-Za-z0-9_.-]{0,63}/result\\.json$"
+          },
+          "result_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "input_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "task_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "succeeded_tasks": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "failed_tasks": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "skipped_tasks": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "artifact_skip_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "artifact_error_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "artifact_refs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "sha256",
+                "artifact_id",
+                "artifact_type",
+                "task_id",
+                "producer"
+              ],
+              "properties": {
+                "sha256": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "artifact_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "artifact_type": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "task_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "producer": {
                   "type": "string",
                   "minLength": 1
                 }
