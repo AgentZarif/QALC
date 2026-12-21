@@ -86,9 +86,13 @@ qalc project run --root research/my-project --config examples/multi_engine_exper
 # Inspect saved experiments and verify every result, report and artifact hash.
 qalc project list --root research/my-project
 qalc project verify --root research/my-project
+
+# Run a dependency-aware DAG directly into the same project.
+qalc project run-workflow --root research/my-project --config examples/periodic_chain_dag_workflow.json
+qalc project list-workflows --root research/my-project
 ```
 
-Existing experiment result JSON can also be added with `qalc project add-experiment --root ... --input ...`. The manifest schema is `docs/schemas/qalc-research-project-v1.schema.json`. Project verification checks canonical result/report files, their SHA-256 references, ingestion-to-result links, artifact references, the underlying store and unindexed project files. The workspace is a single-writer local format; it does not provide multi-process transactions, remote synchronization, collaboration permissions, or a graphical interface yet. See [the project and artifact architecture](docs/SCIENTIFIC_ARTIFACTS.md).
+Existing experiment result JSON can also be added with `qalc project add-experiment --root ... --input ...`. Dependency-aware workflow runs can be saved with `qalc project run-workflow --root ... --config ...` or imported with `qalc project add-workflow --root ... --input ...`; inspect them with `qalc project list-workflows`. Workflow outputs, including producer and analysis artifacts, are preserved in the same content-addressed store. Project verification checks canonical experiment and workflow results, their SHA-256 references, ingestion reports, workflow task dependencies, exact producer-to-consumer artifact references, the underlying store and unindexed files. The versioned manifest schema accepts older v1 projects without a workflow list. The workspace is a single-writer local format; it does not provide multi-process transactions, remote synchronization, collaboration permissions, or a graphical interface yet. See [the project and artifact architecture](docs/SCIENTIFIC_ARTIFACTS.md).
 
 ### QALC Core scientific-output pipeline (3.0-C development)
 
