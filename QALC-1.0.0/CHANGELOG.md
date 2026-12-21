@@ -2,6 +2,14 @@
 
 ## 3.0.0 development — QALC Core scientific-output pipeline (unreleased)
 
+- Add the `qalc.wavefunction-state` type for periodic-chain final wavefunctions, retaining exact complex amplitudes, time, norm, energy moments, basis ordering and source hashes.
+- Add a periodic-chain Hamiltonian reconstruction from the normalized QALC Core input after verifying its SHA-256 against the engine-run provenance.
+- Add ordinary Hermitian diagonalization to typed spectrum/eigensystem artifacts, including eigenpair and orthogonality residuals.
+- Require explicit orthonormal-basis metadata; reject overlap matrices/generalized eigenproblems and unsupported QALC Core geometry mappings.
+- Extend experiment ingestion, API/CLI, schemas, tests and installed-wheel smoke checks.
+
+## 3.0.0 development — QALC Core scientific-output pipeline (unreleased)
+
 - Add a typed `qalc.wavefunction-state` artifact for the completed QALC Core periodic-chain final state, preserving complex amplitudes, time, norm, energy expectation/variance, site ordering and source hashes.
 - Add deterministic periodic-chain Hamiltonian reconstruction from the SHA-256-verified normalized QALC Core input, explicitly documenting that the matrix is reconstructed by the existing model builder rather than copied from the native report.
 - Add a scoped `numpy.linalg.eigh` analysis operation that emits typed spectrum/eigensystem artifacts and records eigenpair and orthogonality residuals.
