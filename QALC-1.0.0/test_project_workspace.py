@@ -12,7 +12,14 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import qalc_cli
-from qalc_engines import ProjectError, ProjectWorkspace, artifact_sha256, run_experiment, run_research_workflow
+from qalc_engines import (
+    ProjectError,
+    ProjectWorkspace,
+    artifact_sha256,
+    run_experiment,
+    run_research_workflow,
+    superatom_dependencies_available,
+)
 
 
 def experiment_config(experiment_id="project-smoke"):
@@ -418,6 +425,68 @@ class ProjectWorkspaceTests(unittest.TestCase):
                 workspace.add_workflow_result(result)
             self.assertEqual(workspace.list_workflows(), [])
             self.assertEqual(workspace.store.list(), [])
+
+    @unittest.skipUnless(
+        superatom_dependencies_available(),
+        "install qalc[superatom] to test Superatom workflow project persistence",
+    )
+    def test_project_verifies_superatom_engine_normalized_configuration(self):
+        configuration = {
+            "schema_version": 1,
+            "study": {
+                "title": "Superatom project provenance check",
+                "tags": ["project", "provenance"],
+            },
+            "model": {
+                "A": 1.0,
+                "B": 1.0,
+                "M": 4.75,
+                "units": {
+                    "energy": "eV",
+                    "length": "nm",
+                    "convention": "hbar=1",
+                },
+            },
+            "calculations": [{
+                "id": "residual-check",
+                "operation": "residual",
+                "parameters": {
+                    "energy": 0.0,
+                    "j": 0.5,
+                    "parity": 1,
+                    "radius": 1.5,
+                },
+            }],
+        }
+        request = {
+            "schema": "qalc.workflow",
+            "schema_version": 1,
+            "workflow": {
+                "id": "superatom-project-run",
+                "title": "Superatom workflow project check",
+            },
+            "execution": {"max_workers": 1},
+            "tasks": [{
+                "id": "superatom-residual",
+                "kind": "engine",
+                "engine": "superatom-ti",
+                "config": configuration,
+            }],
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            workspace = ProjectWorkspace.create(
+                Path(directory) / "project",
+                project_id="superatom-project-check",
+                title="Superatom project check",
+            )
+            result = run_research_workflow(request)
+            self.assertEqual(result["tasks"][0]["status"], "succeeded")
+            addition = workspace.add_workflow_result(result)
+            self.assertEqual(addition["workflow_status"], "partial_failure")
+            self.assertEqual(addition["artifact_count"], 0)
+            audit = workspace.verify()
+            self.assertEqual(audit["status"], "valid", audit)
+            self.assertEqual(audit["verified_workflow_count"], 1)
 
     def test_project_rejects_analysis_output_with_wrong_parent_artifact_provenance(self):
         with tempfile.TemporaryDirectory() as directory:
