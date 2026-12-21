@@ -407,17 +407,43 @@
         }
       },
       "then": {
-        "properties": {
-          "payload": {
-            "$ref": "#/$defs/matrixPayload"
+        "allOf": [
+          {
+            "properties": {
+              "payload": {
+                "$ref": "#/$defs/matrixPayload"
+              },
+              "scientific_context": {
+                "required": [
+                  "units",
+                  "basis"
+                ]
+              }
+            }
           },
-          "scientific_context": {
-            "required": [
-              "units",
-              "basis"
-            ]
+          {
+            "if": {
+              "properties": {
+                "payload": {
+                  "properties": {
+                    "matrix_kind": {
+                      "const": "hamiltonian"
+                    }
+                  }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "scientific_context": {
+                  "required": [
+                    "normalization"
+                  ]
+                }
+              }
+            }
           }
-        }
+        ]
       }
     },
     {
