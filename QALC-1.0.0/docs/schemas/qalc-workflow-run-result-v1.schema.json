@@ -71,7 +71,9 @@
         "skipped_tasks",
         "started_at_utc",
         "finished_at_utc",
-        "duration_seconds"
+        "duration_seconds",
+        "artifact_skipped_count",
+        "artifact_error_count"
       ],
       "properties": {
         "mode": {
@@ -114,6 +116,14 @@
         },
         "duration_seconds": {
           "type": "number",
+          "minimum": 0
+        },
+        "artifact_skipped_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "artifact_error_count": {
+          "type": "integer",
           "minimum": 0
         }
       }
