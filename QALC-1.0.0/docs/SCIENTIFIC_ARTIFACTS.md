@@ -207,6 +207,25 @@ The store deduplicates byte-equivalent normalized artifact records by their cano
 
 The store is local and single-writer across processes in v1. A process-wide lock serializes threads in one Python process, but there is no cross-process lock, database transaction, remote synchronization, user permission model, encryption, backup strategy or distributed object store. Large arrays remain inline JSON; checksummed binary sidecars and scalable storage are future work. Do not point multiple independent processes at the same writable store until cross-process coordination is implemented.
 
+## Project persistence for dependency-aware workflows
+
+A local research project can preserve a `qalc.workflow-run-result` alongside ordinary `qalc.experiment-run-result` records:
+
+```python
+from qalc_engines import ProjectWorkspace, run_research_workflow
+
+workspace = ProjectWorkspace.open("research/my-project")
+result = run_research_workflow(workflow_manifest)
+saved = workspace.add_workflow_result(result)
+audit = workspace.verify()
+```
+
+The project writes the complete workflow result under `workflows/<workflow-id>/result.json`, stores all task output artifacts in the shared content-addressed store, and adds one workflow entry to `qalc-project.json`. The index records the workflow result/input fingerprints, task outcome counts and typed artifact references.
+
+Before accepting a result, the workspace verifies the workflow input-manifest hash, task IDs/order/dependency map, engine-result hashes and every output artifact digest. A successful analysis task must reference an artifact with the exact ID and SHA-256 produced by one of its declared dependencies. The verifier repeats these checks against the preserved result and store, detecting tampered workflow records, artifact files or producer/consumer references.
+
+The `qalc.research-project` v1 schema has an optional `workflows` index and accepts both the older two-directory layout and the newer layout containing `workflows/`. Project manifests created before workflow persistence remain readable and are normalized to an empty workflow list in memory. The local workspace remains single-writer across processes; thread mutations are serialized within one Python process.
+
 ## Experiment-to-store ingestion
 
 The ingestion API connects the multi-engine experiment runner to the artifact store:
