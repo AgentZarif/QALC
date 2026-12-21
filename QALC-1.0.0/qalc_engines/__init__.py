@@ -9,6 +9,9 @@ from .artifacts import (
     create_artifact,
     extract_superatom_radial_eigensystem,
     extract_qalc_core_validation_report,
+    extract_qalc_core_wavefunction_state,
+    extract_qalc_core_hamiltonian_matrix,
+    diagonalize_hermitian_hamiltonian_artifact,
     validate_artifact,
 )
 from .artifact_store import ArtifactStore, ArtifactStoreError
@@ -43,6 +46,9 @@ __all__ = [
     "create_artifact",
     "extract_superatom_radial_eigensystem",
     "extract_qalc_core_validation_report",
+    "extract_qalc_core_wavefunction_state",
+    "extract_qalc_core_hamiltonian_matrix",
+    "diagonalize_hermitian_hamiltonian_artifact",
     "get_engine_info",
     "list_engines",
     "run_engine",
