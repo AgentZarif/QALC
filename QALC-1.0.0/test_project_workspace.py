@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import qalc_cli
-from qalc_engines import ProjectError, ProjectWorkspace, run_experiment
+from qalc_engines import ProjectError, ProjectWorkspace, run_experiment, run_research_workflow
 
 
 def experiment_config(experiment_id="project-smoke"):
@@ -39,6 +39,53 @@ def experiment_config(experiment_id="project-smoke"):
 
 def completed_result(experiment_id="project-smoke"):
     result = run_experiment(experiment_config(experiment_id))
+    if result["status"] != "succeeded":
+        raise AssertionError(result)
+    return result
+
+
+def workflow_config(workflow_id="project-dag-smoke"):
+    return {
+        "schema": "qalc.workflow",
+        "schema_version": 1,
+        "workflow": {
+            "id": workflow_id,
+            "title": "Project DAG persistence test",
+            "description": "Persist a producer, typed artifact and dependent spectral analysis.",
+        },
+        "execution": {"max_workers": 2},
+        "tasks": [
+            {
+                "id": "core",
+                "kind": "engine",
+                "engine": "qalc-core",
+                "config": {
+                    "model": "periodic_chain",
+                    "n_sites": 8,
+                    "hopping_eV": 0.3,
+                    "onsite_eV": -0.1,
+                    "lattice_spacing": 1.0,
+                    "steps": 3,
+                    "dt": 0.02,
+                },
+            },
+            {
+                "id": "analysis",
+                "kind": "analysis",
+                "operation": "diagonalize_hermitian",
+                "input": {
+                    "task_id": "core",
+                    "artifact_type": "qalc.hamiltonian.matrix",
+                },
+                "depends_on": ["core"],
+                "tolerance": 1e-10,
+            },
+        ],
+    }
+
+
+def completed_workflow(workflow_id="project-dag-smoke"):
+    result = run_research_workflow(workflow_config(workflow_id))
     if result["status"] != "succeeded":
         raise AssertionError(result)
     return result
@@ -259,6 +306,159 @@ class ProjectWorkspaceTests(unittest.TestCase):
             self.assertEqual(json.loads(output.getvalue())["status"], "added")
             self.assertEqual(ProjectWorkspace.open(root).verify()["status"], "valid")
 
+    def test_add_workflow_preserves_dag_and_all_typed_artifacts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "project"
+            workspace = ProjectWorkspace.create(
+                root,
+                project_id="workflow-persistence",
+                title="Workflow persistence project",
+            )
+            result = completed_workflow()
+            addition = workspace.add_workflow_result(result)
+            self.assertEqual(addition["status"], "added")
+            self.assertEqual(addition["workflow_id"], "project-dag-smoke")
+            self.assertEqual(addition["workflow_status"], "succeeded")
+            self.assertEqual(addition["task_count"], 2)
+            self.assertEqual(addition["artifact_count"], 5)
+
+            entries = workspace.list_workflows()
+            self.assertEqual(len(entries), 1)
+            self.assertEqual(entries[0]["workflow_id"], "project-dag-smoke")
+            self.assertEqual(entries[0]["status"], "succeeded")
+            saved_path = workspace.root / entries[0]["result_path"]
+            saved = json.loads(saved_path.read_text(encoding="utf-8"))
+            self.assertEqual(saved, result)
+
+            core = next(task for task in saved["tasks"] if task["task_id"] == "core")
+            analysis = next(task for task in saved["tasks"] if task["task_id"] == "analysis")
+            producer_h = next(
+                item for item in core["artifacts"]
+                if item["artifact_type"] == "qalc.hamiltonian.matrix"
+            )
+            self.assertEqual(analysis["input"]["artifact_id"], producer_h["artifact_id"])
+            self.assertEqual(analysis["input"]["artifact_sha256"], producer_h["artifact_sha256"])
+            self.assertEqual(len(workspace.store.list()), 5)
+            self.assertEqual(workspace.store.verify()["status"], "valid")
+
+            audit = workspace.verify()
+            self.assertEqual(audit["status"], "valid", audit)
+            self.assertEqual(audit["workflow_count"], 1)
+            self.assertEqual(audit["verified_workflow_count"], 1)
+            self.assertEqual(audit["artifact_reference_count"], 5)
+
+    def test_workflow_ingestion_rejects_tampered_producer_consumer_reference(self):
+        with tempfile.TemporaryDirectory() as directory:
+            workspace = ProjectWorkspace.create(
+                Path(directory) / "project",
+                project_id="workflow-tamper",
+                title="Workflow tamper test",
+            )
+            result = completed_workflow("tamper-dag")
+            analysis = next(task for task in result["tasks"] if task["kind"] == "analysis")
+            analysis["input"]["artifact_sha256"] = "f" * 64
+            with self.assertRaisesRegex(ProjectError, "input artifact reference mismatch"):
+                workspace.add_workflow_result(result)
+            self.assertEqual(workspace.list_workflows(), [])
+            self.assertFalse((workspace.workflows_path / "tamper-dag" / "result.json").exists())
+
+    def test_workflow_result_hash_tampering_is_detected_by_project_verify(self):
+        with tempfile.TemporaryDirectory() as directory:
+            workspace = ProjectWorkspace.create(
+                Path(directory) / "project",
+                project_id="workflow-integrity",
+                title="Workflow integrity test",
+            )
+            workspace.add_workflow_result(completed_workflow("integrity-dag"))
+            entry = workspace.list_workflows()[0]
+            path = workspace.root / entry["result_path"]
+            result = json.loads(path.read_text(encoding="utf-8"))
+            result["status"] = "failed"
+            path.write_text(json.dumps(result), encoding="utf-8")
+            audit = workspace.verify()
+            self.assertEqual(audit["status"], "corrupt")
+            self.assertTrue(any(
+                issue["kind"] == "invalid_workflow"
+                for issue in audit["issues"]
+            ))
+
+    def test_older_project_manifest_without_workflow_index_remains_readable(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "legacy-project"
+            workspace = ProjectWorkspace.create(
+                root,
+                project_id="legacy-workspace",
+                title="Legacy v1 project",
+            )
+            manifest_path = root / "qalc-project.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest.pop("workflows", None)
+            manifest["layout"].pop("workflows_directory", None)
+            manifest_path.write_text(
+                json.dumps(manifest, ensure_ascii=False, sort_keys=True, separators=(",", ":")),
+                encoding="utf-8",
+            )
+            opened = ProjectWorkspace.open(root)
+            self.assertEqual(opened.list_workflows(), [])
+            self.assertEqual(opened.describe()["workflow_count"], 0)
+            self.assertEqual(opened.verify()["status"], "valid")
+
+    def test_cli_runs_lists_and_verifies_workflow_in_project(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "project"
+            config_path = Path(directory) / "workflow.json"
+            config_path.write_text(json.dumps(workflow_config()), encoding="utf-8")
+            ProjectWorkspace.create(
+                root,
+                project_id="workflow-cli",
+                title="Workflow CLI project",
+            )
+
+            stdout = io.StringIO()
+            with contextlib.redirect_stdout(stdout):
+                code = qalc_cli.main([
+                    "project", "run-workflow",
+                    "--root", str(root),
+                    "--config", str(config_path),
+                ])
+            self.assertEqual(code, 0)
+            saved = json.loads(stdout.getvalue())
+            self.assertEqual(saved["status"], "saved")
+            self.assertEqual(saved["artifact_count"], 5)
+
+            stdout = io.StringIO()
+            with contextlib.redirect_stdout(stdout):
+                code = qalc_cli.main(["project", "list-workflows", "--root", str(root)])
+            self.assertEqual(code, 0)
+            self.assertEqual(json.loads(stdout.getvalue())["workflow_count"], 1)
+
+            stdout = io.StringIO()
+            with contextlib.redirect_stdout(stdout):
+                code = qalc_cli.main(["project", "verify", "--root", str(root)])
+            self.assertEqual(code, 0)
+            self.assertEqual(json.loads(stdout.getvalue())["verified_workflow_count"], 1)
+
+    def test_cli_add_workflow_ingests_an_existing_dag_result(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "project"
+            input_path = Path(directory) / "workflow-result.json"
+            ProjectWorkspace.create(
+                root,
+                project_id="workflow-add-cli",
+                title="Workflow add CLI test",
+            )
+            input_path.write_text(json.dumps(completed_workflow("workflow-add-dag")), encoding="utf-8")
+            stdout = io.StringIO()
+            with contextlib.redirect_stdout(stdout):
+                code = qalc_cli.main([
+                    "project", "add-workflow",
+                    "--root", str(root),
+                    "--input", str(input_path),
+                ])
+            self.assertEqual(code, 0)
+            self.assertEqual(json.loads(stdout.getvalue())["status"], "added")
+            self.assertEqual(ProjectWorkspace.open(root).verify()["status"], "valid")
+
     def test_project_manifest_schema_matches_project_contract(self):
         schema_path = (
             Path(__file__).resolve().parent
@@ -269,6 +469,11 @@ class ProjectWorkspaceTests(unittest.TestCase):
         self.assertEqual(schema["properties"]["schema"]["const"], "qalc.research-project")
         self.assertEqual(schema["properties"]["schema_version"]["const"], 1)
         self.assertFalse(schema["additionalProperties"])
+        self.assertIn("workflows", schema["properties"])
+        self.assertEqual(
+            schema["properties"]["workflows"]["items"]["properties"]["status"]["enum"],
+            ["succeeded", "partial_failure", "failed"],
+        )
 
 
 if __name__ == "__main__":
