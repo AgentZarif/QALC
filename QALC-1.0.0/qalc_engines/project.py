@@ -139,8 +139,16 @@ def _verify_workflow_engine_provenance(
         raise ProjectError(
             f"workflow engine task {task_id!r} does not preserve its normalized input configuration"
         )
+    # Match the engine adapters' canonical configuration encoding:
+    # json.dumps defaults to ensure_ascii=True in both QALC Core and Superatom.
+    engine_canonical_configuration = json.dumps(
+        normalized_configuration,
+        sort_keys=True,
+        separators=(",", ":"),
+        allow_nan=False,
+    )
     calculated_digest = hashlib.sha256(
-        _canonical_json(normalized_configuration).encode("utf-8")
+        engine_canonical_configuration.encode("utf-8")
     ).hexdigest()
     if not isinstance(digest, str) or calculated_digest != digest:
         raise ProjectError(
