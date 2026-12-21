@@ -127,6 +127,29 @@ Sweep expansion produces stable task IDs (`<task-id>-0001`, etc.) and records ea
 
 This is experimental QALC 3.0 development on `qalc-3.0.0/superatom-integration`, not a released feature. See the [product vision and technical roadmap](QALC_3.0_RESEARCH_PLATFORM_ROADMAP.md) and [architecture/release gates](QALC_3.0_SUPERATOM_INTEGRATION.md).
 
+## Portable local research projects (QALC 3.0 development)
+
+Create a project directory and run an experiment directly into it:
+
+```bash
+qalc project init --root research/my-project --id my-project --title "My computational physics study"
+qalc project run --root research/my-project --config examples/multi_engine_experiment.json
+qalc project list --root research/my-project
+qalc project verify --root research/my-project
+```
+
+`project run` executes the same versioned `qalc.experiment` manifest as `qalc experiment run`, preserves the complete `qalc.experiment-run-result` under `experiments/<experiment-id>/result.json`, writes an ingestion report beside it, and stores explicitly supported artifacts in the project's content-addressed `artifacts/` store. The source experiment result remains the authoritative execution record; artifact ingestion is a separate, auditable post-run step performed automatically by the project command.
+
+To add a saved result instead of running it again:
+
+```bash
+qalc project add-experiment --root research/my-project --input results/joint-study.json
+```
+
+The project manifest `qalc-project.json` records the experiment IDs, result/report hashes, input manifest fingerprints and artifact references. `project verify` checks these links and calls the underlying artifact-store verifier. It returns exit code 1 if corruption or unindexed files require attention. The project manifest contract is versioned as `qalc.research-project` v1 in `docs/schemas/qalc-research-project-v1.schema.json`.
+
+The current workspace is local and single-writer across processes. Do not use one writable project directory concurrently from multiple independent processes; transactional locking and crash recovery are future work. Project storage does not claim to replace a cluster scheduler, remote backup, or collaboration system.
+
 ## Scope
 
 The CLI exposes the three models supported by the current `/simulate` service. It does not make QALC an ab-initio DFT/Hartree–Fock package, and it does not expose every research-stage driver as a stable command. The research sweep scripts remain documented separately so their parameters and output contracts can mature before they are promoted to a public CLI.
