@@ -642,6 +642,12 @@ class ProjectWorkspace:
                 ).hexdigest()
                 if calculated_engine_hash != engine_digest:
                     raise ProjectError(f"workflow engine task {task_id!r} result SHA-256 mismatch")
+                engine_envelope = engine_result.get("engine")
+                engine_provenance = engine_result.get("provenance")
+                if not isinstance(engine_envelope, Mapping) or engine_envelope.get("id") != manifest_task_index[task_id].get("engine"):
+                    raise ProjectError(f"workflow engine task {task_id!r} engine identity does not match its input")
+                if not isinstance(engine_provenance, Mapping) or engine_provenance.get("input_configuration") != manifest_task_index[task_id].get("config"):
+                    raise ProjectError(f"workflow engine task {task_id!r} configuration does not match its input manifest")
 
             raw_artifacts = task.get("artifacts", [])
             if not isinstance(raw_artifacts, list):
@@ -673,6 +679,10 @@ class ProjectWorkspace:
                     if task_kind == "engine"
                     else f"analysis:{task.get('operation', 'unknown')}"
                 )
+                if not isinstance(producer, str) or not producer.strip():
+                    raise ProjectError(
+                        f"workflow task {task_id!r} artifact producer identity is missing"
+                    )
                 artifact_refs.append({
                     "sha256": digest,
                     "artifact_id": artifact_id,
@@ -688,6 +698,15 @@ class ProjectWorkspace:
             source = task.get("input")
             if not isinstance(source, Mapping):
                 raise ProjectError(f"analysis task {task['task_id']!r} is missing its input reference")
+            manifest_source = manifest_task_index[task["task_id"]].get("input")
+            if (
+                not isinstance(manifest_source, Mapping)
+                or source.get("task_id") != manifest_source.get("task_id")
+                or source.get("artifact_type") != manifest_source.get("artifact_type")
+            ):
+                raise ProjectError(
+                    f"analysis task {task['task_id']!r} input specification does not match its workflow manifest"
+                )
             source_task_id = source.get("task_id")
             source_type = source.get("artifact_type")
             if source_task_id not in task_index or source_task_id not in task.get("depends_on", []):
