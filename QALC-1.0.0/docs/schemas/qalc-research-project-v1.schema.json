@@ -305,5 +305,31 @@
         }
       }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "workflows": {
+            "type": "array",
+            "minItems": 1
+          }
+        },
+        "required": [
+          "workflows"
+        ]
+      },
+      "then": {
+        "properties": {
+          "layout": {
+            "const": {
+              "experiments_directory": "experiments",
+              "artifact_store_directory": "artifacts",
+              "workflows_directory": "workflows"
+            }
+          }
+        }
+      }
+    }
+  ]
 }
