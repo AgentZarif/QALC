@@ -385,7 +385,7 @@ def _validate_project_manifest(manifest: Any) -> dict[str, Any]:
     workflow_entry_fields = {
         "workflow_id", "title", "status", "result_path", "result_sha256",
         "input_sha256", "task_count", "succeeded_tasks", "failed_tasks",
-        "skipped_tasks", "artifact_skip_count", "artifact_error_count",
+        "skipped_tasks", "artifact_skipped_count", "artifact_error_count",
         "artifact_refs", "added_at_utc",
     }
     artifact_ref_fields = {
@@ -412,7 +412,7 @@ def _validate_project_manifest(manifest: Any) -> dict[str, Any]:
         _digest(entry.get("input_sha256"), f"project.workflows[{index}].input_sha256")
         for field in (
             "task_count", "succeeded_tasks", "failed_tasks", "skipped_tasks",
-            "artifact_skip_count", "artifact_error_count",
+            "artifact_skipped_count", "artifact_error_count",
         ):
             number = entry.get(field)
             if isinstance(number, bool) or not isinstance(number, int) or number < 0:
@@ -918,7 +918,7 @@ class ProjectWorkspace:
             "succeeded_tasks": succeeded,
             "failed_tasks": failed,
             "skipped_tasks": skipped_tasks,
-            "artifact_skip_count": artifact_skips,
+            "artifact_skipped_count": artifact_skips,
             "artifact_error_count": artifact_errors,
             "artifact_refs": artifact_refs,
             "added_at_utc": _utc_now(),
