@@ -316,6 +316,7 @@ class ArtifactStoreTests(unittest.TestCase):
                 "qalc.eigensystem",
                 "qalc.spectrum",
                 "qalc.observable-series",
+                "qalc.wavefunction-state",
                 "superatom.radial-eigensystem",
                 "qalc.validation-report",
             ],
