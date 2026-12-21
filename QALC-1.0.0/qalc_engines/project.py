@@ -79,6 +79,82 @@ def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _json_contains_expected_fields(actual: Any, expected: Any) -> bool:
+    """Compare submitted configuration fields against an engine-normalized record."""
+    if isinstance(expected, Mapping):
+        return (
+            isinstance(actual, Mapping)
+            and all(
+                key in actual and _json_contains_expected_fields(actual[key], value)
+                for key, value in expected.items()
+            )
+        )
+    if isinstance(expected, list):
+        return isinstance(actual, list) and actual == expected
+    return actual == expected
+
+
+def _verify_workflow_engine_provenance(
+    engine_result: Mapping[str, Any],
+    input_task: Mapping[str, Any],
+    task_id: str,
+) -> None:
+    """Tie an engine result back to the exact engine/config in the workflow input."""
+    engine = engine_result.get("engine")
+    provenance = engine_result.get("provenance")
+    if not isinstance(engine, Mapping) or not isinstance(provenance, Mapping):
+        raise ProjectError(f"workflow engine task {task_id!r} has incomplete engine provenance")
+    expected_engine = input_task.get("engine")
+    if engine.get("id") != expected_engine:
+        raise ProjectError(
+            f"workflow engine task {task_id!r} engine identity does not match its input"
+        )
+
+    if expected_engine == "qalc-core":
+        normalized_configuration = provenance.get("input_configuration")
+        digest = provenance.get("configuration_sha256")
+    elif expected_engine == "superatom-ti":
+        native = engine_result.get("native_result")
+        native_report = native.get("report") if isinstance(native, Mapping) else None
+        native_provenance = (
+            native_report.get("provenance")
+            if isinstance(native_report, Mapping) else None
+        )
+        if not isinstance(native_provenance, Mapping):
+            raise ProjectError(
+                f"workflow Superatom task {task_id!r} has no native configuration provenance"
+            )
+        normalized_configuration = native_provenance.get("input_configuration")
+        digest = native_provenance.get("config_sha256")
+        if provenance.get("configuration_sha256") != digest:
+            raise ProjectError(
+                f"workflow Superatom task {task_id!r} adapter/native configuration hashes disagree"
+            )
+    else:
+        raise ProjectError(
+            f"workflow task {task_id!r} uses an unsupported engine provenance contract"
+        )
+
+    if not isinstance(normalized_configuration, Mapping):
+        raise ProjectError(
+            f"workflow engine task {task_id!r} does not preserve its normalized input configuration"
+        )
+    calculated_digest = hashlib.sha256(
+        _canonical_json(normalized_configuration).encode("utf-8")
+    ).hexdigest()
+    if not isinstance(digest, str) or calculated_digest != digest:
+        raise ProjectError(
+            f"workflow engine task {task_id!r} configuration fingerprint is invalid"
+        )
+    requested_configuration = input_task.get("config")
+    if not isinstance(requested_configuration, Mapping) or not _json_contains_expected_fields(
+        normalized_configuration, requested_configuration
+    ):
+        raise ProjectError(
+            f"workflow engine task {task_id!r} normalized configuration does not contain its declared input"
+        )
+
+
 def _atomic_write(path: Path, data: bytes) -> None:
     if path.is_symlink():
         raise ProjectError(f"refusing to write through symlink {path.name!r}")
@@ -642,12 +718,9 @@ class ProjectWorkspace:
                 ).hexdigest()
                 if calculated_engine_hash != engine_digest:
                     raise ProjectError(f"workflow engine task {task_id!r} result SHA-256 mismatch")
-                engine_envelope = engine_result.get("engine")
-                engine_provenance = engine_result.get("provenance")
-                if not isinstance(engine_envelope, Mapping) or engine_envelope.get("id") != manifest_task_index[task_id].get("engine"):
-                    raise ProjectError(f"workflow engine task {task_id!r} engine identity does not match its input")
-                if not isinstance(engine_provenance, Mapping) or engine_provenance.get("input_configuration") != manifest_task_index[task_id].get("config"):
-                    raise ProjectError(f"workflow engine task {task_id!r} configuration does not match its input manifest")
+                _verify_workflow_engine_provenance(
+                    engine_result, manifest_task_index[task_id], task_id
+                )
 
             raw_artifacts = task.get("artifacts", [])
             if not isinstance(raw_artifacts, list):
@@ -1015,6 +1088,9 @@ class ProjectWorkspace:
                         ).hexdigest()
                         if engine_hash != task.get("engine_result_sha256"):
                             raise ProjectError(f"workflow task {task_id!r} engine-result hash mismatch")
+                        _verify_workflow_engine_provenance(
+                            engine_result, manifest_task_index[task_id], task_id
+                        )
 
                     artifacts = task.get("artifacts", [])
                     if not isinstance(artifacts, list):
