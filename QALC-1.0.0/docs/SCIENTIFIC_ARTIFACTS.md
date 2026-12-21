@@ -51,6 +51,7 @@ The formal JSON Schema is `docs/schemas/qalc-scientific-artifact-v1.schema.json`
 | `qalc.eigensystem` | Eigenvalues and state-major eigenvectors | Energy units; basis ordering; normalization convention |
 | `qalc.spectrum` | Energy values | Energy units |
 | `qalc.observable-series` | Named scalar quantity with paired x/y arrays | x and y units |
+| `qalc.wavefunction-state` | Complex amplitudes, time, norm, energy expectation and variance | energy/time/amplitude units; explicit basis dimension and ordering; normalization convention |
 | `superatom.radial-eigensystem` | Radial grid, energies, and component-a/component-b radial state arrays | Energy and length units; radial basis ordering; normalization convention; boundary-condition metadata |
 | `qalc.validation-report` | Explicit overall status and named checks | Optional validation scope and method metadata |
 
@@ -99,7 +100,7 @@ The example is a schema illustration, not a published numerical result. Use the 
 3. **No silent model coupling.** A QALC Hamiltonian, an overlap matrix and a Superatom radial eigensystem are distinct data types. An adapter must prove a mathematically meaningful mapping before one can consume another.
 4. **No claim beyond the evidence.** Validation reports record what was actually checked. A passed software check does not imply physical validation or experimental agreement.
 5. **JSON-first v1.** Matrix and state arrays are inline JSON. Large binary sidecars, chunked arrays, memory mapping and remote object stores are future work; they are not part of this schema version.
-6. **No converter API yet.** V1 establishes records and validators. It does not yet extract artifacts automatically from engine reports, convert between engine formats, or pass artifacts between dependent tasks.
+6. **Limited analysis only.** V1 includes one explicit ordinary Hermitian diagonalization path from a typed QALC Hamiltonian to spectrum/eigenpair artifacts. It does not support generalized eigenproblems with overlap matrices, general format converters, cross-engine model conversion, or artifact passing between dependent tasks.
 
 Schema evolution must be additive within a version. Breaking semantic changes require a new schema version and migration guidance.
 
@@ -119,6 +120,54 @@ The same extraction is available as:
       --output artifacts/qalc-core-validation.json
 
 The local API route is POST /artifacts/extract/qalc-core-validation. It accepts the complete qalc.engine-run-result JSON envelope and returns the artifact plus its SHA-256 fingerprint. The extractor recomputes the configuration fingerprint from the preserved input before producing the artifact.
+## QALC Core periodic-chain artifacts and spectral analysis
+
+A completed QALC Core periodic-chain run now supports two explicit records:
+
+1. `extract_qalc_core_wavefunction_state(engine_result)` copies the final state amplitudes, time, norm, expected energy and energy variance from the native report. V1 accepts only `periodic_chain`, because that model has a documented one-orbital, ascending-site basis. The extractor does not renormalize the vector, rotate phases or otherwise change the native amplitudes.
+2. `extract_qalc_core_hamiltonian_matrix(engine_result)` reconstructs the periodic-chain Hamiltonian by calling the QALC Core model builder with the normalized input configuration preserved in the run envelope. It first recomputes and checks the configuration SHA-256, then records the reconstructed matrix and its Hermiticity residual. This is a deterministic reconstruction from provenance-bearing inputs, not a matrix copied from the original native report.
+
+The local API routes are:
+
+- `POST /artifacts/extract/qalc-core-wavefunction-state`
+- `POST /artifacts/extract/qalc-core-hamiltonian`
+
+The matching CLI commands are:
+
+```bash
+qalc artifact extract-qalc-core-wavefunction \
+  --input outputs/qalc-core-engine-run.json \
+  --output artifacts/final-wavefunction.json
+
+qalc artifact extract-qalc-core-hamiltonian \
+  --input outputs/qalc-core-engine-run.json \
+  --output artifacts/periodic-chain-H.json
+```
+
+The Hermitian matrix artifact can then be diagonalized:
+
+```python
+from qalc_engines import diagonalize_hermitian_hamiltonian_artifact
+
+spectrum, eigensystem = diagonalize_hermitian_hamiltonian_artifact(
+    hamiltonian_artifact,
+    tolerance=1e-10,
+)
+```
+
+This operation emits `qalc.spectrum` and `qalc.eigensystem` artifacts. It records the eigenpair relative residual and eigenvector orthogonality residual, plus the NumPy solver method and eigenvector phase-gauge caveat. It uses `numpy.linalg.eigh` only for an explicitly Hermitian Hamiltonian represented in an orthonormal basis. Overlap matrices and generalized eigenproblems are rejected; they are not silently treated as ordinary Hermitian eigenproblems.
+
+The analysis endpoint is `POST /artifacts/analyze/diagonalize`; the CLI is:
+
+```bash
+qalc artifact diagonalize \
+  --input artifacts/periodic-chain-H.json \
+  --spectrum-output artifacts/periodic-chain-spectrum.json \
+  --eigensystem-output artifacts/periodic-chain-eigenpairs.json
+```
+
+This first extractor does not claim a generic basis map for Mackay-cluster or projected-surface models. Those QALC Core models can still produce their scoped validation artifact; the basis-dependent state/matrix extractors explicitly skip them until their geometry-to-basis ordering is published and tested.
+
 ## Local content-addressed artifact store (QALC 3.0 development)
 
 The local store adds a durable-by-file, content-addressed layer around validated v1 artifacts. It is deliberately small and inspectable: one `store.json` index and one canonical JSON object per artifact under `objects/<sha256>.json`.
@@ -182,6 +231,7 @@ qalc experiment ingest-artifacts \
 
 The ingestion process verifies the experiment's preserved input-manifest fingerprint, checks task order and execution status, and recomputes each successful task's common engine-result fingerprint before extracting anything. Current extractors are intentionally limited to:
 - A QALC Core validation report for completed runs, with its scope restricted to propagation completion, configured sentinel non-halt and symbolic-law verification.
+- For `periodic_chain` only: the final wavefunction, a Hamiltonian reconstructed from the hash-verified normalized input, and the spectrum/eigensystem obtained by the checked ordinary-Hermitian diagonalization function. Other QALC Core geometries retain their validation artifact and receive an explicit basis-extraction skip.
 - One Superatom radial eigensystem artifact per completed `fd_eigensystem` calculation with states found.
 
 Unsupported Superatom operations and source tasks that failed are recorded as skips. Per-task extraction or storage errors are retained in the ingestion report; successfully stored artifacts remain available. Repeated ingestion of the same experiment result deduplicates identical artifacts by SHA-256. The source experiment JSON is never modified.
