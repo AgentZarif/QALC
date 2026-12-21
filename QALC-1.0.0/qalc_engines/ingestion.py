@@ -287,9 +287,17 @@ def ingest_experiment_artifacts(
                 task_report["errors"].append(_task_error("qalc_core_validation_extraction_or_storage", exc))
                 error_count += 1
 
-            input_configuration = envelope.get("provenance", {}).get("input_configuration", {})
+            envelope_provenance = envelope.get("provenance")
+            input_configuration = (
+                envelope_provenance.get("input_configuration", {})
+                if isinstance(envelope_provenance, Mapping) else {}
+            )
             model_id = input_configuration.get("model") if isinstance(input_configuration, Mapping) else None
-            native_report = envelope.get("native_result", {}).get("report", {})
+            native_value = envelope.get("native_result")
+            native_report = (
+                native_value.get("report", {})
+                if isinstance(native_value, Mapping) else {}
+            )
             reported_model = native_report.get("model") if isinstance(native_report, Mapping) else None
             if model_id != "periodic_chain" or reported_model != "periodic_chain":
                 skipped_count += 1
