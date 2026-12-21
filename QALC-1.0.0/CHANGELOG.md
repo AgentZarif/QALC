@@ -1,5 +1,13 @@
 # Changelog
 
+## 3.0.0 development — QALC Core scientific-output pipeline (unreleased)
+
+- Add a typed `qalc.wavefunction-state` artifact for the completed QALC Core periodic-chain final state, preserving complex amplitudes, time, norm, energy expectation/variance, site ordering and source hashes.
+- Add deterministic periodic-chain Hamiltonian reconstruction from the SHA-256-verified normalized QALC Core input, explicitly documenting that the matrix is reconstructed by the existing model builder rather than copied from the native report.
+- Add a scoped `numpy.linalg.eigh` analysis operation that emits typed spectrum/eigensystem artifacts and records eigenpair and orthogonality residuals.
+- Reject overlap matrices, generalized eigenproblems and unsupported model basis mappings instead of silently treating them as ordinary orthonormal Hermitian matrices.
+- Extend CLI, local API, experiment ingestion, artifact-store schema, end-to-end tests and installed-wheel smoke coverage for this workflow.
+
 ## 3.0.0 development — portable local research-project workspace (unreleased)
 
 - Expose the local `ProjectWorkspace` API and versioned `qalc.research-project` v1 manifest.
