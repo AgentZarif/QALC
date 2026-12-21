@@ -615,7 +615,7 @@ def _project_list_command(args: argparse.Namespace) -> int:
     entries = workspace.list_experiments()
     _write_json({
         "status": "ok",
-        "project_id": workspace._read_manifest()["project"]["id"],
+        "project_id": workspace.describe()["project"]["id"],
         "experiment_count": len(entries),
         "experiments": entries,
     }, Path("-"))
