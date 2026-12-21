@@ -179,12 +179,12 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "native_extraction_only",
+        "native_extraction_and_explicit_analysis_only",
         "physical_coupling_implied",
         "note"
       ],
       "properties": {
-        "native_extraction_only": {
+        "native_extraction_and_explicit_analysis_only": {
           "const": true
         },
         "physical_coupling_implied": {
