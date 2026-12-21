@@ -147,14 +147,18 @@ The present experiment runner is synchronous and in-memory. It does not yet prov
 - [x] Validate dense real/complex matrix dimensions and declared Hermiticity, discrete eigenpair dimensions, and Superatom radial-grid/state dimensions.
 - [x] Extract Superatom finite-difference radial eigensystems with source hashes and native conventions preserved.
 - [x] Extract scoped QALC Core completion/sentinel validation reports with source hashes.
-- [ ] Extract additional QALC Core scientific observables and eigenobjects from native reports without altering the source reports.
-- [ ] Add explicit, tested converters only for physically and mathematically compatible objects.
+- [x] Extract the final periodic-chain wavefunction with its exact site basis, units, norm and source hashes.
+- [x] Reconstruct the periodic-chain Hamiltonian from the hash-verified normalized input, preserving the distinction between reconstructed and native-reported data.
+- [x] Add an explicitly scoped ordinary-Hermitian diagonalizer that emits spectrum and eigenpair artifacts with eigenpair/orthogonality residuals.
+- [ ] Extract model-specific wavefunctions/Hamiltonians for Mackay-cluster and projected-surface bases.
+- [ ] Add generalized eigenproblem analysis requiring a matching, validated overlap artifact.
+- [ ] Add cross-engine converters only when physical/model compatibility is demonstrated.
 - [x] Add a local content-addressed JSON store with object hashes, atomic writes, deduplication and integrity verification.
 - [x] Add explicit experiment-result ingestion into the local artifact store with source-hash checks and per-task ingestion reports.
 - [ ] Add multi-process transactional coordination and crash-recovery policy.
 - [ ] Introduce checksummed binary sidecars for large arrays rather than bloating JSON reports.
 
-**Current status:** the typed record/validation layer, two explicit native extractors, local content-addressed JSON store and experiment-to-store ingestion path are implemented on the integration branch. The full validation run for that layer passed all 15 CI jobs in [Actions run 50663487029](https://github.com/AgentZarif/QALC/actions/runs/50663487029). Subsequent project-workspace additions are in the current commit series and are awaiting their own CI result. Cross-engine exchange/dataflow, scalable binary storage and multi-process coordination are not implemented.
+**Current status:** the typed record/validation layer, Superatom radial extraction, QALC Core validation extraction, a periodic-chain final-state extractor, a hash-verified periodic-chain Hamiltonian reconstruction, and a residual-checked ordinary Hermitian diagonalization path are implemented on the branch. Experiment ingestion now stores the periodic-chain wavefunction, Hamiltonian, spectrum and eigenpairs alongside its validation record. Other QALC Core geometries remain explicitly unsupported for basis-dependent extraction. The content-addressed store, experiment ingestion and local project workspace remain local-first. Cross-engine exchange/dataflow, generalized eigenproblems with overlap matrices, scalable binary storage and multi-process coordination are not implemented. The latest implementation/packaging run passed 15/15 jobs before this new extraction series; the current extraction series is awaiting its own CI result.
 
 **Gate:** every supported artifact round-trips with metadata intact; unsupported conversions fail loudly.
 
@@ -170,6 +174,7 @@ The present experiment runner is synchronous and in-memory. It does not yet prov
 ### Milestone 3.0-E — dependency-aware research workflows
 
 - Introduce a directed acyclic graph of tasks and typed artifact inputs/outputs.
+- Add explicit task dependencies on validated artifact references, beginning with analysis stages that consume a prior task's Hamiltonian artifact.
 - Validate compatibility before running downstream tasks.
 - Support resumable execution and safe caching based on canonical inputs and engine versions.
 - Make task dependencies, data transformations and unit conversions visible in the run graph.
