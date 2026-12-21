@@ -23,6 +23,9 @@ from qalc_engines.artifacts import (
     create_artifact,
     extract_superatom_radial_eigensystem,
     extract_qalc_core_validation_report,
+    extract_qalc_core_wavefunction_state,
+    extract_qalc_core_hamiltonian_matrix,
+    diagonalize_hermitian_hamiltonian_artifact,
     validate_artifact,
 )
 
@@ -648,9 +651,129 @@ class ScientificArtifactTests(unittest.TestCase):
                 response.json()["detail"]["code"], "artifact_validation_failed"
             )
 
+    def test_qalc_core_extracts_periodic_chain_wavefunction_state(self):
+        engine_result = run_engine(
+            "qalc-core",
+            {"model": "periodic_chain", "n_sites": 8, "steps": 5, "dt": 0.02},
+        )
+        artifact = extract_qalc_core_wavefunction_state(engine_result)
+        self.assertEqual(artifact["artifact_type"], "qalc.wavefunction-state")
+        self.assertEqual(artifact["scientific_context"]["basis"]["dimension"], 8)
+        self.assertEqual(artifact["scientific_context"]["boundary_conditions"]["spatial"], "periodic ring")
+        self.assertEqual(len(artifact["payload"]["amplitudes"]), 8)
+        self.assertAlmostEqual(artifact["payload"]["norm"], 1.0, places=10)
+        self.assertEqual(len(artifact["provenance"]["source_result_sha256"]), 64)
+
+    def test_qalc_core_wavefunction_extractor_rejects_unsupported_basis_and_tampered_input(self):
+        unsupported = run_engine(
+            "qalc-core",
+            {"model": "mackay_peierls", "order": 1, "steps": 2, "dt": 0.02},
+        )
+        with self.assertRaisesRegex(ArtifactValidationError, "only the periodic_chain"):
+            extract_qalc_core_wavefunction_state(unsupported)
+
+        periodic = run_engine(
+            "qalc-core",
+            {"model": "periodic_chain", "n_sites": 8, "steps": 2, "dt": 0.02},
+        )
+        periodic["provenance"]["input_configuration"]["n_sites"] = 9
+        with self.assertRaisesRegex(ArtifactValidationError, "fingerprint"):
+            extract_qalc_core_wavefunction_state(periodic)
+
+    def test_qalc_core_periodic_chain_hamiltonian_reconstruction_and_diagonalization(self):
+        from solvers import periodic_chain_reference_spectrum
+
+        configuration = {
+            "model": "periodic_chain",
+            "n_sites": 8,
+            "hopping_eV": 0.35,
+            "onsite_eV": -0.12,
+            "lattice_spacing": 1.5,
+            "steps": 3,
+            "dt": 0.02,
+        }
+        engine_result = run_engine("qalc-core", configuration)
+        matrix_artifact = extract_qalc_core_hamiltonian_matrix(engine_result)
+        self.assertEqual(matrix_artifact["artifact_type"], "qalc.hamiltonian.matrix")
+        self.assertEqual(matrix_artifact["payload"]["shape"], [8, 8])
+        self.assertTrue(matrix_artifact["payload"]["hermitian"])
+        self.assertEqual(
+            matrix_artifact["scientific_context"]["basis"]["ordering"],
+            "one orbital per site; ascending periodic-chain site index 0..N-1",
+        )
+
+        spectrum, eigensystem = diagonalize_hermitian_hamiltonian_artifact(
+            matrix_artifact, tolerance=1e-10
+        )
+        expected = periodic_chain_reference_spectrum(
+            n_sites=8,
+            hopping=0.35,
+            lattice_spacing=1.5,
+            onsite=-0.12,
+        )
+        self.assertEqual(spectrum["artifact_type"], "qalc.spectrum")
+        self.assertEqual(eigensystem["artifact_type"], "qalc.eigensystem")
+        self.assertEqual(len(spectrum["payload"]["energy_values"]), 8)
+        self.assertEqual(len(eigensystem["payload"]["eigenvectors"]), 8)
+        for actual, reference in zip(spectrum["payload"]["energy_values"], expected):
+            self.assertAlmostEqual(actual, float(reference), places=10)
+        self.assertEqual(
+            eigensystem["provenance"]["parent_artifact_ids"],
+            [matrix_artifact["artifact_id"]],
+        )
+        self.assertLess(
+            eigensystem["scientific_context"]["validation"]["eigenpair_relative_frobenius_residual"],
+            1e-10,
+        )
+
+    def test_diagonalization_rejects_overlap_and_non_hermitian_inputs(self):
+        overlap = create_artifact(
+            artifact_id="overlap-not-hamiltonian",
+            artifact_type="qalc.hamiltonian.matrix",
+            producer={"engine_id": "qalc-core"},
+            scientific_context={
+                "units": {"matrix": "dimensionless"},
+                "basis": {"ordering": "site-major"},
+            },
+            payload={
+                "representation": "dense-row-major",
+                "matrix_kind": "overlap",
+                "shape": [2, 2],
+                "hermitian": True,
+                "values": [[1.0, 0.0], [0.0, 1.0]],
+            },
+            provenance={"source_result_sha256": SOURCE_HASH},
+        )
+        with self.assertRaisesRegex(ArtifactValidationError, "Hamiltonian matrix"):
+            diagonalize_hermitian_hamiltonian_artifact(overlap)
+
+        non_hermitian = {
+            "schema": ARTIFACT_SCHEMA,
+            "schema_version": 1,
+            "artifact_id": "non-hermitian-h",
+            "artifact_type": "qalc.hamiltonian.matrix",
+            "created_at_utc": "2026-12-20T00:00:00Z",
+            "producer": {"engine_id": "qalc-core"},
+            "scientific_context": {
+                "units": {"energy": "eV"},
+                "basis": {"ordering": "site-major"},
+            },
+            "payload": {
+                "representation": "dense-row-major",
+                "matrix_kind": "hamiltonian",
+                "shape": [2, 2],
+                "hermitian": False,
+                "values": [[1.0, 2.0], [0.0, 1.0]],
+            },
+            "provenance": {"source_result_sha256": SOURCE_HASH},
+        }
+        with self.assertRaisesRegex(ArtifactValidationError, "explicitly Hermitian"):
+            diagonalize_hermitian_hamiltonian_artifact(non_hermitian)
+
     def test_supported_type_registry_is_explicit(self):
-        self.assertEqual(len(ARTIFACT_TYPES), 6)
+        self.assertEqual(len(ARTIFACT_TYPES), 7)
         self.assertIn("qalc.hamiltonian.matrix", ARTIFACT_TYPES)
+        self.assertIn("qalc.wavefunction-state", ARTIFACT_TYPES)
         self.assertIn("superatom.radial-eigensystem", ARTIFACT_TYPES)
 
     def test_published_json_schema_matches_python_type_registry_and_utc_contract(self):
