@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.0.0 development — dependency-aware typed-artifact research workflows (unreleased)
+
+- Add a separate `qalc.workflow` v1 DAG manifest and `qalc.workflow-run-result` v1 report, without changing independent-task `qalc.experiment` v1 semantics.
+- Validate task IDs, dependency references, duplicate dependencies and cycles before execution.
+- Schedule independent ready nodes concurrently within bounded worker limits and preserve manifest order in results.
+- Add typed artifact references from producer tasks to dependent analysis tasks, including producer task ID and content SHA-256.
+- Add the first analysis node, `diagonalize_hermitian`, which consumes a validated, explicitly orthonormal QALC Core periodic-chain Hamiltonian and produces spectrum/eigenpair artifacts with numerical residual checks.
+- Preserve partial failures and mark downstream tasks skipped when dependencies fail; reflect artifact extraction skips/errors in the overall workflow status.
+- Expose the workflow through Python, CLI and local API; add formal input/result schemas, a runnable example and DAG regressions.
+
 ## 3.0.0 development — QALC Core scientific-output pipeline (unreleased)
 
 - Add the `qalc.wavefunction-state` type for periodic-chain final wavefunctions, retaining exact complex amplitudes, time, norm, energy moments, basis ordering and source hashes.
