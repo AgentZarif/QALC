@@ -172,3 +172,34 @@ These endpoints are experimental local-research interfaces. They do not provide 
 Submit a completed QALC Core qalc.engine-run-result envelope as the JSON request body. The response contains a qalc.validation-report artifact plus its stable SHA-256 fingerprint.
 
 The extractor verifies the normalized input configuration digest before reporting that the simulation completed and its configured numerical sentinel gates passed. Its scope is deliberately limited: this is not an independent physical validation, convergence certificate or experimental comparison.
+
+## QALC Core scientific artifact endpoints (QALC 3.0 preview)
+
+The following operations currently support the `periodic_chain` model only, because its one-orbital site ordering is explicitly documented and tested.
+
+### `POST /artifacts/extract/qalc-core-wavefunction-state`
+
+Submit a complete `qalc.engine-run-result` JSON envelope. The response includes the typed `qalc.wavefunction-state` artifact and its SHA-256. The extractor verifies the normalized input fingerprint, model identity, site count, propagation time and final-state vector dimension. It copies the native amplitudes and recorded norm/energy moments without renormalization or phase fixing.
+
+### `POST /artifacts/extract/qalc-core-hamiltonian`
+
+Submit the same complete engine-run envelope. The response includes a `qalc.hamiltonian.matrix` artifact and its SHA-256. The matrix is reconstructed through QALC Core's existing periodic-chain model builder using the exact normalized input whose SHA-256 is recorded in the run provenance. This is a reproducible reconstruction, not a matrix copied from the native report. The artifact records the site ordering, periodic boundary condition, orthonormal-site-basis convention and a Hermiticity residual.
+
+### `POST /artifacts/analyze/diagonalize`
+
+Submit a JSON object containing `hamiltonian_artifact` and optional numeric `tolerance`:
+
+```json
+{
+  "hamiltonian_artifact": {
+    "schema": "qalc.scientific-artifact"
+  },
+  "tolerance": 1e-10
+}
+```
+
+The abbreviated record above is illustrative only; the endpoint requires a complete valid Hamiltonian artifact. The response contains separate `qalc.spectrum` and `qalc.eigensystem` artifacts and their hashes. It uses `numpy.linalg.eigh` only for an explicitly Hermitian Hamiltonian in an explicitly orthonormal basis. The output records the relative eigenpair residual and eigenvector orthogonality residual, as well as the eigenvector phase/degeneracy caveat.
+
+Overlap matrices and generalized eigenproblems are rejected; the endpoint does not silently reduce `H c = E S c` to `H c = E c`. The periodic-chain basis mapping is not inferred for the Mackay-cluster or projected-surface models; those model-specific extractors remain future work.
+
+CLI equivalents are `qalc artifact extract-qalc-core-wavefunction`, `qalc artifact extract-qalc-core-hamiltonian` and `qalc artifact diagonalize`. The Python API is documented in [SCIENTIFIC_ARTIFACTS.md](SCIENTIFIC_ARTIFACTS.md).
