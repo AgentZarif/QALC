@@ -306,6 +306,35 @@ A completed QALC Core run can also produce a scoped validation artifact:
       --output artifacts/core-validation.json
 
 This reports successful propagation and configured numerical-sentinel completion only. It does not certify physical correctness or convergence.
+### QALC Core periodic-chain state and spectral artifacts
+
+A completed periodic-chain run can be extracted into a wavefunction artifact and a Hamiltonian artifact:
+
+```bash
+qalc artifact extract-qalc-core-wavefunction \
+  --input outputs/qalc-core-engine-run.json \
+  --output artifacts/final-wavefunction.json
+
+qalc artifact extract-qalc-core-hamiltonian \
+  --input outputs/qalc-core-engine-run.json \
+  --output artifacts/periodic-chain-H.json
+```
+
+The wavefunction extractor copies the native final-state amplitudes and associated scalar diagnostics without renormalization. The Hamiltonian extractor reconstructs the matrix using QALC Core's periodic-chain model builder and the SHA-256-verified normalized input embedded in the engine result. It does not claim the matrix was serialized in the native report.
+
+Diagonalize the validated Hermitian matrix:
+
+```bash
+qalc artifact diagonalize \
+  --input artifacts/periodic-chain-H.json \
+  --spectrum-output artifacts/periodic-chain-spectrum.json \
+  --eigensystem-output artifacts/periodic-chain-eigenpairs.json
+```
+
+The diagonalizer uses `numpy.linalg.eigh`, stores spectrum and state-major eigenvectors as separate typed artifacts, and records eigenpair/orthogonality residuals. It accepts only an ordinary Hermitian Hamiltonian in an explicitly orthonormal basis; overlap matrices and generalized eigenproblems are rejected. V1 supports only the `periodic_chain` basis for these QALC Core extractors. Mackay-cluster and projected-surface basis maps remain future work.
+
+The same operations are exposed through `POST /artifacts/extract/qalc-core-wavefunction-state`, `POST /artifacts/extract/qalc-core-hamiltonian`, and `POST /artifacts/analyze/diagonalize`.
+
 ## Local scientific artifact store (QALC 3.0 development preview)
 
 Artifacts can be stored by canonical SHA-256 in a local directory:
@@ -328,6 +357,6 @@ After a joint experiment completes, extract the currently supported typed artifa
       --store research-project/artifacts \
       --output outputs/joint-study-ingestion.json
 
-The command verifies the preserved experiment input manifest and each successful engine-result hash before extraction. It creates QALC Core validation artifacts and Superatom radial-eigensystem artifacts for supported completed calculations. Unsupported calculation types are listed as skips; task-level errors do not erase artifacts already stored from other tasks. Repeating ingestion is safe for identical artifacts because the store deduplicates by content hash.
+The command verifies the preserved experiment input manifest and each successful engine-result hash before extraction. For QALC Core periodic-chain tasks it creates validation, final-wavefunction, reconstructed-Hamiltonian, spectrum and eigensystem artifacts. Other QALC Core models receive the scoped validation artifact plus an explicit unsupported-basis skip. Superatom radial-eigensystem artifacts are created for supported completed calculations. Unsupported calculation types are listed as skips; task-level errors do not erase artifacts already stored from other tasks. Repeating ingestion is safe for identical artifacts because the store deduplicates by content hash.
 
 The output is a `qalc.experiment-artifact-ingestion` v1 report. A partial report returns a nonzero exit code so scripts can distinguish complete ingestion from skipped or failed items.
