@@ -204,7 +204,7 @@
           "succeeded_tasks",
           "failed_tasks",
           "skipped_tasks",
-          "artifact_skip_count",
+          "artifact_skipped_count",
           "artifact_error_count",
           "artifact_refs",
           "added_at_utc"
@@ -253,7 +253,7 @@
             "type": "integer",
             "minimum": 0
           },
-          "artifact_skip_count": {
+          "artifact_skipped_count": {
             "type": "integer",
             "minimum": 0
           },
