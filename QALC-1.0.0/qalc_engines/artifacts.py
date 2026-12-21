@@ -1265,7 +1265,7 @@ def diagonalize_hermitian_hamiltonian_artifact(
         _object(context.get("normalization"), "Hamiltonian scientific_context.normalization").get("convention"),
         "Hamiltonian basis normalization convention",
     )
-    if convention not in {"orthonormal_basis", "orthonormal_site_basis", "euclidean_l2"}:
+    if convention not in {"orthonormal_basis", "orthonormal_site_basis"}:
         raise ArtifactValidationError(
             "ordinary Hermitian diagonalization requires an explicitly orthonormal basis"
         )
