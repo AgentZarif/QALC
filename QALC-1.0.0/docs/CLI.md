@@ -148,7 +148,7 @@ qalc project add-experiment --root research/my-project --input results/joint-stu
 
 The project manifest `qalc-project.json` records the experiment IDs, result/report hashes, input manifest fingerprints and artifact references. `project verify` checks these links and calls the underlying artifact-store verifier. It returns exit code 1 if corruption or unindexed files require attention. The project manifest contract is versioned as `qalc.research-project` v1 in `docs/schemas/qalc-research-project-v1.schema.json`.
 
-The current workspace is local and single-writer across processes. Do not use one writable project directory concurrently from multiple independent processes; transactional locking and crash recovery are future work. Project storage does not claim to replace a cluster scheduler, remote backup, or collaboration system.
+The current workspace is local and single-writer across processes. Mutating project operations and integrity scans are serialized between threads in one Python process, but there is no inter-process lock. Do not use one writable project directory concurrently from multiple independent processes; transactional locking and crash recovery are future work. Project storage does not claim to replace a cluster scheduler, remote backup, or collaboration system.
 
 ## Scope
 
