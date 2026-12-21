@@ -777,6 +777,28 @@ class ScientificArtifactTests(unittest.TestCase):
         with self.assertRaisesRegex(ArtifactValidationError, "does not match basis dimension"):
             validate_artifact(bad)
 
+    def test_diagonalization_rejects_state_normalization_as_basis_orthonormality(self):
+        ambiguous = create_artifact(
+            artifact_id="ambiguous-normalization-h",
+            artifact_type="qalc.hamiltonian.matrix",
+            producer={"engine_id": "qalc-core"},
+            scientific_context={
+                "units": {"energy": "eV"},
+                "basis": {"ordering": "site-major"},
+                "normalization": {"convention": "euclidean_l2"},
+            },
+            payload={
+                "representation": "dense-row-major",
+                "matrix_kind": "hamiltonian",
+                "shape": [2, 2],
+                "hermitian": True,
+                "values": [[1.0, 0.0], [0.0, 2.0]],
+            },
+            provenance={"source_result_sha256": SOURCE_HASH},
+        )
+        with self.assertRaisesRegex(ArtifactValidationError, "orthonormal basis"):
+            diagonalize_hermitian_hamiltonian_artifact(ambiguous)
+
     def test_hamiltonian_artifact_requires_explicit_basis_normalization(self):
         bad = {
             "schema": ARTIFACT_SCHEMA,
