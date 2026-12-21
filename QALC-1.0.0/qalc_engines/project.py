@@ -90,7 +90,14 @@ def _json_contains_expected_fields(actual: Any, expected: Any) -> bool:
             )
         )
     if isinstance(expected, list):
-        return isinstance(actual, list) and actual == expected
+        return (
+            isinstance(actual, list)
+            and len(actual) == len(expected)
+            and all(
+                _json_contains_expected_fields(actual_item, expected_item)
+                for actual_item, expected_item in zip(actual, expected)
+            )
+        )
     return actual == expected
 
 
