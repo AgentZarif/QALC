@@ -12,7 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import qalc_cli
-from qalc_engines import ProjectError, ProjectWorkspace, run_experiment, run_research_workflow
+from qalc_engines import ProjectError, ProjectWorkspace, artifact_sha256, run_experiment, run_research_workflow
 
 
 def experiment_config(experiment_id="project-smoke"):
@@ -415,6 +415,26 @@ class ProjectWorkspaceTests(unittest.TestCase):
             ).hexdigest()
 
             with self.assertRaisesRegex(ProjectError, "does not contain its declared input"):
+                workspace.add_workflow_result(result)
+            self.assertEqual(workspace.list_workflows(), [])
+            self.assertEqual(workspace.store.list(), [])
+
+    def test_project_rejects_analysis_output_with_wrong_parent_artifact_provenance(self):
+        with tempfile.TemporaryDirectory() as directory:
+            workspace = ProjectWorkspace.create(
+                Path(directory) / "project",
+                project_id="analysis-parent-integrity",
+                title="Analysis parent integrity",
+            )
+            result = completed_workflow("analysis-parent-dag")
+            analysis = next(task for task in result["tasks"] if task["kind"] == "analysis")
+            output = next(
+                item for item in analysis["artifacts"]
+                if item["artifact_type"] == "qalc.eigensystem"
+            )
+            output["artifact"]["provenance"]["notes"] = "Derived from an unrelated parent record."
+            output["artifact_sha256"] = artifact_sha256(output["artifact"])
+            with self.assertRaisesRegex(ProjectError, "does not preserve its parent SHA-256"):
                 workspace.add_workflow_result(result)
             self.assertEqual(workspace.list_workflows(), [])
             self.assertEqual(workspace.store.list(), [])
