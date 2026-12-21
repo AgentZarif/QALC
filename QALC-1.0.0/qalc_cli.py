@@ -98,6 +98,29 @@ def build_parser() -> argparse.ArgumentParser:
         help="write the ingestion report JSON; '-' writes to stdout",
     )
 
+    project = commands.add_parser("project", help="manage a portable local QALC research project")
+    project_actions = project.add_subparsers(dest="project_action", required=True)
+
+    project_init = project_actions.add_parser("init", help="initialize a local research project")
+    project_init.add_argument("--root", type=Path, required=True, help="new project directory")
+    project_init.add_argument("--id", required=True, help="stable project identifier")
+    project_init.add_argument("--title", required=True, help="human-readable project title")
+    project_init.add_argument("--description", default="", help="optional project description")
+
+    project_run = project_actions.add_parser("run", help="run an experiment and preserve it in the project")
+    project_run.add_argument("--root", type=Path, required=True, help="existing project directory")
+    project_run.add_argument("--config", type=Path, required=True, help="qalc.experiment v1 manifest")
+
+    project_add = project_actions.add_parser("add-experiment", help="ingest a saved experiment result into the project")
+    project_add.add_argument("--root", type=Path, required=True, help="existing project directory")
+    project_add.add_argument("--input", type=Path, required=True, help="qalc.experiment-run-result JSON")
+
+    project_list = project_actions.add_parser("list", help="list the project's preserved experiments")
+    project_list.add_argument("--root", type=Path, required=True, help="existing project directory")
+
+    project_verify = project_actions.add_parser("verify", help="verify project records and artifact integrity")
+    project_verify.add_argument("--root", type=Path, required=True, help="existing project directory")
+
     artifact = commands.add_parser("artifact", help="validate and fingerprint a typed scientific artifact")
     artifact_actions = artifact.add_subparsers(dest="artifact_action", required=True)
     artifact_validate = artifact_actions.add_parser("validate", help="validate an artifact against its v1 scientific contract")
@@ -528,6 +551,84 @@ def _artifact_store_verify_command(args: argparse.Namespace) -> int:
     result = ArtifactStore(args.store).verify()
     _write_json(result, Path("-"))
     return 0 if result["status"] in {"empty", "valid"} else 1
+
+
+def _project_init_command(args: argparse.Namespace) -> int:
+    """Initialize a portable local QALC research project."""
+    from qalc_engines import ProjectWorkspace
+
+    workspace = ProjectWorkspace.create(
+        args.root,
+        project_id=args.id,
+        title=args.title,
+        description=args.description,
+    )
+    _write_json({
+        "status": "created",
+        "project_id": args.id,
+        "title": args.title,
+        "root": str(workspace.root),
+        "manifest": str(workspace.manifest_path),
+    }, Path("-"))
+    return 0
+
+
+def _project_run_command(args: argparse.Namespace) -> int:
+    """Run an experiment, preserve its report, and ingest supported artifacts."""
+    from qalc_engines import ProjectWorkspace, run_experiment
+
+    workspace = ProjectWorkspace.open(args.root)
+    result = run_experiment(_load_request(args.config))
+    addition = workspace.add_experiment_result(result)
+    _write_json({
+        "status": "saved",
+        "project_id": addition["project_id"],
+        "experiment_id": addition["experiment_id"],
+        "execution_status": result["status"],
+        "ingestion_status": addition["experiment_status"],
+        "result_sha256": addition["result_sha256"],
+        "ingestion_report_sha256": addition["ingestion_report_sha256"],
+        "artifact_count": addition["artifact_count"],
+        "skipped_count": addition["skipped_count"],
+        "error_count": addition["error_count"],
+        "project_root": str(workspace.root),
+    }, Path("-"))
+    return 0 if result["status"] == "succeeded" and addition["error_count"] == 0 else 1
+
+
+def _project_add_experiment_command(args: argparse.Namespace) -> int:
+    """Preserve and ingest a previously executed experiment result."""
+    from qalc_engines import ProjectWorkspace
+
+    workspace = ProjectWorkspace.open(args.root)
+    result = _load_request(args.input)
+    addition = workspace.add_experiment_result(result)
+    _write_json(addition, Path("-"))
+    return 0 if addition["error_count"] == 0 else 1
+
+
+def _project_list_command(args: argparse.Namespace) -> int:
+    """List saved project experiments without loading result payloads."""
+    from qalc_engines import ProjectWorkspace
+
+    workspace = ProjectWorkspace.open(args.root)
+    entries = workspace.list_experiments()
+    _write_json({
+        "status": "ok",
+        "project_id": workspace._read_manifest()["project"]["id"],
+        "experiment_count": len(entries),
+        "experiments": entries,
+    }, Path("-"))
+    return 0
+
+
+def _project_verify_command(args: argparse.Namespace) -> int:
+    """Verify project manifests, result/report links and the artifact store."""
+    from qalc_engines import ProjectWorkspace
+
+    result = ProjectWorkspace.open(args.root).verify()
+    _write_json(result, Path("-"))
+    return 0 if result["status"] in {"valid", "empty"} else 1
 
 
 def _run_command(args: argparse.Namespace) -> int:
@@ -1456,6 +1557,22 @@ def main(argv: Sequence[str] | None = None) -> int:
             parser.error("an experiment action is required")
         except Exception as exc:
             sys.stderr.write(f"QALC experiment error: {exc}\n")
+            return 2
+    if args.command == "project":
+        try:
+            if args.project_action == "init":
+                return _project_init_command(args)
+            if args.project_action == "run":
+                return _project_run_command(args)
+            if args.project_action == "add-experiment":
+                return _project_add_experiment_command(args)
+            if args.project_action == "list":
+                return _project_list_command(args)
+            if args.project_action == "verify":
+                return _project_verify_command(args)
+            parser.error("a project action is required")
+        except Exception as exc:
+            sys.stderr.write(f"QALC project error: {exc}\\n")
             return 2
     if args.command == "artifact":
         try:
