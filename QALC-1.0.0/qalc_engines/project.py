@@ -426,9 +426,13 @@ class ProjectWorkspace:
                 actual_result_hash = hashlib.sha256(result_canonical).hexdigest()
                 if actual_result_hash != entry["result_sha256"]:
                     raise ProjectError("experiment result SHA-256 does not match the project index")
-                if result_value.get("experiment", {}).get("id") != experiment_id:
+                if not isinstance(result_value, Mapping):
+                    raise ProjectError("experiment result must be a JSON object")
+                result_experiment = result_value.get("experiment")
+                result_provenance = result_value.get("provenance")
+                if not isinstance(result_experiment, Mapping) or result_experiment.get("id") != experiment_id:
                     raise ProjectError("experiment result ID does not match the project index")
-                if result_value.get("provenance", {}).get("input_sha256") != entry["input_sha256"]:
+                if not isinstance(result_provenance, Mapping) or result_provenance.get("input_sha256") != entry["input_sha256"]:
                     raise ProjectError("experiment input SHA-256 does not match the project index")
 
                 report_path = self._safe_path(entry["ingestion_report_path"])
@@ -440,30 +444,46 @@ class ProjectWorkspace:
                 actual_report_hash = hashlib.sha256(report_canonical).hexdigest()
                 if actual_report_hash != entry["ingestion_report_sha256"]:
                     raise ProjectError("ingestion report SHA-256 does not match the project index")
-                if report_value.get("schema") != "qalc.experiment-artifact-ingestion":
+                if not isinstance(report_value, Mapping):
+                    raise ProjectError("experiment ingestion report must be a JSON object")
+                if report_value.get("schema") != "qalc.experiment-artifact-ingestion" or report_value.get("schema_version") != 1:
                     raise ProjectError("experiment ingestion report schema is unsupported")
+                if report_value.get("experiment") != result_experiment:
+                    raise ProjectError("ingestion report experiment metadata does not match its source result")
+                if report_value.get("status") != entry["status"]:
+                    raise ProjectError("project status does not match the ingestion report")
                 if report_value.get("source_experiment_sha256") != entry["result_sha256"]:
                     raise ProjectError("ingestion report does not reference the preserved experiment result")
                 if report_value.get("source_input_sha256") != entry["input_sha256"]:
                     raise ProjectError("ingestion report input hash does not match the project index")
+                summary = report_value.get("summary")
+                if not isinstance(summary, Mapping):
+                    raise ProjectError("ingestion report summary must be an object")
+                for field in ("task_count", "artifact_count", "skipped_count", "error_count"):
+                    if summary.get(field) != entry[field]:
+                        raise ProjectError(f"project {field} does not match the ingestion report")
 
-                report_refs = [
-                    {
-                        "sha256": item["sha256"],
-                        "artifact_id": item["artifact_id"],
-                        "artifact_type": item["artifact_type"],
-                        "task_id": item["task_id"],
-                        "engine_id": item["engine_id"],
-                    }
-                    for item in report_value.get("artifacts", [])
-                ]
+                artifact_items = report_value.get("artifacts")
+                if not isinstance(artifact_items, list):
+                    raise ProjectError("ingestion report artifacts must be an array")
+                report_refs = []
+                for item in artifact_items:
+                    if not isinstance(item, Mapping):
+                        raise ProjectError("ingestion report contains an invalid artifact reference")
+                    required_reference_fields = ("sha256", "artifact_id", "artifact_type", "task_id", "engine_id")
+                    if any(not isinstance(item.get(field), str) for field in required_reference_fields):
+                        raise ProjectError("ingestion report contains an incomplete artifact reference")
+                    report_refs.append({
+                        field: item[field]
+                        for field in required_reference_fields
+                    })
                 if report_refs != entry["artifact_refs"]:
                     raise ProjectError("project artifact references do not match the ingestion report")
                 for ref in report_refs:
                     self.store.get(ref["sha256"])
                     verified_artifacts.add(ref["sha256"])
                 verified_experiments += 1
-            except (OSError, UnicodeError, json.JSONDecodeError, ProjectError, ArtifactStoreError) as exc:
+            except (OSError, UnicodeError, json.JSONDecodeError, ProjectError, ArtifactStoreError, KeyError, TypeError, AttributeError) as exc:
                 issues.append({
                     "kind": "invalid_experiment",
                     "experiment_id": experiment_id,
