@@ -147,6 +147,31 @@ def build_parser() -> argparse.ArgumentParser:
     core_validation.add_argument("--artifact-id", help="optional stable artifact identifier")
     core_validation.add_argument("--output", type=Path, required=True, help="output validation artifact JSON file")
 
+    core_wavefunction = artifact_actions.add_parser(
+        "extract-qalc-core-wavefunction",
+        help="extract the final periodic-chain wavefunction from a QALC Core run",
+    )
+    core_wavefunction.add_argument("--input", type=Path, required=True, help="QALC Core qalc.engine-run-result JSON file")
+    core_wavefunction.add_argument("--artifact-id", help="optional stable artifact identifier")
+    core_wavefunction.add_argument("--output", type=Path, required=True, help="output wavefunction artifact JSON file")
+
+    core_hamiltonian = artifact_actions.add_parser(
+        "extract-qalc-core-hamiltonian",
+        help="reconstruct a periodic-chain Hamiltonian from a QALC Core run's verified input",
+    )
+    core_hamiltonian.add_argument("--input", type=Path, required=True, help="QALC Core qalc.engine-run-result JSON file")
+    core_hamiltonian.add_argument("--artifact-id", help="optional stable artifact identifier")
+    core_hamiltonian.add_argument("--output", type=Path, required=True, help="output Hamiltonian artifact JSON file")
+
+    artifact_diagonalize = artifact_actions.add_parser(
+        "diagonalize",
+        help="diagonalize a validated Hermitian Hamiltonian artifact",
+    )
+    artifact_diagonalize.add_argument("--input", type=Path, required=True, help="Hamiltonian scientific-artifact JSON file")
+    artifact_diagonalize.add_argument("--spectrum-output", type=Path, required=True, help="output spectrum artifact JSON file")
+    artifact_diagonalize.add_argument("--eigensystem-output", type=Path, required=True, help="output eigensystem artifact JSON file")
+    artifact_diagonalize.add_argument("--tolerance", type=float, default=1e-10, help="maximum relative eigenpair/orthogonality residual (default: 1e-10)")
+
     artifact_put = artifact_actions.add_parser("put", help="store a validated artifact by content hash")
     artifact_put.add_argument("--store", type=Path, required=True, help="local artifact-store directory")
     artifact_put.add_argument("--input", type=Path, required=True, help="scientific artifact JSON file")
@@ -496,6 +521,77 @@ def _artifact_extract_qalc_core_validation_command(args: argparse.Namespace) -> 
         "artifact_sha256": artifact_sha256(artifact),
         "output": str(args.output),
         "validation_scope": artifact["scientific_context"]["validation"]["scope"],
+    }, Path("-"))
+    return 0
+
+
+def _artifact_extract_qalc_core_wavefunction_command(args: argparse.Namespace) -> int:
+    """Extract the final periodic-chain wavefunction from a QALC Core result."""
+    from qalc_engines import artifact_sha256, extract_qalc_core_wavefunction_state
+
+    artifact = extract_qalc_core_wavefunction_state(
+        _load_request(args.input),
+        artifact_id=args.artifact_id,
+    )
+    _write_json(artifact, args.output)
+    _write_json({
+        "status": "extracted",
+        "artifact_id": artifact["artifact_id"],
+        "artifact_type": artifact["artifact_type"],
+        "artifact_sha256": artifact_sha256(artifact),
+        "output": str(args.output),
+    }, Path("-"))
+    return 0
+
+
+def _artifact_extract_qalc_core_hamiltonian_command(args: argparse.Namespace) -> int:
+    """Reconstruct a periodic-chain Hamiltonian from a verified QALC Core input."""
+    from qalc_engines import artifact_sha256, extract_qalc_core_hamiltonian_matrix
+
+    artifact = extract_qalc_core_hamiltonian_matrix(
+        _load_request(args.input),
+        artifact_id=args.artifact_id,
+    )
+    _write_json(artifact, args.output)
+    _write_json({
+        "status": "extracted",
+        "artifact_id": artifact["artifact_id"],
+        "artifact_type": artifact["artifact_type"],
+        "artifact_sha256": artifact_sha256(artifact),
+        "output": str(args.output),
+        "reconstruction": "rebuilt from the hash-verified normalized input",
+    }, Path("-"))
+    return 0
+
+
+def _artifact_diagonalize_command(args: argparse.Namespace) -> int:
+    """Diagonalize one validated ordinary Hermitian Hamiltonian artifact."""
+    from qalc_engines import (
+        artifact_sha256,
+        diagonalize_hermitian_hamiltonian_artifact,
+    )
+
+    spectrum, eigensystem = diagonalize_hermitian_hamiltonian_artifact(
+        _load_request(args.input),
+        tolerance=args.tolerance,
+    )
+    _write_json(spectrum, args.spectrum_output)
+    _write_json(eigensystem, args.eigensystem_output)
+    _write_json({
+        "status": "diagonalized",
+        "spectrum": {
+            "artifact_id": spectrum["artifact_id"],
+            "artifact_type": spectrum["artifact_type"],
+            "artifact_sha256": artifact_sha256(spectrum),
+            "output": str(args.spectrum_output),
+        },
+        "eigensystem": {
+            "artifact_id": eigensystem["artifact_id"],
+            "artifact_type": eigensystem["artifact_type"],
+            "artifact_sha256": artifact_sha256(eigensystem),
+            "output": str(args.eigensystem_output),
+        },
+        "validation": eigensystem["scientific_context"]["validation"],
     }, Path("-"))
     return 0
 
@@ -1582,6 +1678,12 @@ def main(argv: Sequence[str] | None = None) -> int:
                 return _artifact_extract_superatom_radial_command(args)
             if args.artifact_action == "extract-qalc-core-validation":
                 return _artifact_extract_qalc_core_validation_command(args)
+            if args.artifact_action == "extract-qalc-core-wavefunction":
+                return _artifact_extract_qalc_core_wavefunction_command(args)
+            if args.artifact_action == "extract-qalc-core-hamiltonian":
+                return _artifact_extract_qalc_core_hamiltonian_command(args)
+            if args.artifact_action == "diagonalize":
+                return _artifact_diagonalize_command(args)
             if args.artifact_action == "put":
                 return _artifact_store_put_command(args)
             if args.artifact_action == "get":
