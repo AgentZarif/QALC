@@ -799,6 +799,7 @@ def _project_list_command(args: argparse.Namespace) -> int:
         "status": "ok",
         "project_id": workspace.describe()["project"]["id"],
         "experiment_count": len(entries),
+        "workflow_count": workspace.describe()["workflow_count"],
         "experiments": entries,
     }, Path("-"))
     return 0
