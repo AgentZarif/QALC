@@ -72,6 +72,24 @@ print(artifact_sha256(artifact))
 
 The v1 registry covers matrices, discrete eigensystems, spectra, observable series, Superatom radial eigensystems and validation reports. Inspect a saved artifact with `qalc artifact validate --input artifact.json`; automation can use `POST /artifacts/validate`. Explicit extractors cover both engines: `extract_superatom_radial_eigensystem(...)` preserves Superatom radial states, while `extract_qalc_core_validation_report(...)` records QALC Core propagation, sentinel non-halt and symbolic-law checks without claiming physical validation. Both are available from the CLI under `qalc artifact` and are documented in [the artifact contract](docs/SCIENTIFIC_ARTIFACTS.md) and its [machine-readable JSON Schema](docs/schemas/qalc-scientific-artifact-v1.schema.json). The branch also adds a local content-addressed store: `qalc artifact put/get/list/verify` and the `ArtifactStore` Python API persist validated records by SHA-256 and verify them on retrieval. The `qalc experiment ingest-artifacts` command verifies a saved multi-engine result and deposits currently supported QALC Core and Superatom artifacts into that store, with an auditable ingestion report. Store v1 is single-writer across processes and keeps arrays in JSON. Cross-engine converters, binary sidecars and task-to-task artifact dataflow are not implemented yet.
 
+### Local research project workspace (3.0-F development)
+
+The branch adds a portable local workspace that keeps the original experiment result, an auditable ingestion report, and a content-addressed artifact store together. It is local-first and does not require an account or hosted service.
+
+```bash
+# Create a project directory.
+qalc project init --root research/my-project --id my-project --title "My computational physics study"
+
+# Run a joint-engine experiment and save its result plus supported artifacts.
+qalc project run --root research/my-project --config examples/multi_engine_experiment.json
+
+# Inspect saved experiments and verify every result, report and artifact hash.
+qalc project list --root research/my-project
+qalc project verify --root research/my-project
+```
+
+Existing experiment result JSON can also be added with `qalc project add-experiment --root ... --input ...`. The manifest schema is `docs/schemas/qalc-research-project-v1.schema.json`. Project verification checks canonical result/report files, their SHA-256 references, ingestion-to-result links, artifact references, the underlying store and unindexed project files. The workspace is a single-writer local format; it does not provide multi-process transactions, remote synchronization, collaboration permissions, or a graphical interface yet. See [the project and artifact architecture](docs/SCIENTIFIC_ARTIFACTS.md).
+
 ## What is included
 
 - `qalc_core.py`, `symbolic_verifier.py` — immutable state snapshots, solver interface, SymPy residual verification, orchestrator, and fail-fast sentinels.
