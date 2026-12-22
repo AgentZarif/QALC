@@ -19,6 +19,13 @@ from qalc_bundle import load_model_bundle
 
 
 class QALCCLITests(unittest.TestCase):
+    def test_serve_rejects_non_loopback_bind_without_starting_server(self) -> None:
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            code = qalc_cli.main(["serve", "--host", "0.0.0.0"])
+        self.assertEqual(code, 2)
+        self.assertIn("only 127.0.0.1, localhost, and ::1 are permitted", stderr.getvalue())
+
     def test_models_command_lists_scoped_models(self) -> None:
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
