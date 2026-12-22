@@ -373,24 +373,44 @@ def _validate_observable_series(
 
 def _validate_validation_report(payload: dict[str, Any]) -> None:
     _only_keys(payload, {"status", "checks"}, {"status", "checks"})
-    if payload.get("status") not in {"passed", "failed", "indeterminate"}:
+    report_status = payload.get("status")
+    if not isinstance(report_status, str) or report_status not in {"passed", "failed", "indeterminate"}:
         raise ArtifactValidationError(
             "validation report status must be passed, failed, or indeterminate"
         )
     checks = payload.get("checks")
     if not isinstance(checks, list) or not checks:
         raise ArtifactValidationError("validation report checks must be a non-empty array")
+    statuses = []
     for index, value in enumerate(checks):
         check = _object(value, f"payload.checks[{index}]")
         _text(check.get("name"), f"payload.checks[{index}].name")
-        if check.get("status") not in {"passed", "failed", "indeterminate", "not_run"}:
+        check_status = check.get("status")
+        if not isinstance(check_status, str) or check_status not in {
+            "passed", "failed", "indeterminate", "not_run"
+        }:
             raise ArtifactValidationError(
                 f"payload.checks[{index}].status is not a supported validation status"
             )
+        statuses.append(check_status)
+
+    # A summary must never overstate the evidence in its individual checks.
+    if "failed" in statuses:
+        expected = "failed"
+    elif any(status in {"indeterminate", "not_run"} for status in statuses):
+        expected = "indeterminate"
+    else:
+        expected = "passed"
+    if report_status != expected:
+        raise ArtifactValidationError(
+            f"validation report status {report_status!r} conflicts with check outcomes; "
+            f"expected {expected!r}"
+        )
 
 
 def validate_artifact(artifact: Mapping[str, Any]) -> dict[str, Any]:
     """Validate and return a strict-JSON copy of one versioned artifact."""
+    _assert_json_value(artifact)
     payload = _object(artifact, "artifact")
     allowed = {
         "schema", "schema_version", "artifact_id", "artifact_type",
