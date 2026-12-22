@@ -351,7 +351,6 @@ class ProjectWorkspaceTests(unittest.TestCase):
                 "report": {"completed": False, "halted_reason": "step budget exhausted"},
             },
             "provenance": {
-                "configuration_sha256": "0" * 64,
                 "input_configuration": {
                     "solver_name": "navier_stokes",
                     "params": {"nx": 16, "ny": 16},
@@ -362,6 +361,14 @@ class ProjectWorkspaceTests(unittest.TestCase):
                 },
             },
         }
+        halted["provenance"]["configuration_sha256"] = hashlib.sha256(
+            json.dumps(
+                halted["provenance"]["input_configuration"],
+                sort_keys=True,
+                separators=(",", ":"),
+                allow_nan=False,
+            ).encode("utf-8")
+        ).hexdigest()
         request = {
             "schema": "qalc.workflow",
             "schema_version": 1,
