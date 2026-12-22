@@ -160,6 +160,22 @@ class MultiEngineAPITests(unittest.TestCase):
 
 
 class SuperatomResourcePolicyTests(unittest.TestCase):
+    def test_dimensionless_model_parameter_and_angular_momentum_are_bounded(self) -> None:
+        extreme = _config()
+        extreme["model"] = {
+            "A": 1.0e-308,
+            "B": 1.0e308,
+            "M": 1.0e308,
+            "units": {"energy": "eV", "length": "nm"},
+        }
+        with self.assertRaisesRegex(EngineError, "dimensionless parameter"):
+            validate_superatom_workload(extreme)
+
+        high_j = _config()
+        high_j["calculations"][0]["parameters"]["j"] = 1000.5
+        with self.assertRaisesRegex(EngineError, "parameters.j"):
+            validate_superatom_workload(high_j)
+
     def test_default_superatom_workload_is_within_the_published_policy(self) -> None:
         from qalc_engines import superatom_resource_policy
 
