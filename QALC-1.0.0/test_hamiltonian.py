@@ -168,6 +168,31 @@ class EigenResultContractTests(unittest.TestCase):
             EigenResult([1.0], [[1.0]], [0.0], 0.0, "dense_eigh", 1)
 
 
+class RelativeEigenpairResidualTests(unittest.TestCase):
+    def test_residual_is_invariant_under_uniform_hamiltonian_metric_rescaling(self) -> None:
+        from qalc_hamiltonian import _relative_generalized_residual
+
+        expected = abs(1.0 - 0.9) / (1.0 + 0.9)
+        for scale in (1.0e-120, 1.0, 1.0e120):
+            with self.subTest(scale=scale):
+                residual = _relative_generalized_residual(
+                    np.asarray([scale, 0.0], dtype=np.complex128),
+                    0.9,
+                    np.asarray([scale, 0.0], dtype=np.complex128),
+                )
+                self.assertAlmostEqual(residual, expected, places=14)
+
+    def test_zero_residual_vectors_return_zero_without_division_by_zero(self) -> None:
+        from qalc_hamiltonian import _relative_generalized_residual
+
+        residual = _relative_generalized_residual(
+            np.zeros(3, dtype=np.complex128),
+            0.0,
+            np.zeros(3, dtype=np.complex128),
+        )
+        self.assertEqual(residual, 0.0)
+
+
 class GeneralizedEigenproblemTests(unittest.TestCase):
     def test_generalized_dense_eigenpairs_solve_hc_equals_esc(self) -> None:
         h = np.diag([2.0, 8.0, 15.0])
