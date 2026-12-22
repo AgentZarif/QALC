@@ -113,8 +113,10 @@ def get_engine_info(engine_id: str) -> dict[str, Any]:
     result = deepcopy(_ENGINE_INFO[key])
     if key == "superatom-ti":
         from .runner import superatom_dependency_status
+        from .superatom_adapter import superatom_resource_policy
 
         result["runtime"] = superatom_dependency_status()
+        result["runtime"]["resource_policy"] = superatom_resource_policy()
     elif key == "furqan":
         from .furqan_adapter import furqan_runtime_status
 
