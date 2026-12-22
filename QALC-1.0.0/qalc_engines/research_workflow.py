@@ -28,6 +28,7 @@ from .artifacts import (
 )
 from .registry import EngineError, canonical_engine_id
 from .runner import run_engine
+from .result_status import native_execution_halt_message
 
 WORKFLOW_SCHEMA = "qalc.workflow"
 WORKFLOW_SCHEMA_VERSION = 1
@@ -323,8 +324,31 @@ def run_research_workflow(request: Mapping[str, Any]) -> dict[str, Any]:
         clock = time.perf_counter()
         try:
             envelope = run_engine(task["engine"], task["config"])
+            if not isinstance(envelope, Mapping):
+                raise EngineError("engine returned a non-object result envelope")
             envelope_hash = hashlib.sha256(_canonical_json(envelope).encode("utf-8")).hexdigest()
-            artifacts, skipped, errors = _engine_artifacts(envelope)
+            halt_message = native_execution_halt_message(envelope)
+            if halt_message is not None:
+                return {
+                    "task_id": task["id"],
+                    "kind": "engine",
+                    "status": "failed",
+                    "engine_id": task["engine"],
+                    "depends_on": task["depends_on"],
+                    "started_at_utc": started,
+                    "finished_at_utc": _utc_now(),
+                    "duration_seconds": round(time.perf_counter() - clock, 6),
+                    "engine_result_sha256": envelope_hash,
+                    "engine_result": dict(envelope),
+                    "error": {
+                        "type": "EngineExecutionHalted",
+                        "message": halt_message,
+                    },
+                    "artifacts": [],
+                    "skipped": [],
+                    "artifact_errors": [],
+                }
+            artifacts, skipped, errors = _engine_artifacts(dict(envelope))
             artifact_records = [
                 {
                     "artifact_id": artifact["artifact_id"],
@@ -344,7 +368,7 @@ def run_research_workflow(request: Mapping[str, Any]) -> dict[str, Any]:
                 "finished_at_utc": _utc_now(),
                 "duration_seconds": round(time.perf_counter() - clock, 6),
                 "engine_result_sha256": envelope_hash,
-                "engine_result": envelope,
+                "engine_result": dict(envelope),
                 "artifacts": artifact_records,
                 "skipped": skipped,
                 "artifact_errors": errors,
