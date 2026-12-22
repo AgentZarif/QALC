@@ -230,7 +230,7 @@ class ScientificArtifactTests(unittest.TestCase):
             producer={"engine_id": "qalc-core"},
             scientific_context={"validation": {"scope": "numerical residual"}},
             payload={
-                "status": "passed",
+                "status": "failed",
                 "checks": [{"name": "residual", "status": "failed"}],
             },
             provenance={"parent_artifact_ids": ["radial-benchmark-01"]},
@@ -245,11 +245,12 @@ class ScientificArtifactTests(unittest.TestCase):
             producer={"engine_id": "qalc-core"},
             scientific_context={"validation": {"scope": "numerical residual"}},
             payload={
-                "status": "passed",
+                "status": "indeterminate",
                 "checks": [{"name": "residual", "status": "not_run"}],
             },
             provenance={"parent_artifact_ids": ["radial-benchmark-01"]},
         )
+        report["payload"]["status"] = "passed"
         with self.assertRaisesRegex(ArtifactValidationError, "conflicts with check outcomes"):
             validate_artifact(report)
 
