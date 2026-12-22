@@ -2,18 +2,20 @@
   "schema": "qalc.experiment",
   "schema_version": 1,
   "experiment": {
-    "id": "qalc-superatom-joint-study",
-    "title": "Finite lattice and spherical TI joint baseline",
-    "description": "Run one QALC Core propagation and one independent Superatom TI residual/spectrum study under a shared experiment manifest.",
+    "id": "qalc-three-engine-joint-study",
+    "title": "QALC Core, Furqan, and Superatom joint baseline",
+    "description": "Run independent QALC Core, Furqan PDE, and Superatom TI tasks under one versioned experiment manifest; this is orchestration, not physical coupling.",
     "tags": [
       "qalc-3.0",
       "multi-engine",
       "baseline",
-      "reproducibility"
+      "reproducibility",
+      "furqan",
+      "three-engine"
     ]
   },
   "execution": {
-    "max_workers": 2
+    "max_workers": 3
   },
   "tasks": [
     {
@@ -75,6 +77,27 @@
             }
           }
         ]
+      }
+    },
+    {
+      "id": "furqan-gray-scott",
+      "engine": "furqan",
+      "config": {
+        "solver_name": "reaction_diffusion",
+        "params": {
+          "nx": 16,
+          "ny": 16,
+          "Lx": 1,
+          "Ly": 1,
+          "F": 0.04,
+          "k": 0.06,
+          "Du": 0.16,
+          "Dv": 0.08
+        },
+        "total_time": 0.001,
+        "target_dt": 0.0001,
+        "rel_tol": 0.0001,
+        "max_steps": 100
       }
     }
   ]
