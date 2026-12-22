@@ -8,7 +8,8 @@ import io
 import json
 import tempfile
 import unittest
-from concurrent.futures import ThreadPoolExecutor
+import multiprocessing
+from concurrent.futures import ThreadPoolExecutor, ProcessPoolExecutor
 from pathlib import Path
 
 import qalc_cli
@@ -43,6 +44,15 @@ def experiment_config(experiment_id="project-smoke"):
             },
         }],
     }
+
+
+def _add_experiment_in_process(root: str, result: dict) -> str:
+    workspace = ProjectWorkspace.open(root)
+    try:
+        workspace.add_experiment_result(result)
+        return "added"
+    except ProjectError:
+        return "duplicate"
 
 
 def completed_result(experiment_id="project-smoke"):
@@ -143,6 +153,30 @@ class ProjectWorkspaceTests(unittest.TestCase):
             self.assertEqual(audit["status"], "valid", audit)
             self.assertEqual(audit["verified_experiment_count"], 1)
             self.assertEqual(audit["artifact_reference_count"], 5)
+
+    def test_cross_process_writers_serialize_duplicate_experiment_ids(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "project"
+            ProjectWorkspace.create(
+                root,
+                project_id="process-serialized",
+                title="Process serialization",
+            )
+            result = completed_result("cross-process-project")
+            with ProcessPoolExecutor(
+                max_workers=2,
+                mp_context=multiprocessing.get_context("spawn"),
+            ) as executor:
+                outcomes = list(executor.map(
+                    _add_experiment_in_process,
+                    [str(root)] * 2,
+                    [result] * 2,
+                ))
+
+            self.assertCountEqual(outcomes, ["added", "duplicate"])
+            workspace = ProjectWorkspace.open(root)
+            self.assertEqual(len(workspace.list_experiments()), 1)
+            self.assertEqual(workspace.verify()["status"], "valid")
 
     def test_same_process_concurrent_adds_serialize_duplicate_experiment_ids(self):
         with tempfile.TemporaryDirectory() as directory:
