@@ -108,7 +108,7 @@ include qalc_engines/ingestion.py test_experiment_ingestion.py
 include docs/schemas/qalc-experiment-artifact-ingestion-v1.schema.json
 
 # QALC 3.0 portable research-project workspace and acceptance tests
-include qalc_engines/project.py test_project_workspace.py docs/schemas/qalc-research-project-v1.schema.json
+include qalc_engines/project.py qalc_engines/locking.py test_project_workspace.py docs/schemas/qalc-research-project-v1.schema.json
 
 # QALC 3.0 dependency-aware typed-artifact research workflow DAG
 include qalc_engines/research_workflow.py test_research_workflow.py examples/periodic_chain_dag_workflow.json
