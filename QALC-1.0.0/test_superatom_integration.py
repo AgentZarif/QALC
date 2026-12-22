@@ -186,6 +186,29 @@ class SuperatomResourcePolicyTests(unittest.TestCase):
             superatom_resource_policy()["max_total_work_units"],
         )
 
+    def test_adapter_rejects_oversized_workload_before_importing_solver(self) -> None:
+        from qalc_engines import run_engine
+
+        request = _config()
+        request["calculations"][0] = {
+            "id": "too-large",
+            "operation": "fd_spectrum",
+            "parameters": {
+                "j": 0.5, "parity": 1, "radius": 1.5,
+                "energy_min": -0.3, "energy_max": 0.3, "n": 1501,
+            },
+        }
+        with mock.patch("qalc_engines.superatom_ti.workflow.execute_config") as execute:
+            with self.assertRaisesRegex(EngineError, "parameters.n"):
+                run_engine("superatom-ti", request)
+        execute.assert_not_called()
+
+    def test_invalid_model_override_shape_fails_at_adapter_boundary(self) -> None:
+        request = _config()
+        request["calculations"][0]["model_overrides"] = ["not", "an", "object"]
+        with self.assertRaisesRegex(EngineError, "model_overrides must be a JSON object"):
+            validate_superatom_workload(request)
+
     def test_calculation_count_and_individual_grid_limits_fail_before_execution(self) -> None:
         too_many = _config()
         too_many["calculations"] = too_many["calculations"] * 9
