@@ -54,7 +54,7 @@ _ENGINE_INFO: dict[str, dict[str, Any]] = {
     "superatom-ti": {
         "id": "superatom-ti",
         "name": "Superatom TI Toolkit",
-        "kind": "vendored-first-party",
+        "kind": "vendored-upstream",
         "distribution": "superatom-ti-toolkit",
         "upstream_version": "0.14.0",
         "model_families": ["continuum spherical hard-wall topological insulator"],
