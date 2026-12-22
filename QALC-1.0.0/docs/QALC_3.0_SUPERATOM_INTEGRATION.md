@@ -47,6 +47,21 @@ QALC's existing `.qalc` format remains a model-Hamiltonian bundle. It is not rep
 
 Superatom calculations initially retain their native `superatom.run-results` report inside a versioned QALC run-result envelope. That preserves native result fields and warnings exactly while adding a common engine identifier, software provenance, input fingerprint and QALC schema version. A separate binary run-artifact format can be considered later for very large radial eigensystems; it is not a prerequisite for a sound first integration.
 
+## 3A. QALC workload guardrails
+
+The QALC adapter applies an additional local-work budget before invoking the
+vendored toolkit. The current policy allows at most 8 calculations per study,
+caps adaptive scan grids at 40,000 samples, limits finite-difference grids to
+1,500 interior points, bounds stability/contour refinement vectors, and
+rejects aggregate studies above 8,000,000 estimated work units. The exact
+limits are exposed by qalc engine info superatom-ti --json under
+runtime.resource_policy.
+
+These are admission-control estimates, not a wall-clock deadline or an OS
+sandbox. The native toolkit still validates physical/numerical parameters,
+and each output retains its original warnings. The aggregate work score is a
+conservative orchestration guard, not a measured runtime prediction.
+
 ## 4. Engine adapter contract
 
 The initial adapter should provide:
