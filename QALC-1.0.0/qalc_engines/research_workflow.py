@@ -207,14 +207,20 @@ def _validate_workflow(request: Mapping[str, Any]) -> tuple[dict[str, Any], dict
             tolerance = item.get("tolerance", 1e-10)
             if isinstance(tolerance, bool) or not isinstance(tolerance, (int, float)):
                 raise EngineError(f"analysis task {task_id!r}.tolerance must be a finite positive number")
-            if not (0 < float(tolerance) < float("inf")):
+            try:
+                tolerance_value = float(tolerance)
+            except (OverflowError, ValueError) as exc:
+                raise EngineError(
+                    f"analysis task {task_id!r}.tolerance must be finite and positive"
+                ) from exc
+            if not math.isfinite(tolerance_value) or tolerance_value <= 0.0:
                 raise EngineError(f"analysis task {task_id!r}.tolerance must be finite and positive")
             normalized = {
                 "id": task_id,
                 "kind": "analysis",
                 "operation": "diagonalize_hermitian",
                 "input": {"task_id": source_task, "artifact_type": "qalc.hamiltonian.matrix"},
-                "tolerance": float(tolerance),
+                "tolerance": tolerance_value,
                 "depends_on": normalized_dependencies,
             }
 
