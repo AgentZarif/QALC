@@ -116,6 +116,6 @@ include docs/schemas/qalc-workflow-v1.schema.json docs/schemas/qalc-workflow-run
 
 # QALC 3.0 unified first-party engines and focused integration coverage
 recursive-include qalc_engines/furqan *.py *.md LICENSE
-include qalc_engines/furqan_adapter.py test_furqan_integration.py
+include qalc_engines/furqan_adapter.py test_furqan_integration.py test_furqan_numerics.py
 include docs/FURQAN_ENGINE.md docs/QALC_3.0_FURQAN_INTEGRATION.md
 include examples/furqan_navier_stokes.json examples/furqan_gray_scott.json
