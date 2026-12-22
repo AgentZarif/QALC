@@ -186,7 +186,7 @@ def validate_superatom_workload(config: Mapping[str, Any]) -> dict[str, Any]:
                 minimum=5, maximum=SUPERATOM_RESOURCE_POLICY["max_base_scan_samples"],
             )
             strategy = p.get("strategy", "adaptive")
-            if strategy not in {"adaptive", "grid"}:
+            if not isinstance(strategy, str) or strategy not in {"adaptive", "grid"}:
                 raise EngineError(f"Superatom {label}.parameters.strategy is unsupported.")
             if strategy == "adaptive":
                 default_max = min(200_000, 8 * (samples - 1) + 1)
@@ -259,7 +259,7 @@ def validate_superatom_workload(config: Mapping[str, Any]) -> dict[str, Any]:
                 maximum=SUPERATOM_RESOURCE_POLICY["max_base_scan_samples"],
             )
             strategy = p.get("exact_strategy", "adaptive")
-            if strategy not in {"adaptive", "grid"}:
+            if not isinstance(strategy, str) or strategy not in {"adaptive", "grid"}:
                 raise EngineError(f"Superatom {label}.parameters.exact_strategy is unsupported.")
             if strategy == "adaptive":
                 default_max = min(200_000, 8 * (exact_samples - 1) + 1)
