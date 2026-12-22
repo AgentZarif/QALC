@@ -89,6 +89,12 @@ jobs:
               "qalc_engines/superatom_ti/api.py",
               "qalc_engines/superatom_ti/workflow.py",
               "qalc_engines/superatom_ti/UPSTREAM.md",
+              "qalc_engines/furqan/__init__.py",
+              "qalc_engines/furqan/engine.py",
+              "qalc_engines/furqan/UPSTREAM.md",
+              "qalc_engines/furqan/LICENSE",
+              "qalc_engines/furqan_adapter.py",
+              "test_furqan_integration.py",
               "test_superatom_toolkit.py",
               "test_superatom_integration.py",
               "test_scientific_artifacts.py",
@@ -98,6 +104,10 @@ jobs:
               "test_research_workflow.py",
               "examples/superatom_ti_study.json",
               "examples/multi_engine_experiment.json",
+              "examples/furqan_navier_stokes.json",
+              "examples/furqan_gray_scott.json",
+              "docs/FURQAN_ENGINE.md",
+              "docs/QALC_3.0_FURQAN_INTEGRATION.md",
               "docs/QALC_3.0_SUPERATOM_INTEGRATION.md",
               "docs/QALC_3.0_RESEARCH_PLATFORM_ROADMAP.md",
               "docs/schemas/qalc-experiment-v1.schema.json",
@@ -164,6 +174,9 @@ jobs:
               "qalc_engines/superatom_ti/_exact.py",
               "qalc_engines/superatom_ti/api.py",
               "qalc_engines/superatom_ti/workflow.py",
+              "qalc_engines/furqan/__init__.py",
+              "qalc_engines/furqan/engine.py",
+              "qalc_engines/furqan_adapter.py",
               "qalc_cli.py",
               "qalc_integrations.py",
               "qalc_bundle.py",
@@ -233,6 +246,28 @@ jobs:
           Path("/tmp/qalc-core-request.json").write_text(json.dumps({
               "model": "periodic_chain", "n_sites": 8, "steps": 4, "dt": 0.02
           }), encoding="utf-8")
+          PY
+          /tmp/qalc-wheel-smoke/bin/qalc engine info furqan --json
+          /tmp/qalc-wheel-smoke/bin/python - <<'PY'
+          import json
+          from pathlib import Path
+          Path("/tmp/qalc-furqan-request.json").write_text(json.dumps({
+              "solver_name": "navier_stokes",
+              "params": {"nx": 16, "ny": 16, "nu": 0.01},
+              "total_time": 0.002,
+              "target_dt": 0.001,
+              "max_steps": 10
+          }), encoding="utf-8")
+          PY
+          /tmp/qalc-wheel-smoke/bin/qalc engine run furqan --config /tmp/qalc-furqan-request.json --output /tmp/qalc-wheel-furqan-run.json
+          /tmp/qalc-wheel-smoke/bin/python - <<'PY'
+          import json
+          from pathlib import Path
+          result = json.loads(Path("/tmp/qalc-wheel-furqan-run.json").read_text(encoding="utf-8"))
+          assert result["engine"]["id"] == "furqan"
+          assert result["native_result"]["schema"] == "furqan.experiment-report"
+          assert result["native_result"]["report"]["completed"] is True
+          print("Installed-wheel Furqan engine smoke test passed")
           PY
           /tmp/qalc-wheel-smoke/bin/qalc engine run qalc-core --config /tmp/qalc-core-request.json --output /tmp/qalc-wheel-core-run.json
           /tmp/qalc-wheel-smoke/bin/qalc artifact extract-qalc-core-wavefunction --input /tmp/qalc-wheel-core-run.json --output /tmp/qalc-wheel-wavefunction.json
