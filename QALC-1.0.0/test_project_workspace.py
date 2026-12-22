@@ -682,6 +682,25 @@ class ProjectWorkspaceTests(unittest.TestCase):
             self.assertEqual(workspace.list_workflows(), [])
             self.assertEqual(workspace.store.list(), [])
 
+    def test_project_manifest_rejects_non_string_workflow_status(self):
+        with tempfile.TemporaryDirectory() as directory:
+            workspace = ProjectWorkspace.create(
+                Path(directory) / "project",
+                project_id="bad-manifest-status",
+                title="Bad manifest status",
+            )
+            result = completed_workflow("bad-status-workflow")
+            workspace.add_workflow_result(result)
+            manifest_path = workspace.root / workspace.manifest_name
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["workflows"][0]["status"] = []
+            manifest_path.write_text(
+                json.dumps(manifest, sort_keys=True, separators=(",", ":")),
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(ProjectError, "status is unsupported"):
+                workspace.verify()
+
     def test_project_verify_detects_tampered_saved_workflow_result(self):
         with tempfile.TemporaryDirectory() as directory:
             workspace = ProjectWorkspace.create(
