@@ -406,7 +406,7 @@ jobs:
           PY
 
   superatom-engine:
-    name: Multi-engine research workflow, schema and CLI/API
+    name: Three-engine research workflow, schema and CLI/API
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -423,10 +423,12 @@ jobs:
           python -m pip install -e ".[superatom]"
       - name: Run upstream toolkit parity and QALC adapter/API tests
         run: |
-          python -m unittest test_superatom_toolkit test_superatom_integration test_scientific_artifacts test_artifact_store test_experiment_ingestion test_project_workspace test_research_workflow -v
+          python -m unittest test_furqan_integration test_superatom_toolkit test_superatom_integration test_scientific_artifacts test_artifact_store test_experiment_ingestion test_project_workspace test_research_workflow -v
           qalc engines --json
           qalc engine info qalc-core --json
+          qalc engine info furqan --json
           qalc engine info superatom-ti --json
+          qalc engine run furqan --config examples/furqan_navier_stokes.json --output /tmp/qalc-furqan-engine-run.json
           qalc engine run qalc-core --config examples/periodic_chain_request.json --output /tmp/qalc-core-engine-run.json
           qalc artifact extract-qalc-core-wavefunction --input /tmp/qalc-core-engine-run.json --output /tmp/qalc-core-wavefunction.json
           qalc artifact extract-qalc-core-hamiltonian --input /tmp/qalc-core-engine-run.json --output /tmp/qalc-core-hamiltonian.json
@@ -446,20 +448,25 @@ jobs:
           assert superatom["engine"]["id"] == "superatom-ti"
           assert core["native_result"]["schema"] == "qalc-core.simulation-result"
           assert superatom["native_result"]["schema"] == "superatom.run-results"
-          print("Both CLI engines produced the common versioned result envelope.")
+          furqan = json.loads(Path("/tmp/qalc-furqan-engine-run.json").read_text(encoding="utf-8"))
+          assert furqan["engine"]["id"] == "furqan"
+          assert furqan["native_result"]["schema"] == "furqan.experiment-report"
+          assert furqan["native_result"]["report"]["completed"] is True
+          print("All three CLI engines produced the common versioned result envelope.")
           experiment = json.loads(Path("/tmp/qalc-joint-experiment.json").read_text(encoding="utf-8"))
           assert experiment["schema"] == "qalc.experiment-run-result"
           assert experiment["status"] == "succeeded"
-          assert [task["engine_id"] for task in experiment["tasks"]] == ["qalc-core", "qalc-core", "superatom-ti"]
-          assert experiment["execution"]["task_count"] == 3
+          assert [task["engine_id"] for task in experiment["tasks"]] == ["qalc-core", "qalc-core", "superatom-ti", "furqan"]
+          assert experiment["execution"]["task_count"] == 4
           assert experiment["provenance"]["input_manifest"]["tasks"][0]["sweep"]["/n_sites"] == [16, 24]
           assert experiment["tasks"][0]["sweep_values"] == {"/n_sites": 16}
           assert experiment["tasks"][1]["sweep_values"] == {"/n_sites": 24}
           assert len(experiment["tasks"][0]["config_sha256"]) == 64
           assert experiment["tasks"][0]["engine_version"] == "2.0.0"
-          assert experiment["execution"]["requested_workers"] == 2
-          assert experiment["execution"]["effective_workers"] == 2
-          print("Both physics engines completed concurrently in one reproducible experiment.")
+          assert experiment["execution"]["requested_workers"] == 3
+          assert experiment["execution"]["effective_workers"] == 3
+          assert experiment["tasks"][3]["result"]["native_result"]["schema"] == "furqan.experiment-report"
+          print("All three engines completed in one reproducible experiment.")
 
           PY
 
