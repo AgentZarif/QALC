@@ -53,6 +53,8 @@ class FurqanAdapterTests(unittest.TestCase):
     def test_navier_stokes_run_preserves_native_report_and_provenance(self) -> None:
         result = run_engine("furqan", navier_stokes_config())
         self.assertEqual(result["schema"], "qalc.engine-run-result")
+        self.assertEqual(result["execution_status"], "succeeded")
+        self.assertIsNone(result["halted_reason"])
         self.assertEqual(result["engine"]["id"], "furqan")
         self.assertEqual(result["engine"]["version"], "1.2.0")
         self.assertEqual(result["native_result"]["schema"], "furqan.experiment-report")
@@ -68,6 +70,7 @@ class FurqanAdapterTests(unittest.TestCase):
     def test_gray_scott_run_uses_same_engine_envelope(self) -> None:
         result = run_engine("furqan", gray_scott_config())
         self.assertEqual(result["engine"]["id"], "furqan")
+        self.assertEqual(result["execution_status"], "succeeded")
         report = result["native_result"]["report"]
         self.assertEqual(report["solver_name"], "reaction_diffusion")
         self.assertTrue(report["completed"], report["halted_reason"])
@@ -113,6 +116,21 @@ class FurqanAdapterTests(unittest.TestCase):
         }
         with self.assertRaises(EngineError):
             validate_furqan_configuration(bad)
+
+    def test_halted_native_report_is_explicit_in_engine_envelope(self) -> None:
+        halted_report = {
+            "completed": False,
+            "halted_reason": "step budget exhausted",
+            "n_steps": 1,
+        }
+        with mock.patch(
+            "qalc_engines.furqan.engine.FurqanOrchestrator.run_experiment"
+        ) as run:
+            run.return_value.to_dict.return_value = halted_report
+            result = run_engine("furqan", navier_stokes_config())
+        self.assertEqual(result["execution_status"], "halted")
+        self.assertEqual(result["halted_reason"], "step budget exhausted")
+        self.assertEqual(result["native_result"]["report"], halted_report)
 
     def test_unexpected_native_solver_exception_is_contained(self) -> None:
         with mock.patch(
