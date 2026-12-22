@@ -271,6 +271,72 @@ def _verify_workflow_engine_provenance(
         )
 
 
+def _validate_workflow_task_record(task: Mapping[str, Any]) -> None:
+    """Validate task-state invariants before persisting or trusting a DAG result."""
+    task_id = task.get("task_id", "<unknown>")
+    kind = task.get("kind")
+    status = task.get("status")
+    if kind not in {"engine", "analysis"}:
+        raise ProjectError(f"workflow task {task_id!r} has an unsupported kind")
+    if status not in {"succeeded", "failed", "skipped"}:
+        raise ProjectError(f"workflow task {task_id!r} has an unsupported status")
+
+    dependencies = task.get("depends_on")
+    if (
+        not isinstance(dependencies, list)
+        or any(not isinstance(item, str) or not item for item in dependencies)
+        or len(set(dependencies)) != len(dependencies)
+    ):
+        raise ProjectError(f"workflow task {task_id!r} has an invalid dependency list")
+
+    if status == "failed":
+        error = task.get("error")
+        if not isinstance(error, Mapping):
+            raise ProjectError(f"failed workflow task {task_id!r} is missing its structured error")
+        if (
+            not isinstance(error.get("type"), str) or not error["type"].strip()
+            or not isinstance(error.get("message"), str) or not error["message"].strip()
+        ):
+            raise ProjectError(f"failed workflow task {task_id!r} has an invalid error record")
+    elif status == "skipped":
+        skipped = task.get("skipped")
+        if not isinstance(skipped, list) or not skipped:
+            raise ProjectError(f"skipped workflow task {task_id!r} must preserve a skip reason")
+
+    if kind == "engine":
+        engine_id = task.get("engine_id")
+        if engine_id not in {"qalc-core", "furqan", "superatom-ti"}:
+            raise ProjectError(f"workflow engine task {task_id!r} has an unsupported engine identity")
+        engine_result = task.get("engine_result")
+        engine_digest = task.get("engine_result_sha256")
+        has_result = engine_result is not None
+        has_digest = engine_digest is not None
+        if has_result != has_digest:
+            raise ProjectError(
+                f"workflow engine task {task_id!r} must preserve both result and result hash"
+            )
+        if status == "succeeded" and not has_result:
+            raise ProjectError(
+                f"succeeded workflow engine task {task_id!r} is missing its preserved result"
+            )
+        if has_result and not isinstance(engine_result, Mapping):
+            raise ProjectError(
+                f"workflow engine task {task_id!r} preserved result must be a JSON object"
+            )
+        if has_digest:
+            _digest(engine_digest, f"workflow task {task_id!r}.engine_result_sha256")
+    else:
+        if task.get("operation") != "diagonalize_hermitian":
+            raise ProjectError(f"workflow analysis task {task_id!r} has an unsupported operation")
+        if task.get("engine_result") is not None or task.get("engine_result_sha256") is not None:
+            raise ProjectError(f"workflow analysis task {task_id!r} cannot contain an engine result")
+        if status == "succeeded":
+            if not isinstance(task.get("input"), Mapping):
+                raise ProjectError(f"succeeded workflow analysis task {task_id!r} is missing its input")
+            if not isinstance(task.get("validation"), Mapping):
+                raise ProjectError(f"succeeded workflow analysis task {task_id!r} is missing its validation")
+
+
 def _atomic_write(path: Path, data: bytes) -> None:
     if path.is_symlink():
         raise ProjectError(f"refusing to write through symlink {path.name!r}")
@@ -779,6 +845,7 @@ class ProjectWorkspace:
         if dict(dependencies) != expected_dependencies or expected_dependencies != manifest_dependencies:
             raise ProjectError("workflow dependency graph does not match its preserved input manifest")
         for task in tasks:
+            _validate_workflow_task_record(task)
             manifest_task = manifest_task_index[task["task_id"]]
             if task.get("kind") != manifest_task.get("kind"):
                 raise ProjectError(f"workflow task {task['task_id']!r} kind does not match its input")
@@ -1210,6 +1277,7 @@ class ProjectWorkspace:
                 result_refs: list[dict[str, str]] = []
                 seen_hashes: set[str] = set()
                 for task in tasks:
+                    _validate_workflow_task_record(task)
                     task_id = task["task_id"]
                     task_artifacts[task_id] = {}
                     if task.get("kind") == "engine":
