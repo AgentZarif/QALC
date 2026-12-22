@@ -73,7 +73,8 @@
             "type": "string",
             "enum": [
               "qalc-core",
-              "superatom-ti"
+              "superatom-ti",
+              "furqan"
             ]
           },
           "config": {
