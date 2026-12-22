@@ -22,6 +22,7 @@ from qalc_engines import (
     run_experiment,
     superatom_dependencies_available,
     superatom_dependency_status,
+    validate_superatom_workload,
 )
 from qalc_engines.superatom_ti.workflow import execute_config
 
@@ -158,6 +159,79 @@ class MultiEngineAPITests(unittest.TestCase):
         self.assertEqual(invalid.status_code, 422)
 
 
+class SuperatomResourcePolicyTests(unittest.TestCase):
+    def test_default_superatom_workload_is_within_the_published_policy(self) -> None:
+        from qalc_engines import superatom_resource_policy
+
+        estimate = validate_superatom_workload(_config())
+        self.assertEqual(estimate["calculation_count"], 1)
+        self.assertLessEqual(
+            estimate["estimated_work_units"],
+            superatom_resource_policy()["max_total_work_units"],
+        )
+
+    def test_calculation_count_and_individual_grid_limits_fail_before_execution(self) -> None:
+        too_many = _config()
+        too_many["calculations"] = too_many["calculations"] * 9
+        with self.assertRaisesRegex(EngineError, "maximum of 8 calculations"):
+            validate_superatom_workload(too_many)
+
+        large_grid = _config()
+        large_grid["calculations"][0] = {
+            "id": "oversized-fd",
+            "operation": "fd_spectrum",
+            "parameters": {
+                "j": 0.5, "parity": 1, "radius": 1.5,
+                "energy_min": -0.3, "energy_max": 0.3, "n": 1501,
+            },
+        }
+        with self.assertRaisesRegex(EngineError, "parameters.n"):
+            validate_superatom_workload(large_grid)
+
+    def test_stability_and_contour_vector_sizes_are_bounded(self) -> None:
+        stability = _config()
+        stability["calculations"][0] = {
+            "id": "stability",
+            "operation": "stability",
+            "parameters": {
+                "j": 0.5, "parity": 1, "scan_variable": "radius",
+                "lower": 1.0, "upper": 2.0, "samples": 626,
+            },
+        }
+        with self.assertRaisesRegex(EngineError, "samples"):
+            validate_superatom_workload(stability)
+
+        contour = _config()
+        contour["calculations"][0] = {
+            "id": "contour",
+            "operation": "contour_count",
+            "parameters": {
+                "j": 0.5, "parity": 1, "radius": 1.5,
+                "energy_min": -0.3, "energy_max": 0.3,
+                "contour_resolutions": [32, 64, 128, 256, 512],
+            },
+        }
+        with self.assertRaisesRegex(EngineError, "contour_resolutions"):
+            validate_superatom_workload(contour)
+
+    def test_aggregate_superatom_work_budget_rejects_multiple_large_eigensystems(self) -> None:
+        config = _config()
+        config["calculations"] = [
+            {
+                "id": f"fd-{index}",
+                "operation": "fd_eigensystem",
+                "parameters": {
+                    "j": 0.5, "parity": 1, "radius": 1.5,
+                    "energy_min": -0.3, "energy_max": 0.3,
+                    "n": 1200, "max_states": 32,
+                },
+            }
+            for index in range(3)
+        ]
+        with self.assertRaisesRegex(EngineError, "aggregate work budget"):
+            validate_superatom_workload(config)
+
+
 class SuperatomDependencyRangeTests(unittest.TestCase):
     def test_declared_upper_dependency_bounds_are_enforced(self) -> None:
         with mock.patch("numpy.__version__", "3.0.0"), mock.patch("scipy.__version__", "1.11.0"):
@@ -194,6 +268,8 @@ class EngineRegistryTests(unittest.TestCase):
             info["runtime"]["available"],
             superatom_dependencies_available(),
         )
+        self.assertIn("resource_policy", info["runtime"])
+        self.assertEqual(info["runtime"]["resource_policy"]["max_calculations"], 8)
 
     def test_unknown_engine_is_rejected(self) -> None:
         with self.assertRaises(EngineError):
