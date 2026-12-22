@@ -193,6 +193,7 @@ jobs:
               "qalc_tensornetwork.py",
               "main_api.py",
               "qalc_engines/locking.py",
+              "qalc_engines/result_status.py",
           }
           with zipfile.ZipFile(wheels[0]) as archive:
               wheel_files = set(archive.namelist())
