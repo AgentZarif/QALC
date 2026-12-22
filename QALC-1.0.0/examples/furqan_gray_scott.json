@@ -1,0 +1,17 @@
+{
+  "solver_name": "reaction_diffusion",
+  "params": {
+    "nx": 64,
+    "ny": 64,
+    "Lx": 1.0,
+    "Ly": 1.0,
+    "F": 0.04,
+    "k": 0.06,
+    "Du": 0.16,
+    "Dv": 0.08
+  },
+  "total_time": 1.0,
+  "target_dt": 0.0005,
+  "rel_tol": 0.0001,
+  "max_steps": 10000
+}
