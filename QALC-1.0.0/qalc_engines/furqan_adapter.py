@@ -215,9 +215,15 @@ def run_furqan(config: Mapping[str, Any]) -> dict[str, Any]:
         canonical = json.dumps(
             normalized, sort_keys=True, separators=(",", ":"), allow_nan=False
         )
+        completed = native_report.get("completed") is True
+        halted_reason = native_report.get("halted_reason")
         result = {
             "schema": QALC_ENGINE_RESULT_SCHEMA,
             "schema_version": QALC_ENGINE_RESULT_SCHEMA_VERSION,
+            "execution_status": "succeeded" if completed else "halted",
+            "halted_reason": None if completed else (
+                str(halted_reason)[:2000] if halted_reason else "native report completed=false"
+            ),
             "engine": {
                 "id": "furqan",
                 "name": "Furqan PDE Engine",
