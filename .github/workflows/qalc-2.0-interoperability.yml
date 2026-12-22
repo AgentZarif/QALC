@@ -97,6 +97,7 @@ jobs:
               "qalc_engines/furqan/LICENSE",
               "qalc_engines/furqan_adapter.py",
               "test_furqan_integration.py",
+              "test_furqan_numerics.py",
               "test_superatom_toolkit.py",
               "test_superatom_integration.py",
               "test_scientific_artifacts.py",
@@ -421,8 +422,10 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -e ".[superatom]"
+          python -m pip install pytest
       - name: Run upstream toolkit parity and QALC adapter/API tests
         run: |
+          python -m pytest -q test_furqan_numerics.py
           python -m unittest test_furqan_integration test_superatom_toolkit test_superatom_integration test_scientific_artifacts test_artifact_store test_experiment_ingestion test_project_workspace test_research_workflow -v
           qalc engines --json
           qalc engine info qalc-core --json
