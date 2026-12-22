@@ -215,43 +215,45 @@ class ArtifactStore:
             try:
                 with interprocess_file_lock(self.root / ".qalc-store.lock"):
                     self._ensure_layout()
-                manifest = self._read_manifest() or self._new_manifest()
-                existing = next(
-                    (entry for entry in manifest["objects"] if entry["sha256"] == digest),
-                    None,
-                )
-                created = not object_path.exists()
-                if object_path.is_symlink():
-                    raise ArtifactStoreError("artifact object path must not be a symlink")
-                if created:
-                    _atomic_write(object_path, object_bytes)
-                else:
-                    stored = self._read_and_validate_object(object_path, digest)
-                    if stored != normalized:
-                        raise ArtifactStoreError(
-                            "existing content-addressed object does not match the supplied artifact"
-                        )
-
-                if existing is None:
-                    producer = normalized["producer"]
-                    manifest["objects"].append({
-                        "sha256": digest,
-                        "artifact_id": normalized["artifact_id"],
-                        "artifact_type": normalized["artifact_type"],
-                        "producer_engine_id": producer["engine_id"],
-                        "created_at_utc": normalized["created_at_utc"],
-                    })
-                    manifest["objects"].sort(key=lambda entry: entry["sha256"])
-                elif (
-                    existing["artifact_id"] != normalized["artifact_id"]
-                    or existing["artifact_type"] != normalized["artifact_type"]
-                    or existing["producer_engine_id"] != normalized["producer"]["engine_id"]
-                ):
-                    raise ArtifactStoreError(
-                        "manifest metadata conflicts with the content-addressed artifact"
+                    manifest = self._read_manifest() or self._new_manifest()
+                    existing = next(
+                        (entry for entry in manifest["objects"] if entry["sha256"] == digest),
+                        None,
                     )
-                manifest["updated_at_utc"] = _utc_now()
-                self._write_manifest(manifest)
+                    created = not object_path.exists()
+                    if object_path.is_symlink():
+                        raise ArtifactStoreError("artifact object path must not be a symlink")
+                    if created:
+                        _atomic_write(object_path, object_bytes)
+                    else:
+                        stored = self._read_and_validate_object(object_path, digest)
+                        if stored != normalized:
+                            raise ArtifactStoreError(
+                                "existing content-addressed object does not match the supplied artifact"
+                            )
+
+                    if existing is None:
+                        producer = normalized["producer"]
+                        manifest["objects"].append({
+                            "sha256": digest,
+                            "artifact_id": normalized["artifact_id"],
+                            "artifact_type": normalized["artifact_type"],
+                            "producer_engine_id": producer["engine_id"],
+                            "created_at_utc": normalized["created_at_utc"],
+                        })
+                        manifest["objects"].sort(key=lambda entry: entry["sha256"])
+                    elif (
+                        existing["artifact_id"] != normalized["artifact_id"]
+                        or existing["artifact_type"] != normalized["artifact_type"]
+                        or existing["producer_engine_id"] != normalized["producer"]["engine_id"]
+                    ):
+                        raise ArtifactStoreError(
+                            "manifest metadata conflicts with the content-addressed artifact"
+                        )
+                    manifest["updated_at_utc"] = _utc_now()
+                    self._write_manifest(manifest)
+                except InterprocessLockError as exc:
+                    raise ArtifactStoreError(str(exc)) from exc
             except InterprocessLockError as exc:
                 raise ArtifactStoreError(str(exc)) from exc
 
