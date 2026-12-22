@@ -78,7 +78,8 @@
               "engine": {
                 "enum": [
                   "qalc-core",
-                  "superatom-ti"
+                  "superatom-ti",
+                  "furqan"
                 ]
               },
               "config": {
