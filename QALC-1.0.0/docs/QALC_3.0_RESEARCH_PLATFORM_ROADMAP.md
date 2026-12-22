@@ -34,7 +34,7 @@ The platform should prioritize local-first scientific use, modest hardware, open
 
 ### A. Multi-engine computing
 
-A stable engine contract makes specialist solvers discoverable and executable through one interface. QALC Core and Superatom TI are the first engines. Future engines may be added only when their model scope, dependencies, inputs, outputs, units and validation evidence are explicit.
+A stable engine contract makes specialist solvers discoverable and executable through one interface. QALC Core, Furqan, and Superatom TI are the first engines. Future engines may be added only when their model scope, dependencies, inputs, outputs, units and validation evidence are explicit.
 
 **Acceptance target:** a researcher can inspect an engine, validate its requirements, launch it from the CLI, Python API or local service, and receive a standard outer result record without losing the engine's native report.
 
@@ -42,7 +42,7 @@ A stable engine contract makes specialist solvers discoverable and executable th
 
 An experiment is a versioned manifest containing multiple engine tasks, execution policy and metadata. QALC should support bounded concurrency, partial-failure reporting, deterministic result ordering, sweeps, replicates and eventually dependency-aware workflows.
 
-**Implemented prototype in this branch:** schema `qalc.experiment` v1 runs independent tasks concurrently in a bounded thread pool. QALC Core and Superatom can be launched within the same experiment. Each task may declare a Cartesian sweep over existing JSON Pointer paths; QALC expands it into stable, independently scheduled variants and stores each variant's overrides and configuration hash. Every task retains its native result envelope. The report also embeds the complete normalized input manifest, engine version when available, result hashes and Python/runtime platform metadata.
+**Implemented prototype in this branch:** schema `qalc.experiment` v1 runs independent tasks concurrently in a bounded thread pool. QALC Core, Furqan, and Superatom can be launched within the same experiment. Each task may declare a Cartesian sweep over existing JSON Pointer paths; QALC expands it into stable, independently scheduled variants and stores each variant's overrides and configuration hash. Every task retains its native result envelope. The report also embeds the complete normalized input manifest, engine version when available, result hashes and Python/runtime platform metadata.
 
 **Important boundary:** v1 tasks are independent. They can run at the same time and be inspected together, but this does not claim that one solver's output is a physically valid input to the other.
 
@@ -240,3 +240,12 @@ The platform should earn trust by being useful on a laptop first. Remote cluster
 QALC 3.0.0 is a research-platform release target, not a version-number milestone to rush. The package version remains on the 2.0.0 release-candidate baseline while this work is developed on `qalc-3.0.0/superatom-integration`.
 
 No version bump, release tag or publication should happen until the experiment runner, artifact contracts, reproducibility gates and independent scientific-software audit have been completed. The draft pull request is the review surface; it is not permission to merge an unfinished platform into the stable baseline.
+
+
+### Furqan integration note
+
+The unified-engines development branch vendors the Furqan Navier–Stokes and
+Gray–Scott solvers behind the common engine contract. Furqan native reports
+are preserved, but dedicated typed-artifact extractors for PDE fields and
+observables remain future work. The adapter's resource policy is not a
+security sandbox or wall-clock limit; see [Furqan engine safety and scope](FURQAN_ENGINE.md).
