@@ -90,7 +90,7 @@ def _experiment_config() -> dict:
 
 
 class MultiEngineAPITests(unittest.TestCase):
-    def test_api_lists_and_describes_both_engines(self) -> None:
+    def test_api_lists_and_describes_all_engines(self) -> None:
         response = API_CLIENT.get("/engines")
         self.assertEqual(response.status_code, 200, response.text)
         identifiers = {item["id"] for item in response.json()["engines"]}
@@ -126,7 +126,7 @@ class MultiEngineAPITests(unittest.TestCase):
         superatom_dependencies_available(),
         "install qalc[superatom] to exercise both engines through the experiment API",
     )
-    def test_api_runs_both_engines_as_one_experiment(self) -> None:
+    def test_api_runs_all_engines_as_one_experiment(self) -> None:
         response = API_CLIENT.post("/experiments/run", json=_experiment_config())
         self.assertEqual(response.status_code, 200, response.text)
         report = response.json()
@@ -145,6 +145,10 @@ class MultiEngineAPITests(unittest.TestCase):
             report["tasks"][1]["result"]["native_result"]["schema"],
             "superatom.run-results",
         )
+        self.assertEqual(
+            report["tasks"][2]["result"]["native_result"]["schema"],
+            "furqan.experiment-report",
+        )
 
     def test_api_rejects_unknown_engine_and_invalid_core_request(self) -> None:
         unknown = API_CLIENT.get("/engines/not-an-engine")
@@ -154,7 +158,7 @@ class MultiEngineAPITests(unittest.TestCase):
 
 
 class EngineRegistryTests(unittest.TestCase):
-    def test_registry_exposes_qalc_core_and_superatom(self) -> None:
+    def test_registry_exposes_all_engines(self) -> None:
         engines = list_engines()
         identifiers = {engine["id"] for engine in engines}
         self.assertEqual(identifiers, {"qalc-core", "superatom-ti"})
@@ -325,12 +329,12 @@ class MultiEngineExperimentTests(unittest.TestCase):
         superatom_dependencies_available(),
         "install qalc[superatom] to run both numerical engines together",
     )
-    def test_experiment_runs_qalc_core_and_superatom_and_preserves_native_results(self) -> None:
+    def test_experiment_runs_all_engines_and_preserves_native_results(self) -> None:
         report = run_experiment(_experiment_config())
         self.assertEqual(report["schema"], "qalc.experiment-run-result")
         self.assertEqual(report["schema_version"], 1)
         self.assertEqual(report["status"], "succeeded")
-        self.assertEqual(report["execution"]["task_count"], 2)
+        self.assertEqual(report["execution"]["task_count"], 3)
         self.assertEqual(report["execution"]["requested_workers"], 3)
         self.assertEqual(report["provenance"]["task_order"], ["core-chain", "superatom-residual", "furqan-gray-scott"])
         self.assertEqual([task["status"] for task in report["tasks"]], ["succeeded", "succeeded", "succeeded"])
@@ -417,7 +421,7 @@ class MultiEngineExperimentTests(unittest.TestCase):
         self.assertEqual(report["execution"]["maximum_active_tasks_observed"], 3)
         self.assertEqual(
             [task["task_id"] for task in report["tasks"]],
-            ["core-chain", "superatom-residual"],
+            ["core-chain", "superatom-residual", "furqan-gray-scott"],
         )
 
     def test_experiment_captures_partial_failure_without_discarding_success(self) -> None:
