@@ -269,7 +269,7 @@ class SuperatomUnifiedCLITests(unittest.TestCase):
             code = qalc_cli.main(["engines", "--json"])
         self.assertEqual(code, 0)
         identifiers = {item["id"] for item in json.loads(output.getvalue())}
-        self.assertEqual(identifiers, {"qalc-core", "superatom-ti"})
+        self.assertEqual(identifiers, {"qalc-core", "furqan", "superatom-ti"})
 
     def test_engine_info_json_command(self) -> None:
         output = io.StringIO()
