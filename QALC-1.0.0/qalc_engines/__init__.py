@@ -32,6 +32,7 @@ from .research_workflow import (
 )
 from .runner import run_engine, superatom_dependencies_available, superatom_dependency_status
 from .furqan_adapter import furqan_runtime_status, validate_furqan_configuration
+from .superatom_adapter import superatom_resource_policy, validate_superatom_workload
 from .workflow import run_experiment
 
 __all__ = [
@@ -70,5 +71,7 @@ __all__ = [
     "superatom_dependency_status",
     "furqan_runtime_status",
     "validate_furqan_configuration",
+    "superatom_resource_policy",
+    "validate_superatom_workload",
     "validate_artifact",
 ]
