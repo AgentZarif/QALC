@@ -327,6 +327,8 @@ class GeneralizedEigenproblemTests(unittest.TestCase):
             model.eigenpairs(k=0)
         with self.assertRaises(ValueError):
             model.eigenpairs(k=1, which="XX")  # type: ignore[arg-type]
+        with self.assertRaisesRegex(ValueError, "which must be one of"):
+            model.eigenpairs(k=1, which=["SA"])  # type: ignore[arg-type]
         with self.assertRaises(ValueError):
             model.eigenpairs(k=1, tolerance=0.0)
         for boolean_tolerance in (True, False):
