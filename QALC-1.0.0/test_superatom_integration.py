@@ -205,7 +205,15 @@ class SuperatomResourcePolicyTests(unittest.TestCase):
 
     def test_unhashable_strategy_value_fails_with_engine_error(self) -> None:
         request = _config()
-        request["calculations"][0]["parameters"]["strategy"] = ["adaptive"]
+        request["calculations"][0] = {
+            "id": "scan",
+            "operation": "zero_modes",
+            "parameters": {
+                "j": 0.5, "parity": 1,
+                "radius_min": 1.0, "radius_max": 2.0,
+                "strategy": ["adaptive"],
+            },
+        }
         with self.assertRaisesRegex(EngineError, "strategy is unsupported"):
             validate_superatom_workload(request)
 
