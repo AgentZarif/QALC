@@ -222,6 +222,43 @@ class ScientificArtifactTests(unittest.TestCase):
         with self.assertRaisesRegex(ArtifactValidationError, "unsupported fields"):
             validate_artifact(bad)
 
+    def test_validation_report_summary_cannot_overstate_failed_or_unrun_checks(self):
+        base = radial_artifact()
+        report = create_artifact(
+            artifact_id="false-pass-report",
+            artifact_type="qalc.validation-report",
+            producer={"engine_id": "qalc-core"},
+            scientific_context={"validation": {"scope": "numerical residual"}},
+            payload={
+                "status": "passed",
+                "checks": [{"name": "residual", "status": "failed"}],
+            },
+            provenance={"parent_artifact_ids": ["radial-benchmark-01"]},
+        )
+        report["payload"]["status"] = "passed"
+        with self.assertRaisesRegex(ArtifactValidationError, "conflicts with check outcomes"):
+            validate_artifact(report)
+
+        report = create_artifact(
+            artifact_id="unrun-pass-report",
+            artifact_type="qalc.validation-report",
+            producer={"engine_id": "qalc-core"},
+            scientific_context={"validation": {"scope": "numerical residual"}},
+            payload={
+                "status": "passed",
+                "checks": [{"name": "residual", "status": "not_run"}],
+            },
+            provenance={"parent_artifact_ids": ["radial-benchmark-01"]},
+        )
+        with self.assertRaisesRegex(ArtifactValidationError, "conflicts with check outcomes"):
+            validate_artifact(report)
+
+    def test_artifact_with_non_string_mapping_key_fails_as_validation_error(self):
+        artifact = radial_artifact()
+        artifact["payload"][1] = "invalid key"
+        with self.assertRaisesRegex(ArtifactValidationError, "keys must be strings"):
+            validate_artifact(artifact)
+
     def test_validation_report_is_explicit_about_indeterminate_checks(self):
         artifact = create_artifact(
             artifact_id="convergence-audit",
