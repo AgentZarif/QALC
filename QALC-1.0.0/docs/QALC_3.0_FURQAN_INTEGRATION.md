@@ -38,6 +38,7 @@ monorepo, not a single blended solver.
 - Reject unknown configuration fields, non-finite values, booleans in numeric
   fields, invalid grids, invalid parameters, and over-budget workloads.
 - Preserve a native halted report as a failed run; never relabel it successful.
+- Permit one active Furqan simulation per process; reject concurrent Furqan requests rather than queueing them.
 - Make explicit that plugin residual callbacks are not formal proofs.
 - Keep API deployment local-only by default in documentation. Adapter limits
   are not a sandbox, authentication layer, or wall-clock timeout.
