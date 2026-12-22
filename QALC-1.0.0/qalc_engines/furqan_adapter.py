@@ -192,17 +192,17 @@ def furqan_runtime_status() -> dict[str, Any]:
 def run_furqan(config: Mapping[str, Any]) -> dict[str, Any]:
     """Run one native Furqan solver and preserve its report in QALC's envelope."""
     normalized = validate_furqan_configuration(config)
-    from .furqan.engine import (
-        FurqanOrchestrator,
-        NavierStokesSolver,
-        ReactionDiffusionSolver,
-    )
-
-    orchestrator = FurqanOrchestrator()
-    orchestrator.register_solver("navier_stokes", NavierStokesSolver)
-    orchestrator.register_solver("reaction_diffusion", ReactionDiffusionSolver)
-
     try:
+        from .furqan.engine import (
+            FurqanOrchestrator,
+            NavierStokesSolver,
+            ReactionDiffusionSolver,
+        )
+
+        orchestrator = FurqanOrchestrator()
+        orchestrator.register_solver("navier_stokes", NavierStokesSolver)
+        orchestrator.register_solver("reaction_diffusion", ReactionDiffusionSolver)
+
         report = orchestrator.run_experiment(
             solver_name=normalized["solver_name"],
             params=normalized["params"],
@@ -254,5 +254,9 @@ def run_furqan(config: Mapping[str, Any]) -> dict[str, Any]:
         return result
     except EngineError:
         raise
-    except (KeyError, ValueError, TypeError, OverflowError) as exc:
-        raise EngineError(f"Furqan execution failed: {exc}") from exc
+    except Exception as exc:
+        # Keep plugin failures inside the engine boundary. Do not return an
+        # internal traceback or raw exception message through the local API.
+        raise EngineError(
+            f"Furqan execution failed with {type(exc).__name__}."
+        ) from exc
