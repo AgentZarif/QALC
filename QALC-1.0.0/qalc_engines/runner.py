@@ -21,8 +21,10 @@ def superatom_dependency_status() -> dict[str, Any]:
 
     numpy_version = str(numpy.__version__)
     scipy_version = str(scipy.__version__)
-    numpy_ok = release_tuple(numpy_version) >= (1, 26, 0)
-    scipy_ok = release_tuple(scipy_version) >= (1, 11, 0)
+    numpy_release = release_tuple(numpy_version)
+    scipy_release = release_tuple(scipy_version)
+    numpy_ok = (1, 26, 0) <= numpy_release < (3, 0, 0)
+    scipy_ok = (1, 11, 0) <= scipy_release < (2, 0, 0)
     missing = []
     if not numpy_ok:
         missing.append("numpy>=1.26,<3")
