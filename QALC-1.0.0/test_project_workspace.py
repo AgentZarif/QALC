@@ -335,6 +335,66 @@ class ProjectWorkspaceTests(unittest.TestCase):
             self.assertEqual(workspace.describe()["workflow_count"], 0)
             self.assertEqual(workspace.verify()["status"], "valid")
 
+    def test_halted_furqan_engine_result_is_preserved_and_verified(self):
+        from unittest import mock
+        from qalc_engines import run_research_workflow
+
+        halted = {
+            "schema": "qalc.engine-run-result",
+            "schema_version": 1,
+            "execution_status": "halted",
+            "halted_reason": "step budget exhausted",
+            "engine": {"id": "furqan", "version": "1.2.0"},
+            "native_result": {
+                "schema": "furqan.experiment-report",
+                "schema_version": 1,
+                "report": {"completed": False, "halted_reason": "step budget exhausted"},
+            },
+            "provenance": {
+                "configuration_sha256": "0" * 64,
+                "input_configuration": {
+                    "solver_name": "navier_stokes",
+                    "params": {"nx": 16, "ny": 16},
+                    "total_time": 0.01,
+                    "target_dt": 0.001,
+                    "rel_tol": 0.0001,
+                    "max_steps": 10,
+                },
+            },
+        }
+        request = {
+            "schema": "qalc.workflow",
+            "schema_version": 1,
+            "workflow": {"id": "halted-furqan-project", "title": "Halted Furqan project"},
+            "execution": {"max_workers": 1},
+            "tasks": [{
+                "id": "furqan-run",
+                "kind": "engine",
+                "engine": "furqan",
+                "config": halted["provenance"]["input_configuration"],
+            }],
+        }
+        with mock.patch("qalc_engines.research_workflow.run_engine", return_value=halted):
+            result = run_research_workflow(request)
+
+        with tempfile.TemporaryDirectory() as directory:
+            workspace = ProjectWorkspace.create(
+                Path(directory) / "project",
+                project_id="halted-furqan-project",
+                title="Halted Furqan project",
+            )
+            added = workspace.add_workflow_result(result)
+            self.assertEqual(added["workflow_status"], "failed")
+            stored_result = json.loads(
+                (workspace.root / "workflows" / "halted-furqan-project" / "result.json").read_text(encoding="utf-8")
+            )
+            task = stored_result["tasks"][0]
+            self.assertIn("engine_result_sha256", task)
+            self.assertEqual(task["engine_result"], halted)
+            audit = workspace.verify()
+            self.assertEqual(audit["status"], "valid", audit)
+            self.assertEqual(audit["verified_workflow_count"], 1)
+
     def test_add_workflow_persists_all_dag_artifacts_and_verifies_lineage(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "project"
