@@ -50,6 +50,10 @@ def run_engine(engine_id: str, config: Mapping[str, Any]) -> dict[str, Any]:
         from .qalc_core_adapter import run_qalc_core
 
         return run_qalc_core(config)
+    if key == "furqan":
+        from .furqan_adapter import run_furqan
+
+        return run_furqan(config)
     if key == "superatom-ti":
         from .superatom_adapter import run_superatom
 
