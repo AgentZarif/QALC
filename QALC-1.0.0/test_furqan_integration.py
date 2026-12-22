@@ -94,6 +94,14 @@ class FurqanAdapterTests(unittest.TestCase):
         with self.assertRaises(EngineError):
             validate_furqan_configuration(bad)
 
+        with self.assertRaises(EngineError):
+            validate_furqan_configuration({1: "not a JSON key"})
+
+        bad = navier_stokes_config()
+        bad["params"] = {1: 0.01}
+        with self.assertRaises(EngineError):
+            validate_furqan_configuration(bad)
+
     def test_cell_step_budget_rejects_pathological_request(self) -> None:
         bad = {
             "solver_name": "navier_stokes",
