@@ -9,7 +9,6 @@ from typing import Any
 
 from .registry import EngineError
 from .runner import superatom_dependency_status
-from .result_status import native_execution_halt_message
 
 QALC_ENGINE_RESULT_SCHEMA = "qalc.engine-run-result"
 QALC_ENGINE_RESULT_SCHEMA_VERSION = 1
