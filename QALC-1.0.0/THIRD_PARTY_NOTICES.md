@@ -29,3 +29,13 @@ QALC 3.0 development vendors the maintained Superatom TI Toolkit numerical packa
 - License: MIT; the upstream license text is included at `qalc_engines/superatom_ti/LICENSE` in the source distribution and installed package.
 
 Only the maintained runtime package is vendored. The historical research scripts/data and upstream standalone CLI are not included in QALC's runtime. QALC continues to depend on NumPy and SciPy as separately installed packages; the optional `superatom` extra selects versions meeting the upstream solver's declared minimums.
+
+## Furqan PDE engine
+
+The vendored qalc_engines/furqan/ implementation is maintained in the
+AgentZarif/ProjectFurqan repository and is pinned in
+qalc_engines/furqan/UPSTREAM.md. Its authored source is distributed under
+the MIT License; the original license notice is retained in
+qalc_engines/furqan/LICENSE. QALC's adapter and orchestration code are
+additional QALC-side integration work. The native numerical methods and
+scientific limitations remain those documented by Furqan.
