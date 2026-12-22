@@ -18,6 +18,7 @@ SUPERATOM_UPSTREAM_COMMIT = "932e7433a593336c39f877d2f19c5cc9b5536728"
 
 SUPERATOM_RESOURCE_POLICY = {
     "max_calculations": 8,
+    "max_angular_momentum_j": 100.5,
     "max_base_scan_samples": 5000,
     "max_adaptive_scan_samples": 40000,
     "max_fd_grid_points": 1500,
@@ -80,6 +81,28 @@ def _sequence_budget(
     return values
 
 
+def _validate_model_conditioning(model: Mapping[str, Any], label: str) -> None:
+    values = {}
+    for name in ("A", "B", "M"):
+        value = model.get(name)
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise EngineError(f"Superatom {label}.{name} must be a JSON number.")
+        number = float(value)
+        if not math.isfinite(number) or number <= 0:
+            raise EngineError(f"Superatom {label}.{name} must be finite and positive.")
+        values[name] = number
+    try:
+        dimensionless_q = 4.0 * values["B"] * values["M"] / (values["A"] * values["A"])
+    except (OverflowError, ZeroDivisionError) as exc:
+        raise EngineError(
+            f"Superatom {label} produces a numerically singular dimensionless parameter."
+        ) from exc
+    if not math.isfinite(dimensionless_q) or dimensionless_q <= 0:
+        raise EngineError(
+            f"Superatom {label} produces a non-finite or underflowed dimensionless parameter."
+        )
+
+
 def validate_superatom_workload(config: Mapping[str, Any]) -> dict[str, Any]:
     """Preflight a Superatom study against QALC's bounded local-work policy.
 
@@ -89,6 +112,10 @@ def validate_superatom_workload(config: Mapping[str, Any]) -> dict[str, Any]:
     """
     if not isinstance(config, Mapping):
         raise EngineError("Superatom configuration must be a JSON object.")
+    model = config.get("model")
+    if not isinstance(model, Mapping):
+        raise EngineError("Superatom model must be a JSON object.")
+    _validate_model_conditioning(model, "model")
     calculations = config.get("calculations")
     if not isinstance(calculations, list) or not calculations:
         raise EngineError("Superatom calculations must be a non-empty array.")
@@ -111,6 +138,30 @@ def validate_superatom_workload(config: Mapping[str, Any]) -> dict[str, Any]:
             # schema error; do not attempt to estimate malformed data.
             continue
         p = parameters
+        for model_name, override in (raw.get("model_overrides") or {}).items():
+            if model_name not in {"A", "B", "M"}:
+                continue
+            if isinstance(override, bool) or not isinstance(override, (int, float)):
+                raise EngineError(
+                    f"Superatom {label}.model_overrides.{model_name} must be a JSON number."
+                )
+        overrides = raw.get("model_overrides") or {}
+        if overrides:
+            effective_model = dict(model)
+            effective_model.update(overrides)
+            _validate_model_conditioning(effective_model, f"{label}.model_overrides")
+        if "j" in p:
+            j_value = p["j"]
+            if (
+                isinstance(j_value, bool)
+                or not isinstance(j_value, (int, float))
+                or not math.isfinite(float(j_value))
+                or not 0.0 < float(j_value) <= SUPERATOM_RESOURCE_POLICY["max_angular_momentum_j"]
+            ):
+                raise EngineError(
+                    f"Superatom {label}.parameters.j must be finite and in "
+                    f"(0, {SUPERATOM_RESOURCE_POLICY['max_angular_momentum_j']}]."
+                )
         cost = 1
         limits: dict[str, Any] = {"id": raw.get("id"), "operation": operation}
 
