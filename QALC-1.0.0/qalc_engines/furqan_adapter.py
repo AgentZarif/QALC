@@ -184,6 +184,7 @@ def furqan_runtime_status() -> dict[str, Any]:
         "resource_policy": {
             "max_grid_dimension": _MAX_GRID_DIMENSION,
             "max_grid_cells": _MAX_GRID_CELLS,
+            "max_concurrent_runs": 1,
             "max_steps": _MAX_STEPS,
             "default_max_steps": _DEFAULT_STEPS,
             "max_cell_steps": _MAX_CELL_STEPS,
