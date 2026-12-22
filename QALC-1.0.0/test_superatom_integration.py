@@ -322,6 +322,16 @@ class ExperimentSchemaContractTests(unittest.TestCase):
         self.assertEqual({task["engine"] for task in example["tasks"]}, supported)
         self.assertFalse(input_schema["additionalProperties"])
         self.assertFalse(result_schema["additionalProperties"])
+        result_task_variants = result_schema["properties"]["tasks"]["items"]["oneOf"]
+        for variant in result_task_variants:
+            self.assertIn("furqan", variant["properties"]["engine_id"]["enum"])
+        failed_variant = next(
+            variant for variant in result_task_variants
+            if variant["properties"]["status"]["const"] == "failed"
+        )
+        self.assertIn("result", failed_variant["properties"])
+        self.assertIn("result_sha256", failed_variant["properties"])
+        self.assertIn("engine_version", failed_variant["properties"])
 
 
 class MultiEngineExperimentTests(unittest.TestCase):
