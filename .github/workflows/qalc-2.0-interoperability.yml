@@ -80,6 +80,7 @@ jobs:
               "qalc_engines/qalc_core_adapter.py",
               "qalc_engines/workflow.py",
               "qalc_engines/result_status.py",
+              "qalc_engines/locking.py",
               "qalc_engines/artifacts.py",
               "qalc_engines/project.py",
               "qalc_engines/research_workflow.py",
@@ -190,6 +191,7 @@ jobs:
               "qalc_manybody.py",
               "qalc_tensornetwork.py",
               "main_api.py",
+              "qalc_engines/locking.py",
           }
           with zipfile.ZipFile(wheels[0]) as archive:
               wheel_files = set(archive.namelist())
