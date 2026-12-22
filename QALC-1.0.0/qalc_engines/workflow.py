@@ -22,6 +22,7 @@ from typing import Any
 
 from .registry import EngineError, canonical_engine_id
 from .runner import run_engine
+from .result_status import native_execution_halt_message
 
 EXPERIMENT_SCHEMA = "qalc.experiment"
 EXPERIMENT_SCHEMA_VERSION = 1
@@ -50,22 +51,6 @@ def _require_object(value: Any, label: str) -> dict[str, Any]:
     if not isinstance(value, Mapping):
         raise EngineError(f"{label} must be a JSON object")
     return dict(value)
-
-
-def _native_execution_halt_message(envelope: Mapping[str, Any]) -> str | None:
-    """Return a bounded reason when an engine envelope reports an incomplete run."""
-    status = envelope.get("execution_status")
-    if status in {"halted", "failed"}:
-        reason = envelope.get("halted_reason")
-        return str(reason)[:2000] if reason else f"engine reported execution_status={status!r}"
-
-    native_result = envelope.get("native_result")
-    if isinstance(native_result, Mapping):
-        report = native_result.get("report")
-        if isinstance(report, Mapping) and report.get("completed") is False:
-            reason = report.get("halted_reason")
-            return str(reason)[:2000] if reason else "native engine report completed=false"
-    return None
 
 
 def _set_json_pointer(document: Any, pointer: str, value: Any) -> None:
@@ -249,7 +234,7 @@ def run_experiment(request: Mapping[str, Any]) -> dict[str, Any]:
             result_json = _canonical_json(native_envelope)
             engine_info = native_envelope.get("engine", {})
             engine_version = engine_info.get("version") if isinstance(engine_info, Mapping) else None
-            halt_message = _native_execution_halt_message(native_envelope)
+            halt_message = native_execution_halt_message(native_envelope)
             record = {
                 "task_id": task["id"],
                 "engine_id": task["engine"],
