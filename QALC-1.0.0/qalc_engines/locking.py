@@ -11,7 +11,6 @@ import errno
 import os
 from pathlib import Path
 import stat
-import tempfile
 import time
 from typing import Iterator
 
