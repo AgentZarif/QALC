@@ -436,6 +436,26 @@ class ProjectWorkspaceTests(unittest.TestCase):
             self.assertEqual(audit["status"], "valid", audit)
             self.assertEqual(audit["verified_workflow_count"], 1)
 
+            missing_error = json.loads(json.dumps(result))
+            missing_error["tasks"][0].pop("error")
+            invalid_workspace = ProjectWorkspace.create(
+                Path(directory) / "invalid-project",
+                project_id="invalid-halted-record",
+                title="Invalid halted record",
+            )
+            with self.assertRaisesRegex(ProjectError, "missing its structured error"):
+                invalid_workspace.add_workflow_result(missing_error)
+
+            unpaired_result = json.loads(json.dumps(result))
+            unpaired_result["tasks"][0].pop("engine_result_sha256")
+            unpaired_workspace = ProjectWorkspace.create(
+                Path(directory) / "unpaired-project",
+                project_id="unpaired-halted-record",
+                title="Unpaired halted result",
+            )
+            with self.assertRaisesRegex(ProjectError, "must preserve both result and result hash"):
+                unpaired_workspace.add_workflow_result(unpaired_result)
+
             stored_task = stored_result["tasks"][0]
             stored_task["engine_result"]["halted_reason"] = "tampered after persistence"
             result_bytes = json.dumps(
