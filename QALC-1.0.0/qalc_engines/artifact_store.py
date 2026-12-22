@@ -331,6 +331,17 @@ class ArtifactStore:
         return [dict(entry) for entry in manifest["objects"]]
 
     def verify(self) -> dict[str, Any]:
+        """Verify a consistent store snapshot while excluding cooperating writers."""
+        if self.root.is_symlink() or not self.root.exists():
+            return self._verify_unlocked()
+        with _WRITE_LOCK:
+            try:
+                with interprocess_file_lock(self.root / ".qalc-store.lock"):
+                    return self._verify_unlocked()
+            except InterprocessLockError as exc:
+                raise ArtifactStoreError(str(exc)) from exc
+
+    def _verify_unlocked(self) -> dict[str, Any]:
         """Verify every indexed artifact; report unindexed files as orphans."""
         manifest = self._read_manifest()
         if self.objects_path.is_symlink():
