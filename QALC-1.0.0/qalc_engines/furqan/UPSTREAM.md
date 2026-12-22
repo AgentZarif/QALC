@@ -26,6 +26,8 @@ expressions. Passing tests do not establish general PDE convergence,
 stability, or physical correctness. Consult the Furqan upstream README and
 technical report before interpreting numerical output.
 
-The Furqan source is distributed under the MIT terms carried by the
-ProjectFurqan repository. Its copyright and permission notice is retained
-in LICENSE in this directory.
+The pinned source branch does not contain a root LICENSE file. The MIT
+license notice was therefore retained from the ProjectFurqan repository's
+default branch at the time this vendor snapshot was prepared. Its copyright
+and permission notice is preserved in LICENSE in this directory; review the
+upstream repository's license before changing the pinned source.
