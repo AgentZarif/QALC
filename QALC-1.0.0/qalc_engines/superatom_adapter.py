@@ -157,6 +157,10 @@ def validate_superatom_workload(config: Mapping[str, Any]) -> dict[str, Any]:
             _validate_model_conditioning(effective_model, f"{label}.model_overrides")
         if "j" in p:
             j_value = p["j"]
+            if isinstance(j_value, bool) or not isinstance(j_value, (int, float)):
+                raise EngineError(
+                    f"Superatom {label}.parameters.j must be a finite JSON number."
+                )
             try:
                 j_number = float(j_value)
             except (TypeError, ValueError, OverflowError) as exc:
@@ -165,8 +169,7 @@ def validate_superatom_workload(config: Mapping[str, Any]) -> dict[str, Any]:
                     f"(0, {SUPERATOM_RESOURCE_POLICY['max_angular_momentum_j']}]."
                 ) from exc
             if (
-                isinstance(j_value, bool)
-                or not math.isfinite(j_number)
+                not math.isfinite(j_number)
                 or not 0.0 < j_number <= SUPERATOM_RESOURCE_POLICY["max_angular_momentum_j"]
             ):
                 raise EngineError(
