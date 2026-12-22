@@ -343,18 +343,6 @@ jobs:
           assert len(manifest["workflows"][0]["artifact_refs"]) == 5
           print("Installed-wheel project stored and verified DAG task artifacts")
           PY
-          /tmp/qalc-wheel-smoke/bin/qalc project init --root /tmp/qalc-wheel-project --id wheel-project --title "Installed wheel project"
-          /tmp/qalc-wheel-smoke/bin/qalc project add-workflow --root /tmp/qalc-wheel-project --input /tmp/qalc-wheel-dag-result.json
-          /tmp/qalc-wheel-smoke/bin/qalc project list-workflows --root /tmp/qalc-wheel-project
-          /tmp/qalc-wheel-smoke/bin/qalc project verify --root /tmp/qalc-wheel-project
-          /tmp/qalc-wheel-smoke/bin/python - <<'PY'
-          import json
-          from pathlib import Path
-          manifest = json.loads(Path("/tmp/qalc-wheel-project/qalc-project.json").read_text(encoding="utf-8"))
-          assert len(manifest["workflows"]) == 1
-          assert len(manifest["workflows"][0]["artifact_refs"]) == 5
-          print("Installed-wheel project workspace preserved and verified DAG outputs")
-          PY
           /tmp/qalc-wheel-smoke/bin/python - <<'PY'
           import numpy as np
           h = np.asarray([[1.0, 0.1j], [-0.1j, 2.0]], dtype=np.complex128)
