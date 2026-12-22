@@ -199,7 +199,7 @@ def _verify_workflow_engine_provenance(
             f"workflow engine task {task_id!r} engine identity does not match its input"
         )
 
-    if expected_engine == "qalc-core":
+    if expected_engine in {"qalc-core", "furqan"}:
         normalized_configuration = provenance.get("input_configuration")
         digest = provenance.get("configuration_sha256")
     elif expected_engine == "superatom-ti":
@@ -807,19 +807,21 @@ class ProjectWorkspace:
                 raise ProjectError(f"workflow task {task_id!r} has an unsupported kind")
             if task.get("status") not in {"succeeded", "failed", "skipped"}:
                 raise ProjectError(f"workflow task {task_id!r} has an unsupported status")
-            if task.get("status") == "succeeded" and task_kind == "engine":
+            if task_kind == "engine":
                 engine_result = task.get("engine_result")
                 engine_digest = task.get("engine_result_sha256")
-                if not isinstance(engine_result, Mapping):
-                    raise ProjectError(f"workflow engine task {task_id!r} is missing its engine result")
-                calculated_engine_hash = hashlib.sha256(
-                    _canonical_json(engine_result).encode("utf-8")
-                ).hexdigest()
-                if calculated_engine_hash != engine_digest:
-                    raise ProjectError(f"workflow engine task {task_id!r} result SHA-256 mismatch")
-                _verify_workflow_engine_provenance(
-                    engine_result, manifest_task_index[task_id], task_id
-                )
+                has_preserved_result = engine_result is not None or engine_digest is not None
+                if task.get("status") == "succeeded" or has_preserved_result:
+                    if not isinstance(engine_result, Mapping):
+                        raise ProjectError(f"workflow engine task {task_id!r} has an invalid preserved result")
+                    calculated_engine_hash = hashlib.sha256(
+                        _canonical_json(engine_result).encode("utf-8")
+                    ).hexdigest()
+                    if calculated_engine_hash != engine_digest:
+                        raise ProjectError(f"workflow engine task {task_id!r} result SHA-256 mismatch")
+                    _verify_workflow_engine_provenance(
+                        engine_result, manifest_task_index[task_id], task_id
+                    )
 
             raw_artifacts = task.get("artifacts", [])
             if not isinstance(raw_artifacts, list):
@@ -1184,18 +1186,21 @@ class ProjectWorkspace:
                 for task in tasks:
                     task_id = task["task_id"]
                     task_artifacts[task_id] = {}
-                    if task.get("status") == "succeeded" and task.get("kind") == "engine":
+                    if task.get("kind") == "engine":
                         engine_result = task.get("engine_result")
-                        if not isinstance(engine_result, Mapping):
-                            raise ProjectError(f"workflow task {task_id!r} is missing its engine result")
-                        engine_hash = hashlib.sha256(
-                            _canonical_json(engine_result).encode("utf-8")
-                        ).hexdigest()
-                        if engine_hash != task.get("engine_result_sha256"):
-                            raise ProjectError(f"workflow task {task_id!r} engine-result hash mismatch")
-                        _verify_workflow_engine_provenance(
-                            engine_result, manifest_task_index[task_id], task_id
-                        )
+                        engine_digest = task.get("engine_result_sha256")
+                        has_preserved_result = engine_result is not None or engine_digest is not None
+                        if task.get("status") == "succeeded" or has_preserved_result:
+                            if not isinstance(engine_result, Mapping):
+                                raise ProjectError(f"workflow task {task_id!r} has an invalid preserved engine result")
+                            engine_hash = hashlib.sha256(
+                                _canonical_json(engine_result).encode("utf-8")
+                            ).hexdigest()
+                            if engine_hash != engine_digest:
+                                raise ProjectError(f"workflow task {task_id!r} engine-result hash mismatch")
+                            _verify_workflow_engine_provenance(
+                                engine_result, manifest_task_index[task_id], task_id
+                            )
 
                     artifacts = task.get("artifacts", [])
                     if not isinstance(artifacts, list):
