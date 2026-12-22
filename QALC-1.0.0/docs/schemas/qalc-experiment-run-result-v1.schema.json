@@ -177,7 +177,8 @@
               "engine_id": {
                 "enum": [
                   "qalc-core",
-                  "superatom-ti"
+                  "superatom-ti",
+                  "furqan"
                 ]
               },
               "status": {
@@ -255,7 +256,8 @@
               "engine_id": {
                 "enum": [
                   "qalc-core",
-                  "superatom-ti"
+                  "superatom-ti",
+                  "furqan"
                 ]
               },
               "status": {
@@ -315,6 +317,17 @@
                 "propertyNames": {
                   "pattern": "^/(?:[^~/]|~[01])+(?:/(?:[^~/]|~[01])*)*$"
                 }
+              },
+              "result": {
+                "type": "object",
+                "description": "Optional common native-preserving engine result envelope when an engine returns a structured halted result."
+              },
+              "result_sha256": {
+                "type": "string",
+                "pattern": "^[a-f0-9]{64}$"
+              },
+              "engine_version": {
+                "type": "string"
               }
             }
           }
