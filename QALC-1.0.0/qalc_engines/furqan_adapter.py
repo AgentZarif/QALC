@@ -63,6 +63,8 @@ def validate_furqan_configuration(config: Mapping[str, Any]) -> dict[str, Any]:
         raise EngineError("Furqan configuration must be a JSON object.")
 
     raw = dict(config)
+    if any(not isinstance(key, str) for key in raw):
+        raise EngineError("Furqan configuration keys must be strings.")
     allowed_top = {"solver_name", "params", "total_time", "target_dt", "rel_tol", "max_steps"}
     unknown_top = sorted(set(raw) - allowed_top)
     if unknown_top:
@@ -85,6 +87,8 @@ def validate_furqan_configuration(config: Mapping[str, Any]) -> dict[str, Any]:
     if not isinstance(params_raw, Mapping):
         raise EngineError("params must be a JSON object.")
     params = dict(params_raw)
+    if any(not isinstance(key, str) for key in params):
+        raise EngineError("Furqan parameter names must be strings.")
 
     physical_names = {"nu"} if solver_name == "navier_stokes" else {"F", "k", "Du", "Dv"}
     allowed_params = {"nx", "ny", "Lx", "Ly"} | physical_names
