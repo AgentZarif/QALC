@@ -16,7 +16,7 @@ def native_execution_halt_message(envelope: Mapping[str, Any]) -> str | None:
         return "engine returned a non-object result envelope"
 
     status = envelope.get("execution_status")
-    if status in {"halted", "failed"}:
+    if status == "halted" or status == "failed":
         reason = envelope.get("halted_reason")
         return str(reason)[:2000] if reason else f"engine reported execution_status={status!r}"
 
