@@ -252,8 +252,6 @@ class ArtifactStore:
                         )
                     manifest["updated_at_utc"] = _utc_now()
                     self._write_manifest(manifest)
-                except InterprocessLockError as exc:
-                    raise ArtifactStoreError(str(exc)) from exc
             except InterprocessLockError as exc:
                 raise ArtifactStoreError(str(exc)) from exc
 
