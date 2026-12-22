@@ -402,6 +402,19 @@ class ProjectWorkspaceTests(unittest.TestCase):
             self.assertEqual(audit["status"], "valid", audit)
             self.assertEqual(audit["verified_workflow_count"], 1)
 
+            stored_task = stored_result["tasks"][0]
+            stored_task["engine_result"]["halted_reason"] = "tampered after persistence"
+            (workspace.root / "workflows" / "halted-furqan-project" / "result.json").write_text(
+                json.dumps(stored_result, sort_keys=True, separators=(",", ":")),
+                encoding="utf-8",
+            )
+            tampered_audit = workspace.verify()
+            self.assertEqual(tampered_audit["status"], "corrupt")
+            self.assertTrue(any(
+                "engine-result hash mismatch" in issue.get("reason", "")
+                for issue in tampered_audit["issues"]
+            ))
+
     def test_add_workflow_persists_all_dag_artifacts_and_verifies_lineage(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory) / "project"
