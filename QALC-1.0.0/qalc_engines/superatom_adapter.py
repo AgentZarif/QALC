@@ -23,6 +23,7 @@ SUPERATOM_RESOURCE_POLICY = {
     "max_fd_grid_points": 1500,
     "max_fd_grid_square_work": 4_000_000,
     "max_stability_budgets": 4,
+    "max_stability_base_samples": 625,
     "max_stability_total_samples": 60_000,
     "max_contour_resolutions": 4,
     "max_contour_points_per_side": 4096,
@@ -219,7 +220,7 @@ def validate_superatom_workload(config: Mapping[str, Any]) -> dict[str, Any]:
                 p.get("samples", 401),
                 f"{label}.parameters.samples",
                 minimum=5,
-                maximum=1000,
+                maximum=SUPERATOM_RESOURCE_POLICY["max_stability_base_samples"],
             )
             proposed = (
                 samples,
