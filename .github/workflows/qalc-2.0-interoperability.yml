@@ -115,6 +115,7 @@ jobs:
               "docs/QALC_3.0_FURQAN_INTEGRATION.md",
               "docs/QALC_3.0_SUPERATOM_INTEGRATION.md",
               "docs/QALC_3.0_RESEARCH_PLATFORM_ROADMAP.md",
+              "docs/QALC_3.0_HARDENING.md",
               "docs/schemas/qalc-experiment-v1.schema.json",
               "docs/schemas/qalc-experiment-run-result-v1.schema.json",
               "docs/schemas/qalc-scientific-artifact-v1.schema.json",
