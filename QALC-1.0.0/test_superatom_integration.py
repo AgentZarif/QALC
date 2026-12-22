@@ -512,6 +512,17 @@ class MultiEngineExperimentTests(unittest.TestCase):
         self.assertTrue(report["runtime"]["python_version"])
         json.dumps(report, allow_nan=False)
 
+    def test_experiment_rejects_non_json_mapping_shapes(self) -> None:
+        request = _experiment_config()
+        request["tasks"][0]["config"][1] = "non-string key"
+        with self.assertRaisesRegex(EngineError, "object keys must be strings"):
+            run_experiment(request)
+
+        request = _experiment_config()
+        request["tasks"][0]["config"]["extension"] = (1, 2)
+        with self.assertRaisesRegex(EngineError, "non-JSON value"):
+            run_experiment(request)
+
     def test_parameter_sweep_expands_cartesian_grid_deterministically(self) -> None:
         config = {
             "schema": "qalc.experiment",
