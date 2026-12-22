@@ -395,6 +395,15 @@ class ResearchWorkflowInterfaceTests(unittest.TestCase):
         self.assertEqual(input_schema["properties"]["schema_version"]["const"], 1)
         self.assertEqual(result_schema["properties"]["schema"]["const"], WORKFLOW_RESULT_SCHEMA)
         self.assertEqual(result_schema["properties"]["schema_version"]["const"], 1)
+        engine_variant = next(
+            variant
+            for variant in input_schema["properties"]["tasks"]["items"]["oneOf"]
+            if variant["properties"]["kind"]["const"] == "engine"
+        )
+        self.assertEqual(
+            set(engine_variant["properties"]["engine"]["enum"]),
+            {"qalc-core", "furqan", "superatom-ti"},
+        )
         self.assertIn("artifact_skipped_count", result_schema["properties"]["execution"]["required"])
         self.assertIn("artifact_error_count", result_schema["properties"]["execution"]["required"])
         self.assertIn(
