@@ -65,8 +65,9 @@ Every run returns the common qalc.engine-run-result v1 envelope. The complete
 native Furqan experiment report is preserved under native_result.report.
 The wrapper records a SHA-256 fingerprint of the normalized configuration,
 the upstream engine commit, and the execution timestamp. A halted native run
-is returned as a structured result with completed=false; it is not silently
-converted into a successful result.
+is returned as a structured result with completed=false and
+execution_status=halted. QALC's multi-engine experiment runner marks that task
+as failed while preserving the native report and its result hash.
 
 ## Scientific and software limitations
 
