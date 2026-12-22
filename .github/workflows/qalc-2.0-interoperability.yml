@@ -79,6 +79,7 @@ jobs:
               "qalc_engines/superatom_adapter.py",
               "qalc_engines/qalc_core_adapter.py",
               "qalc_engines/workflow.py",
+              "qalc_engines/result_status.py",
               "qalc_engines/artifacts.py",
               "qalc_engines/project.py",
               "qalc_engines/research_workflow.py",
