@@ -276,9 +276,9 @@ def _validate_workflow_task_record(task: Mapping[str, Any]) -> None:
     task_id = task.get("task_id", "<unknown>")
     kind = task.get("kind")
     status = task.get("status")
-    if kind not in {"engine", "analysis"}:
+    if not isinstance(kind, str) or kind not in {"engine", "analysis"}:
         raise ProjectError(f"workflow task {task_id!r} has an unsupported kind")
-    if status not in {"succeeded", "failed", "skipped"}:
+    if not isinstance(status, str) or status not in {"succeeded", "failed", "skipped"}:
         raise ProjectError(f"workflow task {task_id!r} has an unsupported status")
 
     dependencies = task.get("depends_on")
@@ -305,7 +305,7 @@ def _validate_workflow_task_record(task: Mapping[str, Any]) -> None:
 
     if kind == "engine":
         engine_id = task.get("engine_id")
-        if engine_id not in {"qalc-core", "furqan", "superatom-ti"}:
+        if not isinstance(engine_id, str) or engine_id not in {"qalc-core", "furqan", "superatom-ti"}:
             raise ProjectError(f"workflow engine task {task_id!r} has an unsupported engine identity")
         engine_result = task.get("engine_result")
         engine_digest = task.get("engine_result_sha256")
