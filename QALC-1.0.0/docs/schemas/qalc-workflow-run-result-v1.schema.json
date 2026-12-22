@@ -452,5 +452,48 @@
         }
       }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "const": "engine"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "engine_id"
+        ]
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "engine_result"
+        ]
+      },
+      "then": {
+        "required": [
+          "engine_result_sha256"
+        ]
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "engine_result_sha256"
+        ]
+      },
+      "then": {
+        "required": [
+          "engine_result"
+        ]
+      }
+    }
+  ]
 }
