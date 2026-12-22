@@ -86,3 +86,22 @@ resource-isolated deployment layer is implemented. Do not expose the research
 API directly to untrusted clients.
 
 See qalc_engines/furqan/UPSTREAM.md for source pinning and license provenance.
+
+## Numerical regression coverage
+
+QALC retains the native numerical regression suite in test_furqan_numerics.py,
+adapted from the pinned upstream test suite while removing its standalone
+FastAPI checks. The retained checks cover:
+
+- Taylor–Green velocity and pressure reference agreement and divergence.
+- Gray–Scott integrated balance, discrete-step residual, and non-negativity.
+- Blow-up, NaN, stability-ceiling, and step-budget halting behavior.
+- Spectral projection, pressure recovery, and energy decay.
+- Gray–Scott positivity/time refinement and SSPRK(3,3) temporal refinement.
+- The dealiased spectral energy identity for a general divergence-free field.
+
+QALC's separate test_furqan_integration.py validates the common engine
+envelope, configuration rejection, work budget, CLI registry, and shared API.
+Passing these finite tests validates only the specific checked configurations;
+it is not a proof of general PDE stability, convergence, or correctness.
+
