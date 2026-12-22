@@ -33,7 +33,7 @@ _ENGINE_INFO: dict[str, dict[str, Any]] = {
     "furqan": {
         "id": "furqan",
         "name": "Furqan PDE Engine",
-        "kind": "vendored-first-party",
+        "kind": "vendored-upstream",
         "distribution": "qalc-research-prototype",
         "upstream_version": "1.2.0",
         "model_families": [
