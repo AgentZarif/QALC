@@ -263,6 +263,14 @@ class GeneralizedEigenproblemTests(unittest.TestCase):
         )
         self.assertFalse(indefinite.validate().valid)
 
+    def test_dense_overlap_validation_rejects_nonfinite_rescaled_minimum(self) -> None:
+        scale = np.finfo(np.float64).max
+        overlap = np.asarray([[-scale, -scale], [-scale, -scale]], dtype=np.float64)
+        model = Hamiltonian.from_matrix(np.eye(2), overlap=overlap)
+        audit = model.validate()
+        self.assertFalse(audit.valid)
+        self.assertTrue(any("non-finite minimum eigenvalue" in error for error in audit.errors))
+
     def test_sparse_overlap_positive_definiteness_threshold_is_scale_relative(self) -> None:
         scale = 1.0e-14
         overlap = scale * sparse.identity(257, format="csr")
