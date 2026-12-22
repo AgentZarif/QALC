@@ -1,34 +1,71 @@
 # QALC — Quantum Ab-initio Lattice Calculator
 
-**Maintainer and author: Hasanul H. Zarif**  
-**Current stable package release: 1.0.0**  
-**Repository:** https://github.com/AgentZarif/QALC
+**Package metadata:** 2.0.0 (release-candidate line)  
+**QALC 3.0 development:** unified-engine monorepo, not yet released  
+**Maintainer:** Hasanul H. Zarif
 
-QALC is an independent computational-physics research prototype for constructing and studying finite quantum Hamiltonians and lattice-model systems. The versioned package, its documentation, validation records, and release history are organized under the QALC-1.0.0 directory.
+QALC is a computational-physics research platform for constructing and
+studying finite quantum Hamiltonians and lattice-model systems. Its 3.0
+development architecture keeps specialist solvers independent while providing
+one engine registry, CLI, API, experiment runner, provenance format, and
+research workspace.
 
-## Scientific scope
+## QALC 3.0 engine architecture
 
-Despite the historical project name, QALC 1.0.0 is **not** an ab-initio electronic-structure package. It does not implement self-consistent density-functional theory, Hartree–Fock, atomic pseudopotentials, structural relaxation, or a materials database. Its current Hamiltonians are analytic/model tight-binding constructions.
+- **QALC Core:** finite/model Hamiltonians, tight-binding and BdG workflows.
+- **Furqan:** periodic 2D Navier–Stokes and Gray–Scott reaction–diffusion.
+- **Superatom TI:** continuum spherical hard-wall topological-insulator models.
 
-The package includes a symbolic-law verifier, numerical sentinels, sparse Hamiltonian builders, Cayley time propagation, selected real-space topological diagnostics, superconducting Bogoliubov–de Gennes model support, finite-cluster models, statistical analysis tools, and a local API. Each feature has documented scope and limitations in the release documentation.
+These are separate physics engines inside one QALC distribution. Shared
+orchestration does not imply physical coupling, common units, automatic
+conversion, or interchangeable numerical assumptions.
 
-## Release status
+The active integration work is on qalc-3.0.0/unified-engines. QALC 3.0.0 is
+not a release declaration; the package metadata remains 2.0.0 until release
+gates pass.
 
-- **1.0.0** is the current stable, versioned package release.
-- Work toward **2.0 interoperability** is under development on the repository's main branch. It is not a released 2.0.0 package.
-- The Kitaev–Anderson transfer-matrix mapping and generic weak-disorder Born coefficient used in the project are established prior results. QALC does not claim to have discovered them.
-- No first-in-literature or new-physical-law claim is made by this repository.
+## Try the engine registry
 
-Start with the detailed [QALC 1.0.0 README](QALC-1.0.0/README.md), [scientific scope and limitations](QALC-1.0.0/docs/SCIENTIFIC_SCOPE.md), [validation summary](QALC-1.0.0/docs/VALIDATION.md), and [2.0 interoperability roadmap](QALC-1.0.0/docs/ROADMAP_2.0.md).
+From the QALC-1.0.0 project directory:
 
-## Reproducibility
+~~~bash
+python -m pip install -e ".[superatom]"
+qalc engines --json
+qalc engine info furqan --json
+qalc engine run furqan --config examples/furqan_navier_stokes.json --output results/furqan-ns.json
+qalc experiment run --config examples/multi_engine_experiment.json --output results/joint-study.json
+~~~
 
-The release directory contains setup instructions, tests, reference calculations, validation records, and instructions for reproducing selected sweeps. Use the documented Python version and commands in the release README. Optional integration paths have their own dependencies and validation notes.
+See [the QALC package README](QALC-1.0.0/README.md), [Furqan engine scope,
+safety limits and usage](QALC-1.0.0/docs/FURQAN_ENGINE.md), [the QALC 3
+Furqan integration record](QALC-1.0.0/docs/QALC_3.0_FURQAN_INTEGRATION.md),
+[the research-platform roadmap](QALC-1.0.0/docs/QALC_3.0_RESEARCH_PLATFORM_ROADMAP.md),
+[Superatom integration](QALC-1.0.0/docs/QALC_3.0_SUPERATOM_INTEGRATION.md),
+[validation summary](QALC-1.0.0/docs/VALIDATION.md), and
+[scientific scope](QALC-1.0.0/docs/SCIENTIFIC_SCOPE.md).
 
-## Authorship and citation
+## Scientific claims and safety
 
-This independent project is maintained by **Hasanul H. Zarif**. The versioned release retains its contributor attribution in its own CITATION.cff. The top-level CITATION.cff identifies the project maintainer and the contributor group for repository-level citation.
+QALC is research software, not a certified ab-initio electronic-structure
+package or a universally validated physics solver. The Furqan residual
+verifier evaluates plugin-provided numerical callbacks; it does not formally
+prove that those callbacks implement their declared symbolic expressions.
+Tests and runtime sentinels support only their documented configurations and
+do not certify general stability, convergence, or experimental agreement.
 
-## License
+Furqan's QALC adapter rejects unknown fields and non-finite values and imposes
+grid/step budgets. Those limits are guardrails, not process isolation,
+authentication, or a wall-clock timeout. Keep the local API bound to localhost
+unless a separate secure deployment layer is implemented.
 
-Project source code and authored documentation are licensed under the MIT License; see [LICENSE](LICENSE). Third-party dependencies and independently licensed assets retain their own terms. The versioned release contains its own [third-party notices](QALC-1.0.0/THIRD_PARTY_NOTICES.md).
+## Release and licensing
+
+The QALC source directory retains its historical name QALC-1.0.0; the current
+package metadata and VERSION file, not that directory name, define the
+package version. The main branch and prior release history are preserved
+while QALC 3.0 is developed on a separate branch.
+
+QALC source and authored documentation are licensed under MIT; see
+[LICENSE](LICENSE) and the project's third-party notices. Vendored components
+retain their attribution and applicable license notices in their respective
+directories.
