@@ -113,3 +113,9 @@ include qalc_engines/project.py test_project_workspace.py docs/schemas/qalc-rese
 # QALC 3.0 dependency-aware typed-artifact research workflow DAG
 include qalc_engines/research_workflow.py test_research_workflow.py examples/periodic_chain_dag_workflow.json
 include docs/schemas/qalc-workflow-v1.schema.json docs/schemas/qalc-workflow-run-result-v1.schema.json
+
+# QALC 3.0 unified first-party engines and focused integration coverage
+recursive-include qalc_engines/furqan *.py *.md LICENSE
+include qalc_engines/furqan_adapter.py test_furqan_integration.py
+include docs/FURQAN_ENGINE.md docs/QALC_3.0_FURQAN_INTEGRATION.md
+include examples/furqan_navier_stokes.json examples/furqan_gray_scott.json
