@@ -179,6 +179,8 @@ jobs:
               "qalc_engines/superatom_ti/workflow.py",
               "qalc_engines/furqan/__init__.py",
               "qalc_engines/furqan/engine.py",
+              "qalc_engines/furqan/UPSTREAM.md",
+              "qalc_engines/furqan/LICENSE",
               "qalc_engines/furqan_adapter.py",
               "qalc_cli.py",
               "qalc_integrations.py",
