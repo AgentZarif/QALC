@@ -13,6 +13,7 @@ from unittest import mock
 import qalc_cli
 from fastapi.testclient import TestClient
 from main_api import app
+from qalc_engines.result_status import native_execution_halt_message
 from qalc_engines import (
     EngineError,
     WORKFLOW_RESULT_SCHEMA,
@@ -60,6 +61,21 @@ def periodic_chain_workflow(*, reverse_manifest_order=True):
         "execution": {"max_workers": 2},
         "tasks": tasks,
     }
+
+
+class NativeExecutionStatusTests(unittest.TestCase):
+    def test_malformed_status_type_does_not_raise(self) -> None:
+        self.assertIsNone(native_execution_halt_message({"execution_status": []}))
+        self.assertEqual(
+            native_execution_halt_message({
+                "native_result": {"report": {"completed": False}},
+            }),
+            "native engine report completed=false",
+        )
+        self.assertEqual(
+            native_execution_halt_message({"execution_status": "halted"}),
+            "engine reported execution_status='halted'",
+        )
 
 
 class ResearchWorkflowValidationTests(unittest.TestCase):
@@ -363,6 +379,22 @@ class ResearchWorkflowInterfaceTests(unittest.TestCase):
             "furqan",
             result_schema["properties"]["tasks"]["items"]["properties"]["engine_id"]["enum"],
         )
+        conditions = result_schema["allOf"]
+        self.assertTrue(any(
+            condition.get("if", {}).get("properties", {}).get("kind", {}).get("const") == "engine"
+            and "engine_id" in condition.get("then", {}).get("required", [])
+            for condition in conditions
+        ))
+        self.assertTrue(any(
+            condition.get("if", {}).get("required") == ["engine_result"]
+            and "engine_result_sha256" in condition.get("then", {}).get("required", [])
+            for condition in conditions
+        ))
+        self.assertTrue(any(
+            condition.get("if", {}).get("required") == ["engine_result_sha256"]
+            and "engine_result" in condition.get("then", {}).get("required", [])
+            for condition in conditions
+        ))
 
 
 if __name__ == "__main__":
