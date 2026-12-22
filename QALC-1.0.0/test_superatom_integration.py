@@ -161,7 +161,7 @@ class EngineRegistryTests(unittest.TestCase):
     def test_registry_exposes_all_engines(self) -> None:
         engines = list_engines()
         identifiers = {engine["id"] for engine in engines}
-        self.assertEqual(identifiers, {"qalc-core", "superatom-ti"})
+        self.assertEqual(identifiers, {"qalc-core", "furqan", "superatom-ti"})
 
     def test_superatom_metadata_declares_physics_scope_and_operations(self) -> None:
         info = get_engine_info("superatom")
