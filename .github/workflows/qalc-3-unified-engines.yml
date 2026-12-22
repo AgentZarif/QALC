@@ -47,7 +47,7 @@ jobs:
           OPENBLAS_NUM_THREADS: "1"
           OMP_NUM_THREADS: "1"
         run: |
-          python -m pytest -q test_furqan_integration.py test_superatom_integration.py test_superatom_toolkit.py
+          python -m pytest -q test_furqan_numerics.py test_furqan_integration.py test_superatom_integration.py test_superatom_toolkit.py
       - name: Check engine discovery and bounded CLI entry point
         run: |
           qalc engines --json
