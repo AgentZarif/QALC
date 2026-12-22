@@ -346,7 +346,14 @@ def run_superatom(config: Mapping[str, Any]) -> dict[str, Any]:
     workload = validate_superatom_workload(config)
     from .superatom_ti.workflow import execute_config
 
-    native_report = execute_config(config)
+    try:
+        native_report = execute_config(config)
+    except (TypeError, ValueError, FloatingPointError, OverflowError) as exc:
+        raise EngineError(f"Superatom configuration or numerical execution failed: {exc}") from exc
+    except Exception as exc:
+        raise EngineError(
+            f"Superatom execution failed with {type(exc).__name__}."
+        ) from exc
     native_provenance = native_report["provenance"]
     engine_version = native_report["software"]["version"]
     result = {
