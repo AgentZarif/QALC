@@ -429,7 +429,12 @@ class Hamiltonian:
                     )
                     minimum_scaled = float(eigenvalues[0])
                     overlap_minimum = float(minimum_scaled * overlap_scale)
-                    if minimum_scaled <= relative_threshold:
+                    if not math.isfinite(minimum_scaled) or not math.isfinite(overlap_minimum):
+                        errors.append(
+                            "overlap positive-definiteness check returned a non-finite "
+                            "minimum eigenvalue"
+                        )
+                    elif minimum_scaled <= relative_threshold:
                         errors.append(
                             "overlap matrix is not positive definite within relative "
                             "tolerance: "
@@ -514,7 +519,7 @@ class Hamiltonian:
         """
         if isinstance(k, bool) or not isinstance(k, (int, np.integer)) or not (1 <= k <= self._dimension):
             raise ValueError("k must be an integer between 1 and the Hamiltonian dimension")
-        if which not in {"SA", "LA", "SM", "LM"}:
+        if not isinstance(which, str) or which not in {"SA", "LA", "SM", "LM"}:
             raise ValueError("which must be one of 'SA', 'LA', 'SM', or 'LM'")
         if sigma is not None:
             if isinstance(sigma, (bool, np.bool_)) or not isinstance(sigma, Real):
