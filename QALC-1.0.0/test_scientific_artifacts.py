@@ -223,7 +223,6 @@ class ScientificArtifactTests(unittest.TestCase):
             validate_artifact(bad)
 
     def test_validation_report_summary_cannot_overstate_failed_or_unrun_checks(self):
-        base = radial_artifact()
         report = create_artifact(
             artifact_id="false-pass-report",
             artifact_type="qalc.validation-report",
