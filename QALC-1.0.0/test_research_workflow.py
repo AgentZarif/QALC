@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest import mock
 
 import qalc_cli
 from fastapi.testclient import TestClient
@@ -211,6 +212,73 @@ class ResearchWorkflowExecutionTests(unittest.TestCase):
         self.assertIn("did not publish", analysis["error"]["message"])
         self.assertEqual(report["status"], "partial_failure")
 
+    def test_halted_native_engine_is_failed_preserved_and_blocks_dependents(self):
+        request = {
+            "schema": "qalc.workflow",
+            "schema_version": 1,
+            "workflow": {"id": "halted-furqan-dag", "title": "Halted Furqan workflow"},
+            "execution": {"max_workers": 2},
+            "tasks": [
+                {
+                    "id": "furqan-simulation",
+                    "kind": "engine",
+                    "engine": "furqan",
+                    "config": {
+                        "solver_name": "navier_stokes",
+                        "params": {"nx": 16, "ny": 16},
+                        "total_time": 0.01,
+                        "target_dt": 0.001,
+                        "max_steps": 10,
+                    },
+                },
+                {
+                    "id": "downstream-core",
+                    "kind": "engine",
+                    "engine": "qalc-core",
+                    "config": {"model": "periodic_chain", "n_sites": 8, "steps": 2, "dt": 0.02},
+                    "depends_on": ["furqan-simulation"],
+                },
+            ],
+        }
+        halted = {
+            "schema": "qalc.engine-run-result",
+            "schema_version": 1,
+            "execution_status": "halted",
+            "halted_reason": "Furqan step budget exhausted",
+            "engine": {"id": "furqan", "version": "1.2.0"},
+            "native_result": {
+                "schema": "furqan.experiment-report",
+                "schema_version": 1,
+                "report": {
+                    "completed": False,
+                    "halted_reason": "Furqan step budget exhausted",
+                },
+            },
+            "provenance": {
+                "configuration_sha256": "0" * 64,
+                "input_configuration": request["tasks"][0]["config"],
+            },
+        }
+        with mock.patch(
+            "qalc_engines.research_workflow.run_engine",
+            return_value=halted,
+        ) as engine:
+            report = run_research_workflow(request)
+
+        self.assertEqual(engine.call_count, 1)
+        self.assertEqual(report["status"], "failed")
+        self.assertEqual(report["execution"]["failed_tasks"], 1)
+        failed = report["tasks"][0]
+        self.assertEqual(failed["status"], "failed")
+        self.assertEqual(failed["error"]["type"], "EngineExecutionHalted")
+        self.assertEqual(failed["engine_result"], halted)
+        self.assertEqual(len(failed["engine_result_sha256"]), 64)
+        self.assertEqual(report["tasks"][1]["status"], "skipped")
+        self.assertEqual(
+            report["tasks"][1]["skipped"][0]["dependencies"],
+            ["furqan-simulation"],
+        )
+
     def test_unsupported_model_artifact_skip_is_reflected_in_overall_status(self):
         request = {
             "schema": "qalc.workflow",
@@ -291,6 +359,10 @@ class ResearchWorkflowInterfaceTests(unittest.TestCase):
         self.assertEqual(result_schema["properties"]["schema_version"]["const"], 1)
         self.assertIn("artifact_skipped_count", result_schema["properties"]["execution"]["required"])
         self.assertIn("artifact_error_count", result_schema["properties"]["execution"]["required"])
+        self.assertIn(
+            "furqan",
+            result_schema["properties"]["tasks"]["items"]["properties"]["engine_id"]["enum"],
+        )
 
 
 if __name__ == "__main__":
