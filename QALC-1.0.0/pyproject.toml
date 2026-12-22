@@ -44,7 +44,7 @@ tensornetwork = ["quimb>=1.16,<2; python_version >= '3.11'"]
 superatom = ["numpy>=1.26,<3", "scipy>=1.11,<2"]
 
 [tool.setuptools]
-packages = ["qalc_engines", "qalc_engines.superatom_ti"]
+packages = ["qalc_engines", "qalc_engines.superatom_ti", "qalc_engines.furqan"]
 py-modules = [
   "clusters",
   "main_api",
@@ -91,3 +91,4 @@ py-modules = [
 
 [tool.setuptools.package-data]
 "qalc_engines.superatom_ti" = ["UPSTREAM.md", "LICENSE"]
+"qalc_engines.furqan" = ["UPSTREAM.md", "LICENSE"]
