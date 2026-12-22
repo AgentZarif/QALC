@@ -203,6 +203,12 @@ class SuperatomResourcePolicyTests(unittest.TestCase):
                 run_engine("superatom-ti", request)
         execute.assert_not_called()
 
+    def test_unhashable_strategy_value_fails_with_engine_error(self) -> None:
+        request = _config()
+        request["calculations"][0]["parameters"]["strategy"] = ["adaptive"]
+        with self.assertRaisesRegex(EngineError, "strategy is unsupported"):
+            validate_superatom_workload(request)
+
     def test_invalid_model_override_shape_fails_at_adapter_boundary(self) -> None:
         request = _config()
         request["calculations"][0]["model_overrides"] = ["not", "an", "object"]
