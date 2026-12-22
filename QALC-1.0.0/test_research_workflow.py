@@ -135,6 +135,28 @@ class ResearchWorkflowValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(EngineError, "finite and positive"):
             run_research_workflow(request)
 
+    def test_non_json_mapping_shapes_and_unhashable_task_kind_are_rejected(self):
+        request = periodic_chain_workflow()
+        request["tasks"][1]["kind"] = []
+        with self.assertRaisesRegex(EngineError, "kind must be"):
+            run_research_workflow(request)
+
+        request = periodic_chain_workflow()
+        request["tasks"][1]["config"][1] = "non-string key"
+        with self.assertRaisesRegex(EngineError, "object keys must be strings"):
+            run_research_workflow(request)
+
+        request = periodic_chain_workflow()
+        request["tasks"][1]["config"]["extension"] = (1, 2)
+        with self.assertRaisesRegex(EngineError, "non-JSON value"):
+            run_research_workflow(request)
+
+    def test_oversized_analysis_tolerance_is_rejected_without_overflow(self):
+        request = periodic_chain_workflow()
+        request["tasks"][0]["tolerance"] = 10 ** 1000
+        with self.assertRaisesRegex(EngineError, "tolerance must be finite and positive"):
+            run_research_workflow(request)
+
     def test_task_cap_and_worker_cap_are_enforced(self):
         request = periodic_chain_workflow()
         request["execution"]["max_workers"] = 5
