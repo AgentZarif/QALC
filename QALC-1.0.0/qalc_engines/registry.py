@@ -30,6 +30,27 @@ _ENGINE_INFO: dict[str, dict[str, Any]] = {
             "QALC model-Hamiltonian calculations; not self-consistent DFT or Hartree-Fock."
         ),
     },
+    "furqan": {
+        "id": "furqan",
+        "name": "Furqan PDE Engine",
+        "kind": "vendored-first-party",
+        "distribution": "qalc-research-prototype",
+        "upstream_version": "1.2.0",
+        "model_families": [
+            "periodic incompressible two-dimensional Navier-Stokes",
+            "periodic Gray-Scott reaction-diffusion",
+        ],
+        "operations": ["simulate"],
+        "common_engine_run": True,
+        "run_config_schema": "qalc_engines.furqan_adapter.validate_furqan_configuration",
+        "entrypoint": "qalc engine run furqan",
+        "scientific_scope": (
+            "Research PDE solvers. The Navier-Stokes implementation is Fourier "
+            "pseudo-spectral with 2/3 de-aliasing and Leray projection; Gray-Scott "
+            "uses explicit positivity-controlled time stepping. Runtime residual "
+            "callbacks are not formal proofs of solver correctness or convergence."
+        ),
+    },
     "superatom-ti": {
         "id": "superatom-ti",
         "name": "Superatom TI Toolkit",
@@ -63,6 +84,7 @@ _ENGINE_INFO: dict[str, dict[str, Any]] = {
 _ALIASES = {
     "qalc": "qalc-core",
     "core": "qalc-core",
+    "furqan-universal": "furqan",
     "superatom": "superatom-ti",
     "superatom-ti-toolkit": "superatom-ti",
 }
@@ -93,6 +115,10 @@ def get_engine_info(engine_id: str) -> dict[str, Any]:
         from .runner import superatom_dependency_status
 
         result["runtime"] = superatom_dependency_status()
+    elif key == "furqan":
+        from .furqan_adapter import furqan_runtime_status
+
+        result["runtime"] = furqan_runtime_status()
     else:
         result["runtime"] = {"available": True, "requirements": []}
     return result
