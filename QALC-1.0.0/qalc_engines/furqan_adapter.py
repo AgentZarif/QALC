@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 import hashlib
 import json
 import math
+import threading
 from typing import Any
 
 from .registry import EngineError
@@ -31,6 +32,7 @@ _MAX_TARGET_DT = 1.0
 _MAX_STEPS = 100_000
 _DEFAULT_STEPS = 10_000
 _MAX_CELL_STEPS = 50_000_000
+_FURQAN_EXECUTION_LOCK = threading.Lock()
 _PARAM_LIMITS = {
     "nu": 100.0,
     "F": 1.0,
@@ -203,14 +205,22 @@ def run_furqan(config: Mapping[str, Any]) -> dict[str, Any]:
         orchestrator.register_solver("navier_stokes", NavierStokesSolver)
         orchestrator.register_solver("reaction_diffusion", ReactionDiffusionSolver)
 
-        report = orchestrator.run_experiment(
-            solver_name=normalized["solver_name"],
-            params=normalized["params"],
-            total_time=normalized["total_time"],
-            target_dt=normalized["target_dt"],
-            rel_tol=normalized["rel_tol"],
-            max_steps=normalized["max_steps"],
-        )
+        if not _FURQAN_EXECUTION_LOCK.acquire(blocking=False):
+            raise EngineError(
+                "Furqan is already running in this QALC process; "
+                "submit one Furqan simulation at a time."
+            )
+        try:
+            report = orchestrator.run_experiment(
+                solver_name=normalized["solver_name"],
+                params=normalized["params"],
+                total_time=normalized["total_time"],
+                target_dt=normalized["target_dt"],
+                rel_tol=normalized["rel_tol"],
+                max_steps=normalized["max_steps"],
+            )
+        finally:
+            _FURQAN_EXECUTION_LOCK.release()
         native_report = report.to_dict()
         canonical = json.dumps(
             normalized, sort_keys=True, separators=(",", ":"), allow_nan=False
