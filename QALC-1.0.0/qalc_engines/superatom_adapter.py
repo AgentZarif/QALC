@@ -3,16 +3,281 @@
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Mapping
 from typing import Any
 
 from .registry import EngineError
 from .runner import superatom_dependency_status
+from .result_status import native_execution_halt_message
 
 QALC_ENGINE_RESULT_SCHEMA = "qalc.engine-run-result"
 QALC_ENGINE_RESULT_SCHEMA_VERSION = 1
 SUPERATOM_UPSTREAM_REPOSITORY = "https://github.com/AgentZarif/superatom-paper-research"
 SUPERATOM_UPSTREAM_COMMIT = "932e7433a593336c39f877d2f19c5cc9b5536728"
+
+SUPERATOM_RESOURCE_POLICY = {
+    "max_calculations": 8,
+    "max_base_scan_samples": 5000,
+    "max_adaptive_scan_samples": 40000,
+    "max_fd_grid_points": 1500,
+    "max_fd_grid_square_work": 4_000_000,
+    "max_stability_budgets": 4,
+    "max_stability_total_samples": 60_000,
+    "max_contour_resolutions": 4,
+    "max_contour_points_per_side": 4096,
+    "max_contour_total_points": 32_768,
+    "max_total_work_units": 8_000_000,
+}
+
+
+def superatom_resource_policy() -> dict[str, int]:
+    """Return a copy of QALC's adapter-level Superatom work limits."""
+    return dict(SUPERATOM_RESOURCE_POLICY)
+
+
+def _integer_budget(
+    value: Any,
+    label: str,
+    *,
+    minimum: int,
+    maximum: int,
+) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise EngineError(f"Superatom {label} must be an integer.")
+    if not minimum <= value <= maximum:
+        raise EngineError(
+            f"Superatom {label} must be between {minimum} and {maximum}."
+        )
+    return value
+
+
+def _sequence_budget(
+    value: Any,
+    label: str,
+    *,
+    minimum_items: int,
+    maximum_items: int,
+    minimum_value: int,
+    maximum_value: int,
+) -> tuple[int, ...]:
+    if not isinstance(value, (list, tuple)):
+        raise EngineError(f"Superatom {label} must be an array of integers.")
+    if not minimum_items <= len(value) <= maximum_items:
+        raise EngineError(
+            f"Superatom {label} must contain {minimum_items} to {maximum_items} values."
+        )
+    values = tuple(
+        _integer_budget(
+            item, f"{label}[{index}]",
+            minimum=minimum_value, maximum=maximum_value,
+        )
+        for index, item in enumerate(value)
+    )
+    if any(right <= left for left, right in zip(values, values[1:])):
+        raise EngineError(f"Superatom {label} must be strictly increasing.")
+    return values
+
+
+def validate_superatom_workload(config: Mapping[str, Any]) -> dict[str, Any]:
+    """Preflight a Superatom study against QALC's bounded local-work policy.
+
+    The upstream toolkit remains responsible for physics-domain validation.
+    These adapter limits bound study count, numerical grid/sample sizes and an
+    aggregate work estimate before any expensive numerical calculation starts.
+    """
+    if not isinstance(config, Mapping):
+        raise EngineError("Superatom configuration must be a JSON object.")
+    calculations = config.get("calculations")
+    if not isinstance(calculations, list) or not calculations:
+        raise EngineError("Superatom calculations must be a non-empty array.")
+    if len(calculations) > SUPERATOM_RESOURCE_POLICY["max_calculations"]:
+        raise EngineError(
+            "Superatom study exceeds QALC's maximum of "
+            f"{SUPERATOM_RESOURCE_POLICY['max_calculations']} calculations."
+        )
+
+    work_units = 0
+    effective_limits: list[dict[str, Any]] = []
+    for index, raw in enumerate(calculations):
+        label = f"calculations[{index}]"
+        if not isinstance(raw, Mapping):
+            raise EngineError(f"Superatom {label} must be a JSON object.")
+        operation = raw.get("operation")
+        parameters = raw.get("parameters")
+        if not isinstance(operation, str) or not isinstance(parameters, Mapping):
+            # The upstream configuration validator will give the detailed
+            # schema error; do not attempt to estimate malformed data.
+            continue
+        p = parameters
+        cost = 1
+        limits: dict[str, Any] = {"id": raw.get("id"), "operation": operation}
+
+        if operation in {"zero_modes", "spectrum"}:
+            default_samples = 1200 if operation == "zero_modes" else 1800
+            samples = _integer_budget(
+                p.get("samples", default_samples), f"{label}.parameters.samples",
+                minimum=5, maximum=SUPERATOM_RESOURCE_POLICY["max_base_scan_samples"],
+            )
+            strategy = p.get("strategy", "adaptive")
+            if strategy not in {"adaptive", "grid"}:
+                raise EngineError(f"Superatom {label}.parameters.strategy is unsupported.")
+            if strategy == "adaptive":
+                default_max = min(200_000, 8 * (samples - 1) + 1)
+                max_samples = _integer_budget(
+                    p.get("max_samples", default_max),
+                    f"{label}.parameters.max_samples",
+                    minimum=samples,
+                    maximum=SUPERATOM_RESOURCE_POLICY["max_adaptive_scan_samples"],
+                )
+                cost = max_samples
+                limits.update({"samples": samples, "effective_samples": max_samples})
+            else:
+                if "max_samples" in p:
+                    raise EngineError(
+                        f"Superatom {label}.parameters.max_samples is only valid for adaptive scans."
+                    )
+                cost = samples
+                limits.update({"samples": samples, "effective_samples": samples})
+
+        elif operation in {"fd_spectrum", "fd_eigensystem"}:
+            n = _integer_budget(
+                p.get("n", 240), f"{label}.parameters.n",
+                minimum=10, maximum=SUPERATOM_RESOURCE_POLICY["max_fd_grid_points"],
+            )
+            if operation == "fd_eigensystem":
+                _integer_budget(
+                    p.get("max_states", 64), f"{label}.parameters.max_states",
+                    minimum=1, maximum=128,
+                )
+                cost = 2 * n * n
+            else:
+                cost = n * n
+            limits.update({"grid_points": n, "work_units": cost})
+
+        elif operation == "convergence":
+            grids = _sequence_budget(
+                p.get("grid_sizes", [80, 160, 320]),
+                f"{label}.parameters.grid_sizes",
+                minimum_items=2,
+                maximum_items=4,
+                minimum_value=10,
+                maximum_value=SUPERATOM_RESOURCE_POLICY["max_fd_grid_points"],
+            )
+            cost = sum(n * n for n in grids)
+            if cost > SUPERATOM_RESOURCE_POLICY["max_fd_grid_square_work"]:
+                raise EngineError(
+                    f"Superatom {label}.parameters.grid_sizes exceed QALC's "
+                    "finite-difference convergence work limit."
+                )
+            limits.update({"grid_sizes": list(grids), "work_units": cost})
+
+        elif operation == "compare":
+            grids = _sequence_budget(
+                p.get("grid_sizes", [80, 160, 320]),
+                f"{label}.parameters.grid_sizes",
+                minimum_items=2,
+                maximum_items=4,
+                minimum_value=10,
+                maximum_value=SUPERATOM_RESOURCE_POLICY["max_fd_grid_points"],
+            )
+            if sum(n * n for n in grids) > SUPERATOM_RESOURCE_POLICY["max_fd_grid_square_work"]:
+                raise EngineError(
+                    f"Superatom {label}.parameters.grid_sizes exceed QALC's "
+                    "finite-difference comparison work limit."
+                )
+            exact_samples = _integer_budget(
+                p.get("exact_samples", 2401),
+                f"{label}.parameters.exact_samples",
+                minimum=5,
+                maximum=SUPERATOM_RESOURCE_POLICY["max_base_scan_samples"],
+            )
+            strategy = p.get("exact_strategy", "adaptive")
+            if strategy not in {"adaptive", "grid"}:
+                raise EngineError(f"Superatom {label}.parameters.exact_strategy is unsupported.")
+            if strategy == "adaptive":
+                default_max = min(200_000, 8 * (exact_samples - 1) + 1)
+                exact_max = _integer_budget(
+                    p.get("exact_max_samples", default_max),
+                    f"{label}.parameters.exact_max_samples",
+                    minimum=exact_samples,
+                    maximum=SUPERATOM_RESOURCE_POLICY["max_adaptive_scan_samples"],
+                )
+                cost = sum(n * n for n in grids) + exact_max
+                limits["exact_effective_samples"] = exact_max
+            else:
+                if "exact_max_samples" in p:
+                    raise EngineError(
+                        f"Superatom {label}.parameters.exact_max_samples is only valid for adaptive scans."
+                    )
+                cost = sum(n * n for n in grids) + exact_samples
+                limits["exact_effective_samples"] = exact_samples
+            limits.update({"grid_sizes": list(grids), "exact_samples": exact_samples})
+
+        elif operation == "stability":
+            samples = _integer_budget(
+                p.get("samples", 401),
+                f"{label}.parameters.samples",
+                minimum=5,
+                maximum=1000,
+            )
+            proposed = (
+                samples,
+                min(200_000, 8 * (samples - 1) + 1),
+                min(200_000, 32 * (samples - 1) + 1),
+            )
+            default_budgets = tuple(dict.fromkeys(proposed))
+            budgets = _sequence_budget(
+                p.get("sample_budgets", list(default_budgets)),
+                f"{label}.parameters.sample_budgets",
+                minimum_items=2,
+                maximum_items=SUPERATOM_RESOURCE_POLICY["max_stability_budgets"],
+                minimum_value=samples,
+                maximum_value=20_000,
+            )
+            cost = sum(budgets)
+            if cost > SUPERATOM_RESOURCE_POLICY["max_stability_total_samples"]:
+                raise EngineError(
+                    f"Superatom {label}.parameters.sample_budgets exceed QALC's "
+                    "total stability-scan budget."
+                )
+            limits.update({"samples": samples, "sample_budgets": list(budgets)})
+
+        elif operation == "contour_count":
+            resolutions = _sequence_budget(
+                p.get("contour_resolutions", [32, 64, 128, 256]),
+                f"{label}.parameters.contour_resolutions",
+                minimum_items=2,
+                maximum_items=SUPERATOM_RESOURCE_POLICY["max_contour_resolutions"],
+                minimum_value=8,
+                maximum_value=SUPERATOM_RESOURCE_POLICY["max_contour_points_per_side"],
+            )
+            total_points = 4 * sum(resolutions)
+            if total_points > SUPERATOM_RESOURCE_POLICY["max_contour_total_points"]:
+                raise EngineError(
+                    f"Superatom {label}.parameters.contour_resolutions exceed QALC's "
+                    "total contour-point budget."
+                )
+            cost = total_points
+            limits.update({
+                "contour_resolutions": list(resolutions),
+                "total_contour_points": total_points,
+            })
+
+        work_units += cost
+        if work_units > SUPERATOM_RESOURCE_POLICY["max_total_work_units"]:
+            raise EngineError(
+                "Superatom study exceeds QALC's aggregate work budget "
+                f"({SUPERATOM_RESOURCE_POLICY['max_total_work_units']} units)."
+            )
+        limits["estimated_work_units"] = cost
+        effective_limits.append(limits)
+
+    return {
+        "calculation_count": len(calculations),
+        "estimated_work_units": work_units,
+        "calculation_limits": effective_limits,
+    }
 
 
 def run_superatom(config: Mapping[str, Any]) -> dict[str, Any]:
@@ -26,12 +291,12 @@ def run_superatom(config: Mapping[str, Any]) -> dict[str, Any]:
             f"{runtime['install_hint']}."
         )
 
+    workload = validate_superatom_workload(config)
     from .superatom_ti.workflow import execute_config
 
     native_report = execute_config(config)
     native_provenance = native_report["provenance"]
     engine_version = native_report["software"]["version"]
-
     result = {
         "schema": QALC_ENGINE_RESULT_SCHEMA,
         "schema_version": QALC_ENGINE_RESULT_SCHEMA_VERSION,
@@ -51,16 +316,17 @@ def run_superatom(config: Mapping[str, Any]) -> dict[str, Any]:
         "provenance": {
             "configuration_sha256": native_provenance["config_sha256"],
             "executed_at_utc": native_provenance["executed_at_utc"],
-            "native_schema": native_report["schema"],
-            "native_schema_version": native_report["schema_version"],
         },
         "interpretation": {
             "native_report_preserved": True,
             "automatic_unit_conversion_performed": False,
             "numerical_results_automatically_certified": False,
+            "resource_policy_applied": True,
+            "resource_estimate": workload,
             "note": (
                 "Superatom native model, units, basis ordering, discretization, "
-                "and scientific warnings are preserved in native_result.report."
+                "and scientific warnings are preserved in native_result.report. "
+                "QALC applies adapter-level study, grid, and aggregate work limits."
             ),
         },
     }
