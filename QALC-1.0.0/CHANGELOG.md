@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.0.0 development — unified QALC Core, Furqan, and Superatom engines (unreleased)
+
+- Add Furqan's Fourier pseudo-spectral Navier–Stokes and Gray–Scott PDE solvers as a vendored first-party engine in the QALC monorepo.
+- Add a strict engine adapter with normalized configuration fingerprints, native report preservation, finite-value/type checks, grid and cell-step limits, and explicit scientific caveats.
+- Register Furqan in the engine catalog, common engine runner, local API, and CLI.
+- Extend the experiment schema, example manifest, and integration tests to exercise all three engines in one bounded experiment.
+- Preserve the upstream Furqan standalone repository and Superatom provenance; no source histories or existing branches are deleted.
+- Keep the QALC package metadata at 2.0.0 while 3.0.0 acceptance and release gates remain open.
+
 ## 3.0.0 development — workflow persistence in local research projects (unreleased)
 
 - Extend the local `ProjectWorkspace` API with `add_workflow_result` and `list_workflows`.
