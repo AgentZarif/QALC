@@ -78,6 +78,8 @@ is not a proof of solver correctness, stability, convergence, or agreement
 with experiment. Validation applies only to the tested equations, grids,
 parameters, initial conditions, and numerical configurations.
 
+Unexpected Python exceptions raised inside the native solver are converted into a sanitized QALC engine error rather than passed through as raw tracebacks. This is error containment, not process isolation.
+
 The engine runs synchronously in the QALC process. The adapter's grid and
 step budgets reduce accidental overuse but do not isolate untrusted code,
 enforce a wall-clock deadline, or protect a public network service. Keep the
