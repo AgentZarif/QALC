@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import unittest
+from unittest import mock
 
 from fastapi.testclient import TestClient
 
@@ -112,6 +113,15 @@ class FurqanAdapterTests(unittest.TestCase):
         }
         with self.assertRaises(EngineError):
             validate_furqan_configuration(bad)
+
+    def test_unexpected_native_solver_exception_is_contained(self) -> None:
+        with mock.patch(
+            "qalc_engines.furqan.engine.FurqanOrchestrator.run_experiment",
+            side_effect=RuntimeError("internal native failure detail"),
+        ):
+            with self.assertRaisesRegex(EngineError, "RuntimeError") as caught:
+                run_engine("furqan", navier_stokes_config())
+        self.assertNotIn("internal native failure detail", str(caught.exception))
 
 
 class FurqanAPITests(unittest.TestCase):
