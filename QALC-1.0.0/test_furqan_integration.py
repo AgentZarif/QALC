@@ -1,0 +1,128 @@
+"""Regression tests for the QALC-integrated Furqan engine."""
+
+from __future__ import annotations
+
+import json
+import unittest
+
+from fastapi.testclient import TestClient
+
+from main_api import app
+from qalc_engines import EngineError, get_engine_info, list_engines, run_engine
+from qalc_engines.furqan_adapter import validate_furqan_configuration
+
+
+CLIENT = TestClient(app)
+
+
+def navier_stokes_config() -> dict:
+    return {
+        "solver_name": "navier_stokes",
+        "params": {"nx": 16, "ny": 16, "nu": 0.01},
+        "total_time": 0.002,
+        "target_dt": 0.001,
+        "max_steps": 10,
+    }
+
+
+def gray_scott_config() -> dict:
+    return {
+        "solver_name": "reaction_diffusion",
+        "params": {"nx": 16, "ny": 16},
+        "total_time": 0.001,
+        "target_dt": 0.0001,
+        "max_steps": 100,
+    }
+
+
+class FurqanRegistryTests(unittest.TestCase):
+    def test_registry_exposes_three_separate_engines(self) -> None:
+        identifiers = {item["id"] for item in list_engines()}
+        self.assertEqual(identifiers, {"qalc-core", "furqan", "superatom-ti"})
+        info = get_engine_info("furqan")
+        self.assertEqual(info["upstream_version"], "1.2.0")
+        self.assertIn("navier", info["scientific_scope"].lower())
+        self.assertTrue(info["runtime"]["available"])
+
+    def test_furqan_alias_resolves(self) -> None:
+        self.assertEqual(get_engine_info("furqan-universal")["id"], "furqan")
+
+
+class FurqanAdapterTests(unittest.TestCase):
+    def test_navier_stokes_run_preserves_native_report_and_provenance(self) -> None:
+        result = run_engine("furqan", navier_stokes_config())
+        self.assertEqual(result["schema"], "qalc.engine-run-result")
+        self.assertEqual(result["engine"]["id"], "furqan")
+        self.assertEqual(result["engine"]["version"], "1.2.0")
+        self.assertEqual(result["native_result"]["schema"], "furqan.experiment-report")
+        report = result["native_result"]["report"]
+        self.assertEqual(report["solver_name"], "navier_stokes")
+        self.assertTrue(report["completed"], report["halted_reason"])
+        self.assertGreater(report["n_steps"], 0)
+        self.assertTrue(result["interpretation"]["native_report_preserved"])
+        self.assertFalse(result["interpretation"]["numerical_results_automatically_certified"])
+        self.assertEqual(len(result["provenance"]["configuration_sha256"]), 64)
+        json.dumps(result, allow_nan=False)
+
+    def test_gray_scott_run_uses_same_engine_envelope(self) -> None:
+        result = run_engine("furqan", gray_scott_config())
+        self.assertEqual(result["engine"]["id"], "furqan")
+        report = result["native_result"]["report"]
+        self.assertEqual(report["solver_name"], "reaction_diffusion")
+        self.assertTrue(report["completed"], report["halted_reason"])
+        self.assertGreater(report["n_steps"], 0)
+        json.dumps(result, allow_nan=False)
+
+    def test_invalid_fields_and_nonfinite_values_fail_closed(self) -> None:
+        bad = navier_stokes_config()
+        bad["unexpected"] = True
+        with self.assertRaises(EngineError):
+            validate_furqan_configuration(bad)
+
+        bad = navier_stokes_config()
+        bad["total_time"] = float("nan")
+        with self.assertRaises(EngineError):
+            validate_furqan_configuration(bad)
+
+        bad = navier_stokes_config()
+        bad["params"]["nx"] = True
+        with self.assertRaises(EngineError):
+            validate_furqan_configuration(bad)
+
+        bad = navier_stokes_config()
+        bad["solver_name"] = "not-a-solver"
+        with self.assertRaises(EngineError):
+            validate_furqan_configuration(bad)
+
+    def test_cell_step_budget_rejects_pathological_request(self) -> None:
+        bad = {
+            "solver_name": "navier_stokes",
+            "params": {"nx": 512, "ny": 512},
+            "total_time": 1.0,
+            "target_dt": 0.001,
+            "max_steps": 2000,
+        }
+        with self.assertRaises(EngineError):
+            validate_furqan_configuration(bad)
+
+
+class FurqanAPITests(unittest.TestCase):
+    def test_catalog_and_execution_api(self) -> None:
+        catalog = CLIENT.get("/engines")
+        self.assertEqual(catalog.status_code, 200, catalog.text)
+        self.assertIn("furqan", {item["id"] for item in catalog.json()["engines"]})
+
+        response = CLIENT.post("/engines/furqan/run", json=navier_stokes_config())
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()["engine"]["id"], "furqan")
+        self.assertTrue(response.json()["native_result"]["report"]["completed"])
+
+    def test_api_rejects_malformed_furqan_request(self) -> None:
+        bad = navier_stokes_config()
+        bad["extra_field"] = "reject me"
+        response = CLIENT.post("/engines/furqan/run", json=bad)
+        self.assertEqual(response.status_code, 422, response.text)
+
+
+if __name__ == "__main__":
+    unittest.main()
