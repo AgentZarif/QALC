@@ -59,10 +59,10 @@ def _experiment_config() -> dict:
         "schema_version": 1,
         "experiment": {
             "id": "qalc-superatom-joint-smoke",
-            "title": "QALC Core and Superatom parallel smoke study",
+            "title": "QALC Core, Furqan, and Superatom parallel smoke study",
             "tags": ["integration", "parallel"],
         },
-        "execution": {"max_workers": 2},
+        "execution": {"max_workers": 3},
         "tasks": [
             {
                 "id": "core-chain",
@@ -74,6 +74,17 @@ def _experiment_config() -> dict:
                 "engine": "superatom-ti",
                 "config": _config(),
             },
+            {
+                "id": "furqan-gray-scott",
+                "engine": "furqan",
+                "config": {
+                    "solver_name": "reaction_diffusion",
+                    "params": {"nx": 16, "ny": 16},
+                    "total_time": 0.001,
+                    "target_dt": 0.0001,
+                    "max_steps": 100,
+                },
+            },
         ],
     }
 
@@ -83,7 +94,7 @@ class MultiEngineAPITests(unittest.TestCase):
         response = API_CLIENT.get("/engines")
         self.assertEqual(response.status_code, 200, response.text)
         identifiers = {item["id"] for item in response.json()["engines"]}
-        self.assertEqual(identifiers, {"qalc-core", "superatom-ti"})
+        self.assertEqual(identifiers, {"qalc-core", "furqan", "superatom-ti"})
 
         detail = API_CLIENT.get("/engines/qalc-core")
         self.assertEqual(detail.status_code, 200, detail.text)
@@ -121,10 +132,10 @@ class MultiEngineAPITests(unittest.TestCase):
         report = response.json()
         self.assertEqual(report["schema"], "qalc.experiment-run-result")
         self.assertEqual(report["status"], "succeeded")
-        self.assertEqual(report["execution"]["task_count"], 2)
+        self.assertEqual(report["execution"]["task_count"], 3)
         self.assertEqual(
             [task["engine_id"] for task in report["tasks"]],
-            ["qalc-core", "superatom-ti"],
+            ["qalc-core", "superatom-ti", "furqan"],
         )
         self.assertEqual(
             report["tasks"][0]["result"]["native_result"]["schema"],
@@ -320,9 +331,9 @@ class MultiEngineExperimentTests(unittest.TestCase):
         self.assertEqual(report["schema_version"], 1)
         self.assertEqual(report["status"], "succeeded")
         self.assertEqual(report["execution"]["task_count"], 2)
-        self.assertEqual(report["execution"]["requested_workers"], 2)
-        self.assertEqual(report["provenance"]["task_order"], ["core-chain", "superatom-residual"])
-        self.assertEqual([task["status"] for task in report["tasks"]], ["succeeded", "succeeded"])
+        self.assertEqual(report["execution"]["requested_workers"], 3)
+        self.assertEqual(report["provenance"]["task_order"], ["core-chain", "superatom-residual", "furqan-gray-scott"])
+        self.assertEqual([task["status"] for task in report["tasks"]], ["succeeded", "succeeded", "succeeded"])
         self.assertEqual(
             report["tasks"][0]["result"]["native_result"]["schema"],
             "qalc-core.simulation-result",
@@ -393,7 +404,7 @@ class MultiEngineExperimentTests(unittest.TestCase):
             run_experiment(config)
 
     def test_experiment_runs_tasks_concurrently_and_keeps_input_order(self) -> None:
-        barrier = threading.Barrier(2)
+        barrier = threading.Barrier(3)
 
         def concurrent_runner(engine_id, config):
             barrier.wait(timeout=5)
@@ -403,7 +414,7 @@ class MultiEngineExperimentTests(unittest.TestCase):
             report = run_experiment(_experiment_config())
 
         self.assertEqual(report["status"], "succeeded")
-        self.assertEqual(report["execution"]["maximum_active_tasks_observed"], 2)
+        self.assertEqual(report["execution"]["maximum_active_tasks_observed"], 3)
         self.assertEqual(
             [task["task_id"] for task in report["tasks"]],
             ["core-chain", "superatom-residual"],
@@ -419,12 +430,12 @@ class MultiEngineExperimentTests(unittest.TestCase):
             report = run_experiment(_experiment_config())
 
         self.assertEqual(report["status"], "partial_failure")
-        self.assertEqual(report["execution"]["succeeded_tasks"], 1)
+        self.assertEqual(report["execution"]["succeeded_tasks"], 2)
         self.assertEqual(report["execution"]["failed_tasks"], 1)
         self.assertEqual(report["tasks"][0]["status"], "succeeded")
         self.assertEqual(report["tasks"][1]["status"], "failed")
         self.assertEqual(report["tasks"][1]["error"]["type"], "RuntimeError")
-        self.assertEqual(len(report["provenance"]["input_manifest"]["tasks"]), 2)
+        self.assertEqual(len(report["provenance"]["input_manifest"]["tasks"]), 3)
         self.assertEqual(len(report["tasks"][1]["config_sha256"]), 64)
 
     def test_experiment_rejects_duplicate_ids_and_excessive_workers(self) -> None:
@@ -484,7 +495,7 @@ class MultiEngineExperimentTests(unittest.TestCase):
             self.assertEqual(code, 0)
             report = json.loads(output_path.read_text(encoding="utf-8"))
             self.assertEqual(report["status"], "succeeded")
-            self.assertEqual(len(report["tasks"]), 2)
+            self.assertEqual(len(report["tasks"]), 3)
 
 
 def tearDownModule() -> None:
