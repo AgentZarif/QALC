@@ -6,10 +6,12 @@ import contextlib
 import copy
 import io
 import json
+import multiprocessing
 import os
 from pathlib import Path
 import tempfile
 import unittest
+from concurrent.futures import ProcessPoolExecutor
 
 import qalc_cli
 from qalc_engines.artifacts import create_artifact
@@ -19,6 +21,10 @@ from qalc_engines.artifact_store import (
     STORE_SCHEMA,
     STORE_SCHEMA_VERSION,
 )
+
+
+def _put_artifact_in_process(root: str, artifact: dict) -> dict:
+    return ArtifactStore(root).put(artifact)
 
 
 def sample_artifact(*, artifact_id="store-spectrum-01", energies=(-0.2, 0.0, 0.2)):
@@ -288,6 +294,23 @@ class ArtifactStoreTests(unittest.TestCase):
         manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
         with self.assertRaisesRegex(ArtifactStoreError, "not indexed"):
             self.store.get(digest)
+
+    def test_cross_process_concurrent_puts_are_serialized_and_deduplicated(self):
+        artifact = sample_artifact()
+        with ProcessPoolExecutor(
+            max_workers=4,
+            mp_context=multiprocessing.get_context("spawn"),
+        ) as executor:
+            results = list(executor.map(
+                _put_artifact_in_process,
+                [str(self.root)] * 8,
+                [artifact] * 8,
+            ))
+
+        self.assertEqual(len({item["sha256"] for item in results}), 1)
+        self.assertEqual(sum(bool(item["created"]) for item in results), 1)
+        self.assertEqual(len(self.store.list()), 1)
+        self.assertEqual(self.store.verify()["verified_count"], 1)
 
     def test_same_process_concurrent_puts_are_deduplicated(self):
         from concurrent.futures import ThreadPoolExecutor
