@@ -10,7 +10,7 @@ QALC is a modular computational-physics prototype for finite quantum Hamiltonian
 
 ## Release status
 
-QALC **1.0.0** is the first stable versioned release of this research prototype. The release audit records the mathematical scope, independent numerical reproduction, statistical caveats, software validation, and literature/novelty boundaries in [the release audit](docs/RELEASE_AUDIT_1.0.0.md). The Stage 20 technical note is in [`paper/`](paper/stage20_kitaev_anderson_reproducibility_note.md), and an independent audit script is in [`audit/`](audit/independent_stage20_audit.py).
+QALC **1.0.0** was the first stable versioned release of this research prototype; it is not the current package version. The current package metadata is 2.0.0 on the release-candidate line. The 1.0.0 release audit records its mathematical scope, independent numerical reproduction, statistical caveats, software validation, and literature/novelty boundaries in [the historical release audit](docs/RELEASE_AUDIT_1.0.0.md). The Stage 20 technical note is in [`paper/`](paper/stage20_kitaev_anderson_reproducibility_note.md), and an independent audit script is in [`audit/`](audit/independent_stage20_audit.py).
 
 The Kitaev–Anderson transfer-matrix mapping and generic weak-disorder Born coefficient are established prior results. QALC makes no claim to have discovered them.
 
