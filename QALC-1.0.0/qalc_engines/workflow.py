@@ -52,6 +52,22 @@ def _require_object(value: Any, label: str) -> dict[str, Any]:
     return dict(value)
 
 
+def _native_execution_halt_message(envelope: Mapping[str, Any]) -> str | None:
+    """Return a bounded reason when an engine envelope reports an incomplete run."""
+    status = envelope.get("execution_status")
+    if status in {"halted", "failed"}:
+        reason = envelope.get("halted_reason")
+        return str(reason)[:2000] if reason else f"engine reported execution_status={status!r}"
+
+    native_result = envelope.get("native_result")
+    if isinstance(native_result, Mapping):
+        report = native_result.get("report")
+        if isinstance(report, Mapping) and report.get("completed") is False:
+            reason = report.get("halted_reason")
+            return str(reason)[:2000] if reason else "native engine report completed=false"
+    return None
+
+
 def _set_json_pointer(document: Any, pointer: str, value: Any) -> None:
     """Replace an existing value addressed by an RFC 6901-style JSON Pointer."""
     if not isinstance(pointer, str) or not pointer.startswith("/") or pointer == "/":
@@ -233,10 +249,11 @@ def run_experiment(request: Mapping[str, Any]) -> dict[str, Any]:
             result_json = _canonical_json(native_envelope)
             engine_info = native_envelope.get("engine", {})
             engine_version = engine_info.get("version") if isinstance(engine_info, Mapping) else None
+            halt_message = _native_execution_halt_message(native_envelope)
             record = {
                 "task_id": task["id"],
                 "engine_id": task["engine"],
-                "status": "succeeded",
+                "status": "failed" if halt_message is not None else "succeeded",
                 "config_sha256": task_config_sha256,
                 "started_at_utc": started,
                 "finished_at_utc": _utc_now(),
@@ -244,6 +261,11 @@ def run_experiment(request: Mapping[str, Any]) -> dict[str, Any]:
                 "result_sha256": hashlib.sha256(result_json.encode("utf-8")).hexdigest(),
                 "result": native_envelope,
             }
+            if halt_message is not None:
+                record["error"] = {
+                    "type": "EngineExecutionHalted",
+                    "message": halt_message,
+                }
             if "sweep_values" in task:
                 record["sweep_values"] = task["sweep_values"]
             if isinstance(engine_version, str):
