@@ -857,14 +857,16 @@ def _run_command(args: argparse.Namespace) -> int:
 
 
 def _serve_command(args: argparse.Namespace) -> int:
-    """Start the existing FastAPI app through Uvicorn."""
-    import uvicorn
-
+    """Start the unauthenticated development API on loopback only."""
     if args.host not in {"127.0.0.1", "localhost", "::1"}:
         sys.stderr.write(
-            "Warning: QALC's development API has no authentication or rate limiting; "
-            "binding beyond loopback can expose it to other machines.\n"
+            "QALC safety error: the development API has no authentication or rate limiting; "
+            "only 127.0.0.1, localhost, and ::1 are permitted.\n"
         )
+        return 2
+
+    import uvicorn
+
     uvicorn.run(
         "main_api:app",
         host=args.host,
