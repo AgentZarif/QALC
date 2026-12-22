@@ -73,6 +73,57 @@ def _matrix_to_csr(matrix: ArrayLike | sparse.spmatrix, label: str) -> sparse.cs
     return result
 
 
+def _unit_vector_and_log_norm(vector: NDArray[np.complex128]) -> tuple[NDArray[np.complex128], float]:
+    """Return a unit vector and log(norm), avoiding scale-dependent under/overflow."""
+    if not bool(np.all(np.isfinite(vector))):
+        raise HamiltonianError("eigenpair residual input contains non-finite values")
+    component_scale = float(
+        max(
+            np.max(np.abs(vector.real)),
+            np.max(np.abs(vector.imag)),
+        )
+    )
+    if component_scale == 0.0:
+        return np.zeros_like(vector, dtype=np.complex128), -math.inf
+    scaled = np.asarray(vector / component_scale, dtype=np.complex128)
+    scaled_norm = float(np.linalg.norm(scaled))
+    if not math.isfinite(scaled_norm) or scaled_norm <= 0.0:
+        raise HamiltonianError("could not compute a finite eigenpair residual scale")
+    return scaled / scaled_norm, math.log(component_scale) + math.log(scaled_norm)
+
+
+def _relative_generalized_residual(
+    h_vector: NDArray[np.complex128],
+    energy: float,
+    s_vector: NDArray[np.complex128],
+) -> float:
+    """Compute ||Hv-E Sv||/(||Hv||+|E| ||Sv||) without unit-scale bias."""
+    h_unit, h_log_norm = _unit_vector_and_log_norm(h_vector)
+    s_unit, s_log_norm = _unit_vector_and_log_norm(s_vector)
+    if not math.isfinite(energy):
+        raise HamiltonianError("eigenvalue is non-finite during residual evaluation")
+
+    h_log = h_log_norm
+    s_log = -math.inf if energy == 0.0 or s_log_norm == -math.inf else (
+        math.log(abs(energy)) + s_log_norm
+    )
+    common_log = max(h_log, s_log)
+    if common_log == -math.inf:
+        return 0.0
+
+    h_weight = 0.0 if h_log == -math.inf else math.exp(h_log - common_log)
+    s_weight = 0.0 if s_log == -math.inf else math.exp(s_log - common_log)
+    denominator = h_weight + s_weight
+    if denominator == 0.0 or not math.isfinite(denominator):
+        raise HamiltonianError("eigenpair residual denominator is invalid")
+    sign = 0.0 if energy == 0.0 else math.copysign(1.0, energy)
+    difference = h_weight * h_unit - (sign * s_weight) * s_unit
+    residual = float(np.linalg.norm(difference) / denominator)
+    if not math.isfinite(residual):
+        raise HamiltonianError("eigenpair residual is non-finite")
+    return residual
+
+
 def _relative_hermiticity_residual(matrix: sparse.csr_matrix) -> float:
     """Compute a scaled Frobenius residual without squaring huge entries."""
     if matrix.nnz == 0:
@@ -616,13 +667,11 @@ class Hamiltonian:
         sv = s_apply @ vectors
         residuals = np.empty(values.size, dtype=np.float64)
         for index, value in enumerate(values):
-            numerator = float(np.linalg.norm(hv[:, index] - value * sv[:, index]))
-            denominator = max(
-                1.0,
-                float(np.linalg.norm(hv[:, index]))
-                + abs(float(value)) * float(np.linalg.norm(sv[:, index])),
+            residuals[index] = _relative_generalized_residual(
+                np.asarray(hv[:, index], dtype=np.complex128),
+                float(value),
+                np.asarray(sv[:, index], dtype=np.complex128),
             )
-            residuals[index] = numerator / denominator
         gram = vectors.conj().T @ sv
         identity = np.eye(values.size, dtype=np.complex128)
         orthogonality_residual = float(
