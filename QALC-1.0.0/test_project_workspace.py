@@ -404,8 +404,18 @@ class ProjectWorkspaceTests(unittest.TestCase):
 
             stored_task = stored_result["tasks"][0]
             stored_task["engine_result"]["halted_reason"] = "tampered after persistence"
-            (workspace.root / "workflows" / "halted-furqan-project" / "result.json").write_text(
-                json.dumps(stored_result, sort_keys=True, separators=(",", ":")),
+            result_bytes = json.dumps(
+                stored_result, ensure_ascii=False, sort_keys=True,
+                separators=(",", ":"), allow_nan=False,
+            ).encode("utf-8")
+            (workspace.root / "workflows" / "halted-furqan-project" / "result.json").write_bytes(
+                result_bytes
+            )
+            manifest_path = workspace.root / workspace.manifest_name
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["workflows"][0]["result_sha256"] = hashlib.sha256(result_bytes).hexdigest()
+            manifest_path.write_text(
+                json.dumps(manifest, ensure_ascii=False, sort_keys=True, separators=(",", ":")),
                 encoding="utf-8",
             )
             tampered_audit = workspace.verify()
