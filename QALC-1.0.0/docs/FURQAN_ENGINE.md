@@ -50,7 +50,7 @@ A run configuration has these fields:
 - max_steps: integer step budget; defaults to 10,000 and cannot exceed 100,000.
 
 Grid dimensions are integers from 8 through 512, with at most 262,144 cells.
-The adapter also caps nx*ny*max_steps at 500,000,000 cell-steps. Physical
+The adapter also caps nx*ny*max_steps at 50,000,000 cell-steps. Physical
 parameters must be finite, positive, and within the solver-specific bounds
 enforced by the adapter. Unknown fields are rejected. These are defensive
 limits for accidental resource use, not a sandbox or a wall-clock timeout.
