@@ -132,6 +132,16 @@ class FurqanAdapterTests(unittest.TestCase):
         self.assertEqual(result["halted_reason"], "step budget exhausted")
         self.assertEqual(result["native_result"]["report"], halted_report)
 
+    def test_parallel_furqan_run_is_rejected_while_engine_is_busy(self) -> None:
+        from qalc_engines import furqan_adapter
+
+        self.assertTrue(furqan_adapter._FURQAN_EXECUTION_LOCK.acquire(blocking=False))
+        try:
+            with self.assertRaisesRegex(EngineError, "already running"):
+                run_engine("furqan", navier_stokes_config())
+        finally:
+            furqan_adapter._FURQAN_EXECUTION_LOCK.release()
+
     def test_unexpected_native_solver_exception_is_contained(self) -> None:
         with mock.patch(
             "qalc_engines.furqan.engine.FurqanOrchestrator.run_experiment",
