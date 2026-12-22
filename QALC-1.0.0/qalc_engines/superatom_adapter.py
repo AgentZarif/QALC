@@ -87,7 +87,10 @@ def _validate_model_conditioning(model: Mapping[str, Any], label: str) -> None:
         value = model.get(name)
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise EngineError(f"Superatom {label}.{name} must be a JSON number.")
-        number = float(value)
+        try:
+            number = float(value)
+        except (OverflowError, ValueError) as exc:
+            raise EngineError(f"Superatom {label}.{name} must be a finite positive number.") from exc
         if not math.isfinite(number) or number <= 0:
             raise EngineError(f"Superatom {label}.{name} must be finite and positive.")
         values[name] = number
@@ -146,17 +149,25 @@ def validate_superatom_workload(config: Mapping[str, Any]) -> dict[str, Any]:
                     f"Superatom {label}.model_overrides.{model_name} must be a JSON number."
                 )
         overrides = raw.get("model_overrides") or {}
+        if not isinstance(overrides, Mapping):
+            raise EngineError(f"Superatom {label}.model_overrides must be a JSON object.")
         if overrides:
             effective_model = dict(model)
             effective_model.update(overrides)
             _validate_model_conditioning(effective_model, f"{label}.model_overrides")
         if "j" in p:
             j_value = p["j"]
+            try:
+                j_number = float(j_value)
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise EngineError(
+                    f"Superatom {label}.parameters.j must be finite and in "
+                    f"(0, {SUPERATOM_RESOURCE_POLICY['max_angular_momentum_j']}]."
+                ) from exc
             if (
                 isinstance(j_value, bool)
-                or not isinstance(j_value, (int, float))
-                or not math.isfinite(float(j_value))
-                or not 0.0 < float(j_value) <= SUPERATOM_RESOURCE_POLICY["max_angular_momentum_j"]
+                or not math.isfinite(j_number)
+                or not 0.0 < j_number <= SUPERATOM_RESOURCE_POLICY["max_angular_momentum_j"]
             ):
                 raise EngineError(
                     f"Superatom {label}.parameters.j must be finite and in "
