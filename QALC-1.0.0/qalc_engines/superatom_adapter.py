@@ -141,16 +141,16 @@ def validate_superatom_workload(config: Mapping[str, Any]) -> dict[str, Any]:
             # schema error; do not attempt to estimate malformed data.
             continue
         p = parameters
-        for model_name, override in (raw.get("model_overrides") or {}).items():
+        overrides = raw.get("model_overrides", {})
+        if not isinstance(overrides, Mapping):
+            raise EngineError(f"Superatom {label}.model_overrides must be a JSON object.")
+        for model_name, override in overrides.items():
             if model_name not in {"A", "B", "M"}:
                 continue
             if isinstance(override, bool) or not isinstance(override, (int, float)):
                 raise EngineError(
                     f"Superatom {label}.model_overrides.{model_name} must be a JSON number."
                 )
-        overrides = raw.get("model_overrides") or {}
-        if not isinstance(overrides, Mapping):
-            raise EngineError(f"Superatom {label}.model_overrides must be a JSON object.")
         if overrides:
             effective_model = dict(model)
             effective_model.update(overrides)
@@ -348,6 +348,9 @@ def validate_superatom_workload(config: Mapping[str, Any]) -> dict[str, Any]:
 
 def run_superatom(config: Mapping[str, Any]) -> dict[str, Any]:
     """Execute the native Superatom workflow and wrap it without altering its report."""
+    # Reject malformed or over-budget requests before optional-runtime checks
+    # and before importing or allocating any native numerical solver state.
+    workload = validate_superatom_workload(config)
     runtime = superatom_dependency_status()
     if not runtime["available"]:
         missing = ", ".join(runtime["missing_requirements"])
@@ -357,7 +360,6 @@ def run_superatom(config: Mapping[str, Any]) -> dict[str, Any]:
             f"{runtime['install_hint']}."
         )
 
-    workload = validate_superatom_workload(config)
     from .superatom_ti.workflow import execute_config
 
     try:
