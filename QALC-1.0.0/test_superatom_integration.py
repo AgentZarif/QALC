@@ -407,6 +407,47 @@ class MultiEngineExperimentTests(unittest.TestCase):
         with self.assertRaisesRegex(EngineError, "at most 16"):
             run_experiment(config)
 
+    def test_native_halted_run_is_failed_and_report_is_preserved(self) -> None:
+        halted_result = {
+            "schema": "qalc.engine-run-result",
+            "schema_version": 1,
+            "execution_status": "halted",
+            "halted_reason": "step budget exhausted",
+            "engine": {"id": "furqan", "version": "1.2.0"},
+            "native_result": {
+                "schema": "furqan.experiment-report",
+                "schema_version": 1,
+                "report": {"completed": False, "halted_reason": "step budget exhausted"},
+            },
+        }
+        request = {
+            "schema": "qalc.experiment",
+            "schema_version": 1,
+            "experiment": {"id": "halted-furqan", "title": "Halted Furqan simulation"},
+            "execution": {"max_workers": 1},
+            "tasks": [{
+                "id": "furqan-run",
+                "engine": "furqan",
+                "config": {
+                    "solver_name": "navier_stokes",
+                    "params": {"nx": 16, "ny": 16},
+                    "total_time": 0.01,
+                    "target_dt": 0.001,
+                    "max_steps": 10,
+                },
+            }],
+        }
+        with mock.patch("qalc_engines.workflow.run_engine", return_value=halted_result):
+            report = run_experiment(request)
+
+        task = report["tasks"][0]
+        self.assertEqual(report["status"], "failed")
+        self.assertEqual(report["execution"]["failed_tasks"], 1)
+        self.assertEqual(task["status"], "failed")
+        self.assertEqual(task["error"]["type"], "EngineExecutionHalted")
+        self.assertEqual(task["result"], halted_result)
+        self.assertEqual(len(task["result_sha256"]), 64)
+
     def test_experiment_runs_tasks_concurrently_and_keeps_input_order(self) -> None:
         barrier = threading.Barrier(3)
 
