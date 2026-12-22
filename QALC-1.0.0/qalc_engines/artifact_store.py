@@ -1,7 +1,7 @@
 """Local content-addressed storage for validated QALC scientific artifacts.
 
-The v1 store is intentionally single-writer and local. Each artifact is stored
-as canonical strict JSON under its SHA-256, with a small metadata manifest.
+The v1 store uses cooperative local-process writer locks. Each artifact is
+stored as canonical strict JSON under its SHA-256, with a metadata manifest.
 """
 
 from __future__ import annotations
