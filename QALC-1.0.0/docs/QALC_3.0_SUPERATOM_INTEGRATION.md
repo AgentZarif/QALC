@@ -52,7 +52,8 @@ Superatom calculations initially retain their native `superatom.run-results` rep
 The QALC adapter applies an additional local-work budget before invoking the
 vendored toolkit. The current policy allows at most 8 calculations per study,
 caps adaptive scan grids at 40,000 samples, limits finite-difference grids to
-1,500 interior points, bounds stability/contour refinement vectors, and
+1,500 interior points, constrains angular momentum to j <= 100.5, rejects
+non-finite dimensionless model parameters, bounds stability/contour refinement vectors, and
 rejects aggregate studies above 8,000,000 estimated work units. The exact
 limits are exposed by qalc engine info superatom-ti --json under
 runtime.resource_policy.
