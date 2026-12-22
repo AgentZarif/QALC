@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 import hashlib
 import json
@@ -16,16 +17,34 @@ from typing import Any
 from .artifact_store import ArtifactStore, ArtifactStoreError
 from .artifacts import artifact_sha256
 from .ingestion import ingest_experiment_artifacts
+from .locking import InterprocessLockError, interprocess_file_lock
 
 PROJECT_SCHEMA = "qalc.research-project"
 PROJECT_SCHEMA_VERSION = 1
 _PROJECT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 _SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _PROJECT_LOCK = RLock()
+_PROJECT_LOCK_FILENAME = ".qalc-project.lock"
 
 
 class ProjectError(ValueError):
     """Raised for invalid project manifests or unsafe workspace operations."""
+
+
+@contextmanager
+def _project_guard(root: str | Path):
+    """Serialize project writers across threads and cooperating local processes."""
+    path = Path(root).expanduser()
+    with _PROJECT_LOCK:
+        if path.is_symlink():
+            raise ProjectError("project root must not be a symlink")
+        if not path.is_dir():
+            raise ProjectError("project root must be an existing directory")
+        try:
+            with interprocess_file_lock(path / _PROJECT_LOCK_FILENAME):
+                yield
+        except InterprocessLockError as exc:
+            raise ProjectError(str(exc)) from exc
 
 
 def _canonical_json(value: Any) -> str:
@@ -446,7 +465,7 @@ def _validate_project_manifest(manifest: Any) -> dict[str, Any]:
 class ProjectWorkspace:
     """A portable project directory containing experiment records and artifacts.
 
-    The workspace v1 manifest is local and single-writer across processes.
+    The workspace v1 manifest is local and uses a cooperative OS-level writer lock.
     Its content-addressed artifact directory uses ArtifactStore's v1 contract.
     """
 
@@ -469,9 +488,16 @@ class ProjectWorkspace:
         title: str,
         description: str = "",
     ) -> "ProjectWorkspace":
-        with _PROJECT_LOCK:
+        workspace = cls(root)
+        if workspace.root.is_symlink():
+            raise ProjectError("project root must not be a symlink")
+        try:
+            workspace.root.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise ProjectError(f"could not initialize project directory: {exc}") from exc
+        with _project_guard(workspace.root):
             return cls._create_unlocked(
-                root,
+                workspace.root,
                 project_id=project_id,
                 title=title,
                 description=description,
@@ -572,7 +598,7 @@ class ProjectWorkspace:
 
     def add_experiment_result(self, result: Mapping[str, Any]) -> dict[str, Any]:
         """Preserve one experiment result and ingest its supported artifacts."""
-        with _PROJECT_LOCK:
+        with _project_guard(self.root):
             return self._add_experiment_result_unlocked(result)
 
     def _add_experiment_result_unlocked(
@@ -661,7 +687,7 @@ class ProjectWorkspace:
 
     def add_workflow_result(self, result: Mapping[str, Any]) -> dict[str, Any]:
         """Preserve a dependency-aware workflow result and store all typed outputs."""
-        with _PROJECT_LOCK:
+        with _project_guard(self.root):
             return self._add_workflow_result_unlocked(result)
 
     def _add_workflow_result_unlocked(
@@ -970,7 +996,7 @@ class ProjectWorkspace:
 
     def verify(self) -> dict[str, Any]:
         """Verify project files, report-to-result links, artifact references and store."""
-        with _PROJECT_LOCK:
+        with _project_guard(self.root):
             return self._verify_unlocked()
 
     def _verify_unlocked(self) -> dict[str, Any]:
