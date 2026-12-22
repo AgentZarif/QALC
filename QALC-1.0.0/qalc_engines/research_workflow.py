@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 import hashlib
 import json
+import math
 import platform
 import re
 import time
@@ -42,7 +43,25 @@ def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
+def _assert_strict_json_shape(value: Any, label: str = "workflow") -> None:
+    if isinstance(value, Mapping):
+        for key, item in value.items():
+            if not isinstance(key, str):
+                raise EngineError(f"{label} object keys must be strings")
+            _assert_strict_json_shape(item, f"{label}.{key}")
+    elif isinstance(value, list):
+        for index, item in enumerate(value):
+            _assert_strict_json_shape(item, f"{label}[{index}]")
+    elif value is None or isinstance(value, (str, bool, int)):
+        return
+    elif isinstance(value, float) and math.isfinite(value):
+        return
+    else:
+        raise EngineError(f"{label} contains a non-JSON value or non-finite number")
+
+
 def _canonical_json(value: Any) -> str:
+    _assert_strict_json_shape(value)
     try:
         return json.dumps(
             value, ensure_ascii=False, sort_keys=True,
@@ -55,6 +74,8 @@ def _canonical_json(value: Any) -> str:
 def _object(value: Any, label: str) -> dict[str, Any]:
     if not isinstance(value, Mapping):
         raise EngineError(f"{label} must be a JSON object")
+    if any(not isinstance(key, str) for key in value):
+        raise EngineError(f"{label} object keys must be strings")
     return dict(value)
 
 
@@ -115,7 +136,7 @@ def _validate_workflow(request: Mapping[str, Any]) -> tuple[dict[str, Any], dict
         if task_id in tasks:
             raise EngineError(f"duplicate workflow task id {task_id!r}")
         kind = item.get("kind")
-        if kind not in {"engine", "analysis"}:
+        if not isinstance(kind, str) or kind not in {"engine", "analysis"}:
             raise EngineError(f"tasks[{index}].kind must be 'engine' or 'analysis'")
         dependencies = item.get("depends_on", [])
         if not isinstance(dependencies, list):
