@@ -1,0 +1,12 @@
+{
+  "solver_name": "navier_stokes",
+  "params": {
+    "nx": 64,
+    "ny": 64,
+    "nu": 0.01
+  },
+  "total_time": 0.25,
+  "target_dt": 0.002,
+  "rel_tol": 0.0001,
+  "max_steps": 10000
+}
