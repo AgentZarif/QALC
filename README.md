@@ -40,6 +40,7 @@ See [the QALC package README](QALC-1.0.0/README.md), [Furqan engine scope,
 safety limits and usage](QALC-1.0.0/docs/FURQAN_ENGINE.md), [the QALC 3
 Furqan integration record](QALC-1.0.0/docs/QALC_3.0_FURQAN_INTEGRATION.md),
 [the research-platform roadmap](QALC-1.0.0/docs/QALC_3.0_RESEARCH_PLATFORM_ROADMAP.md),
+[hardening and validation record](QALC-1.0.0/docs/QALC_3.0_HARDENING.md),
 [Superatom integration](QALC-1.0.0/docs/QALC_3.0_SUPERATOM_INTEGRATION.md),
 [validation summary](QALC-1.0.0/docs/VALIDATION.md), and
 [scientific scope](QALC-1.0.0/docs/SCIENTIFIC_SCOPE.md).
