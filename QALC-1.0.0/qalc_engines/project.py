@@ -428,7 +428,7 @@ def _validate_project_manifest(manifest: Any) -> dict[str, Any]:
         seen.add(experiment_id)
         if not isinstance(entry.get("title"), str) or not entry["title"].strip():
             raise ProjectError(f"project.experiments[{index}].title is invalid")
-        if entry.get("status") not in {"ingested", "partial", "no_artifacts", "failed"}:
+        if not isinstance(entry.get("status"), str) or entry.get("status") not in {"ingested", "partial", "no_artifacts", "failed"}:
             raise ProjectError(f"project.experiments[{index}].status is unsupported")
         expected_result = f"experiments/{experiment_id}/result.json"
         expected_report = f"experiments/{experiment_id}/ingestion.json"
@@ -488,7 +488,7 @@ def _validate_project_manifest(manifest: Any) -> dict[str, Any]:
         workflow_ids.add(workflow_id)
         if not isinstance(entry.get("title"), str) or not entry["title"].strip():
             raise ProjectError(f"project.workflows[{index}].title is invalid")
-        if entry.get("status") not in {"succeeded", "partial_failure", "failed"}:
+        if not isinstance(entry.get("status"), str) or entry.get("status") not in {"succeeded", "partial_failure", "failed"}:
             raise ProjectError(f"project.workflows[{index}].status is unsupported")
         expected_path = f"workflows/{workflow_id}/result.json"
         if entry.get("result_path") != expected_path:
