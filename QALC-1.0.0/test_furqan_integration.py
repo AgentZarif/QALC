@@ -44,6 +44,7 @@ class FurqanRegistryTests(unittest.TestCase):
         self.assertEqual(info["upstream_version"], "1.2.0")
         self.assertIn("navier", info["scientific_scope"].lower())
         self.assertTrue(info["runtime"]["available"])
+        self.assertEqual(info["runtime"]["resource_policy"]["max_concurrent_runs"], 1)
 
     def test_furqan_alias_resolves(self) -> None:
         self.assertEqual(get_engine_info("furqan-universal")["id"], "furqan")
