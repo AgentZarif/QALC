@@ -21,6 +21,7 @@ from qalc_engines import (
     run_engine,
     run_experiment,
     superatom_dependencies_available,
+    superatom_dependency_status,
 )
 from qalc_engines.superatom_ti.workflow import execute_config
 
@@ -155,6 +156,25 @@ class MultiEngineAPITests(unittest.TestCase):
         self.assertEqual(unknown.status_code, 404)
         invalid = API_CLIENT.post("/engines/qalc-core/run", json={"model": "invalid"})
         self.assertEqual(invalid.status_code, 422)
+
+
+class SuperatomDependencyRangeTests(unittest.TestCase):
+    def test_declared_upper_dependency_bounds_are_enforced(self) -> None:
+        with mock.patch("numpy.__version__", "3.0.0"), mock.patch("scipy.__version__", "1.11.0"):
+            status = superatom_dependency_status()
+        self.assertFalse(status["available"])
+        self.assertIn("numpy>=1.26,<3", status["missing_requirements"])
+
+        with mock.patch("numpy.__version__", "1.26.0"), mock.patch("scipy.__version__", "2.0.0"):
+            status = superatom_dependency_status()
+        self.assertFalse(status["available"])
+        self.assertIn("scipy>=1.11,<2", status["missing_requirements"])
+
+    def test_supported_dependency_interval_is_accepted(self) -> None:
+        with mock.patch("numpy.__version__", "2.2.0"), mock.patch("scipy.__version__", "1.14.0"):
+            status = superatom_dependency_status()
+        self.assertTrue(status["available"])
+        self.assertEqual(status["missing_requirements"], [])
 
 
 class EngineRegistryTests(unittest.TestCase):
