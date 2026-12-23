@@ -119,7 +119,7 @@ This interface is synchronous and intended for loopback research use. Long-runni
 
 ## `POST /experiments/run` — multi-engine experiment (QALC 3.0 preview)
 
-Submit a version-1 `qalc.experiment` manifest containing a list of independent tasks. Each task names an engine and supplies that engine's native configuration. QALC executes tasks concurrently with a bounded worker pool and returns one `qalc.experiment-run-result` report.
+Submit a version-1 `qalc.experiment` manifest containing a list of independent tasks. Each task names one of the three registered engines (`qalc-core`, `furqan`, `superatom-ti`) and supplies that engine's native configuration. QALC executes tasks with a bounded worker pool; Furqan calls serialize through one process-wide execution slot shared with direct engine requests. It returns one `qalc.experiment-run-result` report.
 
 Example:
 
@@ -129,7 +129,7 @@ curl -X POST http://127.0.0.1:8000/experiments/run \
   --data-binary @examples/multi_engine_experiment.json
 ```
 
-The report preserves the input task order and includes task-level results/errors, durations, input fingerprint and result fingerprints. Machine-readable draft-2020-12 contracts are provided in [`qalc-experiment-v1.schema.json`](schemas/qalc-experiment-v1.schema.json) and [`qalc-experiment-run-result-v1.schema.json`](schemas/qalc-experiment-run-result-v1.schema.json). A scientifically valid run of both engines is demonstrated by the example manifest. Tasks are independent in schema v1: they run together but do not consume one another's outputs. A task may expand a Cartesian grid using a `sweep` map from existing JSON Pointer paths to scalar value arrays; each expanded point has a stable ID and recorded override values. Typed artifacts now have an initial record/validation layer and an explicit Superatom radial-eigensystem extraction path. This does not yet provide task-to-task dataflow, cross-engine conversion or a dependency-aware DAG.
+The report preserves input task order and includes task-level results/errors, durations, input fingerprint and result fingerprints. Machine-readable Draft 2020-12 contracts are provided in [`qalc-experiment-v1.schema.json`](schemas/qalc-experiment-v1.schema.json) and [`qalc-experiment-run-result-v1.schema.json`](schemas/qalc-experiment-run-result-v1.schema.json). The example manifest contains QALC Core, Superatom TI and Furqan tasks. Tasks are independent in schema v1: they do not consume one another's outputs. A task may expand a Cartesian grid using a `sweep` map from existing JSON Pointer paths to scalar value arrays; each expanded point has a stable ID and recorded override values. Typed artifacts include QALC Core, Superatom and Furqan scalar-diagnostics extractors. Automatic producer-to-consumer dataflow is provided separately by the dependency-aware DAG endpoint below; arbitrary engine-to-engine conversion is not implemented.
 
 The route runs synchronously in the local API worker. There is no durable job queue, crash recovery or remote scheduler yet. Invalid manifests return HTTP 422; valid manifests return an experiment report even when one or more individual tasks fail.
 
@@ -166,7 +166,7 @@ Submit the complete common Superatom engine result and the calculation ID:
 
 The response contains the typed artifact plus its SHA-256 fingerprint. This route only accepts a completed Superatom fd_eigensystem calculation. It verifies agreement between the common envelope and native report configuration hashes, recomputes the hash from the preserved normalized configuration, and checks engine-version consistency. It preserves the native result and does not perform a unit conversion or transform radial spinors into a different physical object.
 
-These endpoints are experimental local-research interfaces. They do not provide authentication, durable storage, remote execution or production resource isolation.
+The Furqan `furqan.pde-run-diagnostics` artifact is currently emitted by successful experiment ingestion and successful Furqan engine nodes in the research DAG; there is no dedicated single-run REST extraction route. Its payload is a scalar diagnostics summary, not a spatial field snapshot or solver certificate. These endpoints are experimental local-research interfaces. They do not provide authentication, durable storage, remote execution or production resource isolation.
 ## POST /artifacts/extract/qalc-core-validation — scoped validation extraction
 
 Submit a completed QALC Core qalc.engine-run-result envelope as the JSON request body. The response contains a qalc.validation-report artifact plus its stable SHA-256 fingerprint.
@@ -217,8 +217,8 @@ curl -X POST http://127.0.0.1:8000/workflows/run \
 
 The example runs a QALC Core periodic-chain engine task, obtains its typed `qalc.hamiltonian.matrix` artifact, then passes that exact artifact to a dependent `diagonalize_hermitian` analysis task. The analysis response is represented in the workflow report as typed `qalc.spectrum` and `qalc.eigensystem` artifacts. The input reference records the producer task, artifact ID/type and SHA-256. The diagonalizer requires an explicitly orthonormal basis and checks eigenpair and orthogonality residuals.
 
-The scheduler validates dependencies and rejects unknown task IDs, duplicate IDs and cycles before any engine executes. Independent ready tasks may run concurrently within the configured worker limit. A downstream task is skipped if one of its prerequisites fails; completed task records are returned in manifest order. Artifact-extraction skips/errors are reflected in the workflow status and execution summary.
+The scheduler validates dependencies and rejects unknown task IDs, duplicate IDs and cycles before any engine executes. Independent ready tasks may run within the configured worker limit; Furqan engine nodes wait on the shared process-wide execution slot, while other engines use the thread pool. A downstream task is skipped if one of its prerequisites fails; completed task records are returned in manifest order. Successful Furqan nodes emit a terminal `furqan.pde-run-diagnostics` artifact containing scalar summaries and stability metadata, not spatial field arrays. Artifact-extraction skips/errors are reflected in the workflow status and execution summary.
 
-Workflow v1 supports engine tasks plus one analysis operation (`diagonalize_hermitian`) consuming a `qalc.hamiltonian.matrix`. It does not support arbitrary engine-to-engine data conversion, generalized eigenproblems with overlap matrices, chained analysis nodes, remote scheduling or checkpoint/resume. A task dependency expresses execution/data availability; it does not claim physical coupling between the QALC Core and Superatom models.
+Workflow v1 supports engine tasks plus one analysis operation (`diagonalize_hermitian`) consuming a `qalc.hamiltonian.matrix`. It does not support arbitrary engine-to-engine data conversion, generalized eigenproblems with overlap matrices, chained analysis nodes, remote scheduling or checkpoint/resume. Furqan diagnostics are terminal outputs and are not accepted as inputs to the current analysis node. A task dependency expresses execution/data availability; it does not claim physical coupling between QALC Core, Furqan and Superatom models.
 
 The result contract is `qalc.workflow-run-result` v1. See `schemas/qalc-workflow-v1.schema.json` and `schemas/qalc-workflow-run-result-v1.schema.json`.
