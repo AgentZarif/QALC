@@ -14,7 +14,7 @@ import unittest
 from concurrent.futures import ProcessPoolExecutor
 
 import qalc_cli
-from qalc_engines.artifacts import create_artifact
+from qalc_engines.artifacts import ARTIFACT_TYPES, create_artifact
 from qalc_engines.artifact_store import (
     ArtifactStore,
     ArtifactStoreError,
@@ -334,15 +334,7 @@ class ArtifactStoreTests(unittest.TestCase):
         )
         self.assertEqual(
             schema["properties"]["objects"]["items"]["properties"]["artifact_type"]["enum"],
-            [
-                "qalc.hamiltonian.matrix",
-                "qalc.eigensystem",
-                "qalc.spectrum",
-                "qalc.observable-series",
-                "qalc.wavefunction-state",
-                "superatom.radial-eigensystem",
-                "qalc.validation-report",
-            ],
+            list(ARTIFACT_TYPES),
         )
 
     @unittest.skipUnless(hasattr(os, "symlink"), "symlinks are unavailable")
