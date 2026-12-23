@@ -123,9 +123,9 @@ qalc experiment run --config examples/multi_engine_experiment.json --output resu
 
 The version-1 `qalc.experiment` manifest contains metadata, an execution policy and a list of independent engine tasks. A task may also define a Cartesian `sweep` object whose keys are JSON Pointers to existing configuration fields and whose values are arrays of scalar overrides. Machine-readable JSON Schemas for the input manifest and result report are in [`docs/schemas/`](schemas/). The default worker count is 2; the current limit is 4 workers and 16 tasks. Results retain manifest order even when tasks finish in a different order. Each task has its own status, timings, result SHA-256 and native-preserving engine result. A failed task does not delete successful task outputs; the report status becomes `partial_failure` or `failed`, and the CLI returns exit code 1 after writing the report.
 
-Sweep expansion produces stable task IDs (`<task-id>-0001`, etc.) and records each point's applied overrides. The current task cap of 16 applies after expansion. Schema v1 runs independent tasks concurrently. It does not yet support task dependencies, cross-engine artifact passing, checkpoint/resume or a durable job queue. Thread-pool execution is synchronous and bounded; it is suitable for small local research experiments, not a replacement for a distributed HPC scheduler.
+Sweep expansion produces stable task IDs (`<task-id>-0001`, etc.) and records each point's applied overrides. The current task cap of 16 applies after expansion. Schema v1 tasks remain independent and do not consume one another's results. QALC schedules them with bounded thread-pool execution, while Furqan runs wait for the shared process-wide execution slot used by direct engine calls. Dependencies and explicit typed-artifact inputs are provided by the separate research-workflow DAG below. Neither interface provides checkpoint/resume, a durable job queue or a distributed HPC scheduler.
 
-This is experimental QALC 3.0 development on `qalc-3.0.0/superatom-integration`, not a released feature. See the [product vision and technical roadmap](QALC_3.0_RESEARCH_PLATFORM_ROADMAP.md) and [architecture/release gates](QALC_3.0_SUPERATOM_INTEGRATION.md).
+This is experimental QALC 3.0 development on `qalc-3.0.0/unified-engines`, not a released feature. See the [product vision and technical roadmap](QALC_3.0_RESEARCH_PLATFORM_ROADMAP.md) and [architecture/release gates](QALC_3.0_SUPERATOM_INTEGRATION.md).
 
 ## Dependency-aware research workflows (QALC 3.0 development)
 
@@ -141,7 +141,7 @@ The manifest contains:
 - An engine task that runs QALC Core's periodic-chain model.
 - A dependent analysis task that requests the producer's `qalc.hamiltonian.matrix` artifact and runs `diagonalize_hermitian`.
 
-The scheduler validates task identifiers, dependency references and cycles before executing any engine. Independent ready tasks may run concurrently; a dependent task is launched only after every dependency succeeds. Output task records remain in manifest order and include producer/consumer references, SHA-256 identities and numerical residual checks. A downstream task is marked skipped when a dependency fails. Artifact extraction skips and errors are included in the overall workflow status.
+The scheduler validates task identifiers, dependency references and cycles before executing any engine. Independent ready tasks may run within the configured worker limit; Furqan tasks wait for the shared process-wide execution slot, rather than competing with direct calls or other workflow runs. A dependent task is launched only after every dependency succeeds. Output task records remain in manifest order and include producer/consumer references, SHA-256 identities and numerical residual checks. Successful Furqan engine tasks publish a terminal scalar diagnostics artifact; it is not a spatial field snapshot or certification. A downstream task is marked skipped when a dependency fails. Artifact extraction skips and errors are included in the overall workflow status.
 
 Workflow v1 deliberately supports only the Hermitian diagonalization analysis node consuming an explicitly orthonormal QALC Core periodic-chain Hamiltonian. It rejects unsupported artifact types, generalized eigenproblems and implicit unit/basis conversions. Engine tasks may publish supported artifacts; non-periodic QALC Core geometries do not publish guessed Hamiltonian mappings. This DAG contract is separate from `qalc.experiment` v1, whose tasks remain independent.
 
@@ -187,7 +187,7 @@ qalc project add-experiment --root research/my-project --input results/joint-stu
 
 The project manifest `qalc-project.json` records the experiment IDs, result/report hashes, input manifest fingerprints and artifact references. `project verify` checks these links and calls the underlying artifact-store verifier. It returns exit code 1 if corruption or unindexed files require attention. The project manifest contract is versioned as `qalc.research-project` v1 in `docs/schemas/qalc-research-project-v1.schema.json`.
 
-The current workspace is local and single-writer across processes. Mutating project operations and integrity scans are serialized between threads in one Python process, but there is no inter-process lock. Do not use one writable project directory concurrently from multiple independent processes; transactional locking and crash recovery are future work. Project storage does not claim to replace a cluster scheduler, remote backup, or collaboration system.
+The current workspace is local. Mutating operations and integrity scans use an in-process thread lock plus a cooperative OS-level file lock for local processes. These are advisory locks for cooperating processes on supported local filesystems, not database transactions, distributed locks or protection against hostile writers. Crash recovery, remote backup, collaboration and cluster scheduling remain outside this workspace contract.
 
 ## Scope
 
@@ -385,17 +385,17 @@ Artifacts can be stored by canonical SHA-256 in a local directory:
 
 The store contains a `store.json` metadata index and canonical JSON objects in `objects/`. The `get` command revalidates the object hash and index metadata. `verify` exits nonzero for corrupted/missing indexed objects or orphaned files. Repeated puts of identical normalized artifacts deduplicate to the same hash.
 
-Version 1 is local and single-writer across processes. Threads within one Python process are serialized, but there is no multi-process lock, database transaction, remote sync, encryption, access-control system, backup manager or binary sidecar support. Do not share one writable store between independent processes.
+Version 1 is local and serializes cooperating threads and local processes with an in-process lock plus an advisory OS-level file lock. This is not a database transaction, distributed lock, network-filesystem guarantee or hostile-writer security boundary. Remote sync, encryption, access-control, backup management and binary sidecars are not provided.
 
 ## Ingest artifacts from a finished experiment
 
-After a joint experiment completes, extract the currently supported typed artifacts and add them to a local content-addressed store:
+After a joint experiment completes, verify the result and add the currently supported typed artifacts to a local content-addressed store:
 
     qalc experiment ingest-artifacts \
       --input outputs/joint-study.json \
       --store research-project/artifacts \
       --output outputs/joint-study-ingestion.json
 
-The command verifies the preserved experiment input manifest and each successful engine-result hash before extraction. For QALC Core periodic-chain tasks it creates validation, final-wavefunction, reconstructed-Hamiltonian, spectrum and eigensystem artifacts. Other QALC Core models receive the scoped validation artifact plus an explicit unsupported-basis skip. Superatom radial-eigensystem artifacts are created for supported completed calculations. Unsupported calculation types are listed as skips; task-level errors do not erase artifacts already stored from other tasks. Repeating ingestion is safe for identical artifacts because the store deduplicates by content hash.
+The command verifies the preserved experiment input manifest and each successful engine-result hash before extraction. For QALC Core periodic-chain tasks it creates validation, final-wavefunction, reconstructed-Hamiltonian, spectrum and eigensystem artifacts. Other QALC Core models receive the scoped validation artifact plus an explicit unsupported-basis skip. Successful Furqan tasks emit a `furqan.pde-run-diagnostics` artifact with scalar field summaries, residual metadata and up to 50 stability-log entries; it does not contain full spatial fields or certify PDE correctness. Superatom radial-eigensystem artifacts are created for supported completed calculations. Unsupported calculation types are listed as skips; task-level errors do not erase artifacts already stored from other tasks. Repeating ingestion is safe for identical artifacts because the store deduplicates by content hash.
 
 The output is a `qalc.experiment-artifact-ingestion` v1 report. A partial report returns a nonzero exit code so scripts can distinguish complete ingestion from skipped or failed items.
