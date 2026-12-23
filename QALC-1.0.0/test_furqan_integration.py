@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from main_api import app
 from qalc_engines import (
     EngineError, get_engine_info, list_engines, run_engine,
-    run_experiment, run_research_workflow,
+    run_engine_in_workflow, run_experiment, run_research_workflow,
 )
 from qalc_engines.furqan_adapter import validate_furqan_configuration
 
@@ -212,6 +212,46 @@ class FurqanWorkflowConcurrencyTests(unittest.TestCase):
             })
 
         self._assert_workflow_serializes_furqan(execute)
+
+    def test_workflow_dispatch_waits_for_direct_furqan_slot(self) -> None:
+        from qalc_engines import furqan_adapter
+
+        class NativeReport:
+            def to_dict(self) -> dict:
+                return {"completed": True, "halted_reason": None, "n_steps": 1}
+
+        entered = threading.Event()
+        finished = threading.Event()
+        failure = []
+
+        def fake_native_run(*args, **kwargs):
+            entered.set()
+            return NativeReport()
+
+        self.assertTrue(furqan_adapter._FURQAN_EXECUTION_LOCK.acquire(blocking=False))
+        try:
+            def workflow_call():
+                try:
+                    with mock.patch(
+                        "qalc_engines.furqan.engine.FurqanOrchestrator.run_experiment",
+                        side_effect=fake_native_run,
+                    ):
+                        run_engine_in_workflow("furqan", navier_stokes_config())
+                except Exception as exc:
+                    failure.append(exc)
+                finally:
+                    finished.set()
+
+            thread = threading.Thread(target=workflow_call)
+            thread.start()
+            self.assertFalse(finished.wait(timeout=0.05))
+        finally:
+            furqan_adapter._FURQAN_EXECUTION_LOCK.release()
+        thread.join(timeout=3.0)
+        self.assertFalse(thread.is_alive(), "workflow dispatch did not leave the Furqan queue")
+        self.assertTrue(entered.is_set())
+        self.assertTrue(finished.is_set())
+        self.assertEqual(failure, [])
 
     def test_dependency_dag_serializes_multiple_furqan_tasks(self) -> None:
         tasks = [
