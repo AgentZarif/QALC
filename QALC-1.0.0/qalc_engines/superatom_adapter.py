@@ -215,7 +215,7 @@ def _validate_superatom_config_shape(config: Mapping[str, Any]) -> None:
         if "model_overrides" in item:
             overrides = _require_object_fields(
                 overrides, f"{label}.model_overrides",
-                required={"A", "B", "M"} & set(overrides or {}),
+                required=set(),
                 allowed={"A", "B", "M"},
             )
             if not overrides:
