@@ -79,7 +79,7 @@ Numerical acceptance reports must state the tested parameter domain, tolerances,
 
 ## Known development limitations
 
-The current 3.0 development branch is an orchestration layer around distinct engines; it does not physically couple their equations. Typed artifact extraction is available for selected QALC Core and Superatom outputs, but **Furqan typed-artifact extraction is not yet implemented**. The DAG's analysis operation is deliberately narrow and currently consumes a supported QALC Core Hamiltonian artifact. The current API is a local development interface, not a production remote service. Hard process isolation and hard wall-clock termination are not implemented.
+The current 3.0 development branch is an orchestration layer around distinct engines; it does not physically couple their equations. Typed artifact extraction is available for selected QALC Core, Furqan and Superatom outputs. Furqan's v1 artifact is a scalar diagnostics summary, not a spatial field snapshot. The DAG's analysis operation is deliberately narrow and currently consumes a supported QALC Core Hamiltonian artifact. The current API is a local development interface, not a production remote service. Hard process isolation and hard wall-clock termination are not implemented.
 
 These limitations do not prevent useful local research workflows, but they must remain visible in documentation and must not be marketed as completed capabilities.
 
