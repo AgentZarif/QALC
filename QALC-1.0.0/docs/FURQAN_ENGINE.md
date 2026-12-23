@@ -81,7 +81,7 @@ parameters, initial conditions, and numerical configurations.
 
 Unexpected Python exceptions raised inside the native solver are converted into a sanitized QALC engine error rather than passed through as raw tracebacks. This is error containment, not process isolation.
 
-QALC permits one active Furqan simulation per process. Conflicting direct Furqan requests are rejected as busy rather than multiplying the configured per-run resource budget. Inside QALC-managed experiment and research-DAG workflows, Furqan tasks are serialized by a shared scheduler lock; other engines remain independently schedulable.
+QALC permits one active Furqan simulation per process. Conflicting direct Furqan requests are rejected as busy; QALC-managed experiment and research-DAG tasks wait for the same process-wide execution slot, so direct calls and workflow tasks cannot race for it. Other engines remain independently schedulable.
 
 The engine runs synchronously in the QALC process. The adapter's grid and
 step budgets reduce accidental overuse but do not isolate untrusted code,
