@@ -100,7 +100,7 @@ The original Superatom command `superatom-ti` and its `spherical-ti` compatibili
 
 ## 7. Version and compatibility policy
 
-- QALC 2.0.0 remains the stable baseline while this work proceeds on the dedicated `qalc-3.0.0/superatom-integration` branch.
+- QALC 2.0.0 remains the stable baseline while this work proceeds on the dedicated `qalc-3.0.0/unified-engines` branch.
 - QALC 3.0.0 is a major release because it adds a second first-class physics engine and a common engine/result layer.
 - Vendored source records the exact upstream repository, commit, package version and license. Updates are explicit sync commits, not silent copies.
 - The standalone Superatom repository remains independently buildable and tested.
@@ -122,6 +122,6 @@ The integration goal has expanded from a two-engine wrapper into a research envi
 
 The next architecture layer is a typed scientific-artifact contract for matrices, basis descriptors, eigenpairs, spectra, observables, radial eigensystems and validation reports. Only explicit, validated converters may connect engine outputs to downstream inputs. QALC 3.0 must not infer physical coupling merely because two tasks appear in one manifest.
 
-The present experiment runner is bounded, synchronous and in-memory. It does not yet provide persistent scheduling, checkpoint/resume, dependency-aware DAGs, caching, remote execution or a generic unit-conversion framework. Those are release-planning targets, not existing capabilities.
+The independent-task experiment runner is bounded, synchronous and in-memory. A separate dependency-aware DAG supports a deliberately narrow set of typed-artifact analysis nodes. Neither runner provides persistent scheduling, checkpoint/resume, caching, remote execution or a generic unit-conversion framework. Furqan tasks are serialized against the shared process-wide execution slot; other engine tasks may still run concurrently.
 
 No QALC 3.0.0 version bump, tag or release should occur until these gates pass.
