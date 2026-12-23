@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+import threading
 from typing import Any
 
 from .registry import EngineError, canonical_engine_id
@@ -61,3 +62,21 @@ def run_engine(engine_id: str, config: Mapping[str, Any]) -> dict[str, Any]:
 
         return run_superatom(config)
     raise EngineError(f"engine {key!r} has no registered run adapter")
+
+
+# Furqan's native adapter rejects simultaneous direct calls. QALC-managed
+# workflow schedulers serialize their own Furqan tasks instead of turning a
+# valid multi-task workflow into avoidable "engine busy" failures.
+_WORKFLOW_ENGINE_LOCKS: dict[str, threading.Lock] = {
+    "furqan": threading.Lock(),
+}
+
+
+def run_engine_in_workflow(engine_id: str, config: Mapping[str, Any]) -> dict[str, Any]:
+    """Run one workflow task while respecting engine-specific concurrency policy."""
+    key = canonical_engine_id(engine_id)
+    lock = _WORKFLOW_ENGINE_LOCKS.get(key)
+    if lock is None:
+        return run_engine(key, config)
+    with lock:
+        return run_engine(key, config)
