@@ -21,7 +21,7 @@ A\tau_x(\boldsymbol{\sigma}\cdot\mathbf{k}),\qquad \hbar=1.
 
 It exposes exact-determinant residuals, non-certified zero-mode and spectral candidate scans, finite-difference spectra and radial eigensystems, convergence/comparison studies, stability diagnostics, contour argument-principle diagnostics, and a configuration-driven multi-calculation workflow.
 
-QALC's existing engine instead centers on finite/model Hamiltonians, external Wannier90/PythTB/Kwant import, H/S matrices, portable model bundles, eigensolvers and selected numerical/topological tools. These are related software capabilities, but the underlying model assumptions differ.
+QALC Core's existing engine centers on finite/model Hamiltonians, external Wannier90/PythTB/Kwant import, H/S matrices, portable model bundles, eigensolvers and selected numerical/topological tools. Furqan contributes a separate PDE engine for periodic Navier–Stokes and Gray–Scott reaction–diffusion. All three engines are registered in the unified application, but the underlying model assumptions remain distinct.
 
 ## 3. Unified architecture
 
@@ -36,6 +36,7 @@ QALC's existing engine instead centers on finite/model Hamiltonians, external Wa
 ### Physics-engine layer
 
 - `qalc-core`: existing QALC finite/model-Hamiltonian and interoperability engine.
+- `furqan`: the maintained PDE solver family, exposed through the QALC adapter.
 - `superatom-ti`: the maintained Superatom solver, exposed through a QALC adapter.
 - Future engines must implement the same adapter contract without weakening their own domain assumptions.
 
@@ -49,8 +50,7 @@ Superatom calculations initially retain their native `superatom.run-results` rep
 
 ## 3A. QALC workload guardrails
 
-The QALC adapter applies an additional local-work budget before invoking the
-vendored toolkit. The current policy allows at most 8 calculations per study,
+The QALC adapter first validates the complete upstream v1 input structure, including required/allowed root, study, model, units and calculation fields, unique calculation IDs, operation-specific parameter keys and JSON types. It rejects malformed studies before optional-dependency checks or native imports. It then applies an additional local-work budget before invoking the vendored toolkit. The current policy allows at most 8 calculations per study,
 caps adaptive scan grids at 40,000 samples, limits finite-difference grids to
 1,500 interior points, constrains angular momentum to j <= 100.5, rejects
 non-finite dimensionless model parameters, bounds stability/contour refinement vectors, and
