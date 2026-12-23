@@ -17,7 +17,7 @@
 
 - Strict JSON configuration, type and finite-value checks.
 - Grid dimensions are limited to 512 by 512 and aggregate work is capped at 50,000,000 grid-cell steps per run.
-- A process permits one active Furqan run. Concurrent requests are rejected rather than queued.
+- A process permits one active Furqan run. Conflicting direct requests are rejected; QALC-managed experiment and research-DAG schedulers serialize Furqan tasks within and across workflow runs.
 - Unexpected Python exceptions are contained at the engine boundary.
 - Native completed=false reports remain halted and cannot be marked successful.
 
