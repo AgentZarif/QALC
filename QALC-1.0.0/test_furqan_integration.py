@@ -172,8 +172,35 @@ class FurqanWorkflowConcurrencyTests(unittest.TestCase):
         guard = threading.Lock()
 
         class NativeReport:
+            def __init__(self, solver_name: str):
+                self.solver_name = solver_name
+
             def to_dict(self) -> dict:
-                return {"completed": True, "halted_reason": None, "n_steps": 1}
+                return {
+                    "solver_name": self.solver_name,
+                    "completed": True,
+                    "halted_reason": None,
+                    "final_time": 0.001,
+                    "n_steps": 1,
+                    "final_state_summary": {"u": 1.0, "v": 1.0},
+                    "final_state_min_summary": {"u": 0.0, "v": 0.0},
+                    "verification": {
+                        "is_valid": True,
+                        "max_residual": 0.0,
+                        "laws_checked": ["mass_conservation"],
+                        "details": [],
+                    },
+                    "verification_history_min_residual": 0.0,
+                    "verification_history_max_residual": 0.0,
+                    "analytic_error": None,
+                    "stability_log": [{
+                        "time": 0.001,
+                        "dt": 0.001,
+                        "max_velocity": 0.0,
+                        "cfl_limit_dt": None,
+                        "action": "accept",
+                    }],
+                }
 
         def fake_native_run(*args, **kwargs):
             nonlocal active_runs, maximum_active_runs
@@ -185,7 +212,7 @@ class FurqanWorkflowConcurrencyTests(unittest.TestCase):
                 # the scheduler, making an accidental concurrent submission
                 # deterministic rather than timing-dependent.
                 time.sleep(0.04)
-                return NativeReport()
+                return NativeReport(kwargs['solver_name'])
             finally:
                 with guard:
                     active_runs -= 1
@@ -224,8 +251,35 @@ class FurqanWorkflowConcurrencyTests(unittest.TestCase):
         from qalc_engines import furqan_adapter
 
         class NativeReport:
+            def __init__(self, solver_name: str):
+                self.solver_name = solver_name
+
             def to_dict(self) -> dict:
-                return {"completed": True, "halted_reason": None, "n_steps": 1}
+                return {
+                    "solver_name": self.solver_name,
+                    "completed": True,
+                    "halted_reason": None,
+                    "final_time": 0.001,
+                    "n_steps": 1,
+                    "final_state_summary": {"u": 1.0, "v": 1.0},
+                    "final_state_min_summary": {"u": 0.0, "v": 0.0},
+                    "verification": {
+                        "is_valid": True,
+                        "max_residual": 0.0,
+                        "laws_checked": ["mass_conservation"],
+                        "details": [],
+                    },
+                    "verification_history_min_residual": 0.0,
+                    "verification_history_max_residual": 0.0,
+                    "analytic_error": None,
+                    "stability_log": [{
+                        "time": 0.001,
+                        "dt": 0.001,
+                        "max_velocity": 0.0,
+                        "cfl_limit_dt": None,
+                        "action": "accept",
+                    }],
+                }
 
         entered = threading.Event()
         finished = threading.Event()
@@ -233,7 +287,7 @@ class FurqanWorkflowConcurrencyTests(unittest.TestCase):
 
         def fake_native_run(*args, **kwargs):
             entered.set()
-            return NativeReport()
+            return NativeReport(kwargs['solver_name'])
 
         self.assertTrue(furqan_adapter._FURQAN_EXECUTION_LOCK.acquire(blocking=False))
         try:
