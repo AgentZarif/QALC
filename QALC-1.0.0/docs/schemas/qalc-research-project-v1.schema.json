@@ -166,7 +166,16 @@
                 },
                 "artifact_type": {
                   "type": "string",
-                  "minLength": 1
+                  "enum": [
+                    "qalc.hamiltonian.matrix",
+                    "qalc.eigensystem",
+                    "qalc.spectrum",
+                    "qalc.observable-series",
+                    "qalc.wavefunction-state",
+                    "superatom.radial-eigensystem",
+                    "qalc.validation-report",
+                    "furqan.pde-run-diagnostics"
+                  ]
                 },
                 "task_id": {
                   "type": "string",
@@ -284,7 +293,16 @@
                 },
                 "artifact_type": {
                   "type": "string",
-                  "minLength": 1
+                  "enum": [
+                    "qalc.hamiltonian.matrix",
+                    "qalc.eigensystem",
+                    "qalc.spectrum",
+                    "qalc.observable-series",
+                    "qalc.wavefunction-state",
+                    "superatom.radial-eigensystem",
+                    "qalc.validation-report",
+                    "furqan.pde-run-diagnostics"
+                  ]
                 },
                 "task_id": {
                   "type": "string",
