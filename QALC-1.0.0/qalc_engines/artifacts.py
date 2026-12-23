@@ -962,7 +962,7 @@ def extract_furqan_pde_run_diagnostics(
         )
 
     solver_name = input_config.get("solver_name")
-    if solver_name not in {"navier_stokes", "reaction_diffusion"}:
+    if not isinstance(solver_name, str) or solver_name not in {"navier_stokes", "reaction_diffusion"}:
         raise ArtifactValidationError(
             "Furqan input configuration does not identify a supported solver"
         )
