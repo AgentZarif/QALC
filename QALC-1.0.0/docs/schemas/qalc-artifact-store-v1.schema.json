@@ -64,7 +64,8 @@
               "qalc.observable-series",
               "qalc.wavefunction-state",
               "superatom.radial-eigensystem",
-              "qalc.validation-report"
+              "qalc.validation-report",
+              "furqan.pde-run-diagnostics"
             ]
           },
           "producer_engine_id": {
