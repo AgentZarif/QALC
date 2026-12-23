@@ -16,6 +16,7 @@ from qalc_engines import (
     ArtifactIngestionError,
     INGESTION_SCHEMA,
     INGESTION_SCHEMA_VERSION,
+    ARTIFACT_TYPES,
     ArtifactStore,
     ingest_experiment_artifacts,
     run_experiment,
@@ -382,6 +383,10 @@ class ExperimentArtifactIngestionTests(unittest.TestCase):
         self.assertEqual(
             schema["properties"]["status"]["enum"],
             ["ingested", "partial", "no_artifacts", "failed"],
+        )
+        self.assertEqual(
+            schema["$defs"]["artifactRef"]["properties"]["artifact_type"]["enum"],
+            list(ARTIFACT_TYPES),
         )
 
     @unittest.skipUnless(
