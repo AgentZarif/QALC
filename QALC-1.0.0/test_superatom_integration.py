@@ -203,6 +203,40 @@ class SuperatomResourcePolicyTests(unittest.TestCase):
                 run_engine("superatom-ti", request)
         execute.assert_not_called()
 
+    def test_full_upstream_schema_shape_is_rejected_before_dependency_probe(self) -> None:
+        from qalc_engines import run_engine
+
+        malformed = []
+
+        missing_id = _config()
+        del missing_id["calculations"][0]["id"]
+        malformed.append((missing_id, "missing required fields"))
+
+        unknown_parameter = _config()
+        unknown_parameter["calculations"][0]["parameters"]["unexpected"] = 1
+        malformed.append((unknown_parameter, "unsupported fields"))
+
+        missing_parameter = _config()
+        del missing_parameter["calculations"][0]["parameters"]["energy"]
+        malformed.append((missing_parameter, "missing required fields"))
+
+        invalid_version = _config()
+        invalid_version["schema_version"] = True
+        malformed.append((invalid_version, "schema_version"))
+
+        unknown_root = _config()
+        unknown_root["extra"] = True
+        malformed.append((unknown_root, "unsupported fields"))
+
+        for request, message in malformed:
+            with self.subTest(message=message):
+                with mock.patch(
+                    "qalc_engines.superatom_adapter.superatom_dependency_status"
+                ) as dependency_status:
+                    with self.assertRaisesRegex(EngineError, message):
+                        run_engine("superatom-ti", request)
+                dependency_status.assert_not_called()
+
     def test_unhashable_strategy_value_fails_with_engine_error(self) -> None:
         request = _config()
         request["calculations"][0] = {
@@ -260,12 +294,6 @@ class SuperatomResourcePolicyTests(unittest.TestCase):
         request["calculations"][0]["model_overrides"] = ["not", "an", "object"]
         with self.assertRaisesRegex(EngineError, "model_overrides must be a JSON object"):
             validate_superatom_workload(request)
-    def test_invalid_model_override_shape_fails_at_adapter_boundary(self) -> None:
-        request = _config()
-        request["calculations"][0]["model_overrides"] = ["not", "an", "object"]
-        with self.assertRaisesRegex(EngineError, "model_overrides must be a JSON object"):
-            validate_superatom_workload(request)
-
     def test_calculation_count_and_individual_grid_limits_fail_before_execution(self) -> None:
         too_many = _config()
         too_many["calculations"] = too_many["calculations"] * 9
