@@ -34,7 +34,7 @@ The release decision must use a single commit SHA. Results from different branch
 
 - [ ] Hamiltonian and overlap construction is checked against independently assembled small reference cases.
 - [ ] Dense and sparse eigensolver paths are cross-checked where both are supported.
-- [ ] Hermiticity, overlap conditioning, residuals, normalization, and sentinel behavior are tested, including scale-sensitive edge cases.
+- [ ] Hermiticity, overlap conditioning, residuals, normalization, and sentinel behavior are tested, including scale-invariant Hermiticity/eigenpair residuals across very small and large matrix scales.
 - [ ] Each supported geometry and basis has explicit scope; unsupported geometries fail closed rather than being mapped by guesswork.
 
 ### Furqan
