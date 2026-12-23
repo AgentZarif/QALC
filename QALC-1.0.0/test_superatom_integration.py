@@ -203,6 +203,22 @@ class SuperatomResourcePolicyTests(unittest.TestCase):
                 run_engine("superatom-ti", request)
         execute.assert_not_called()
 
+    def test_oversized_integer_parameter_vectors_fail_before_recursive_json_walk(self) -> None:
+        from qalc_engines import run_engine
+
+        request = _config()
+        request["calculations"][0] = {
+            "id": "convergence",
+            "operation": "convergence",
+            "parameters": {
+                "j": 0.5, "parity": 1, "radius": 1.5,
+                "energy_min": -0.3, "energy_max": 0.3,
+                "grid_sizes": [20, 40, 80, 160, 320],
+            },
+        }
+        with self.assertRaisesRegex(EngineError, "four-item work-policy cap"):
+            run_engine("superatom-ti", request)
+
     def test_adapter_operation_schema_matches_upstream_workflow(self) -> None:
         from qalc_engines.superatom_adapter import _OPERATION_PARAMETERS as adapter_operations
         from qalc_engines.superatom_ti.workflow import _OPERATION_PARAMETERS as upstream_operations
