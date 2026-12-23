@@ -1072,6 +1072,16 @@ class ScientificArtifactTests(unittest.TestCase):
         self.assertEqual(
             schema["properties"]["schema"]["const"], ARTIFACT_SCHEMA
         )
+        self.assertIn(
+            "furqan.pde-run-diagnostics",
+            schema["properties"]["artifact_type"]["enum"],
+        )
+        furqan_payload = schema["$defs"]["furqanDiagnosticsPayload"]
+        self.assertEqual(furqan_payload["properties"]["stability_log"]["maxItems"], 50)
+        self.assertIn("furqan.pde-run-diagnostics", [
+            rule.get("if", {}).get("properties", {}).get("artifact_type", {}).get("const")
+            for rule in schema["allOf"]
+        ])
 
 
 if __name__ == "__main__":
