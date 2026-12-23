@@ -20,10 +20,11 @@
 - A process permits one active Furqan run. Direct requests fail fast when it is occupied; QALC-managed experiment and research-DAG tasks wait on the same process-wide slot, serializing against both direct requests and other workflows.
 - Unexpected Python exceptions are contained at the engine boundary.
 - Native completed=false reports remain halted and cannot be marked successful.
+- Successful Furqan runs can emit a provenance-checked scalar diagnostics artifact. It preserves native summaries and stability logs but is not a spatial field snapshot or certification.
 
 ### Superatom TI
 
-The adapter preflights study configurations before importing or running the native numerical workflow. The current limits are discoverable through qalc engine info superatom-ti --json, under runtime.resource_policy.
+The adapter mirrors the complete upstream v1 input shape (root/study/model/units/calculation IDs/operation parameter keys and JSON types) before checking optional dependencies or importing the native numerical workflow. It then applies local study-count, grid/sample and aggregate-work limits. The numerical limits are discoverable through qalc engine info superatom-ti --json, under runtime.resource_policy. The upstream toolkit remains authoritative for physics-domain validation.
 
 The policy caps calculation count, adaptive scan samples, finite-difference grid points, stability and contour refinements, angular momentum, and total estimated work. It also rejects non-finite or underflowed dimensionless model parameters. The aggregate work score is an admission-control estimate, not a measured runtime or memory prediction.
 
