@@ -203,6 +203,12 @@ class SuperatomResourcePolicyTests(unittest.TestCase):
                 run_engine("superatom-ti", request)
         execute.assert_not_called()
 
+    def test_adapter_operation_schema_matches_upstream_workflow(self) -> None:
+        from qalc_engines.superatom_adapter import _OPERATION_PARAMETERS as adapter_operations
+        from qalc_engines.superatom_ti.workflow import _OPERATION_PARAMETERS as upstream_operations
+
+        self.assertEqual(adapter_operations, upstream_operations)
+
     def test_full_upstream_schema_shape_is_rejected_before_dependency_probe(self) -> None:
         from qalc_engines import run_engine
 
