@@ -28,7 +28,7 @@ from .artifacts import (
     extract_superatom_radial_eigensystem,
 )
 from .registry import EngineError, canonical_engine_id
-from .runner import run_engine
+from .runner import run_engine_in_workflow
 from .result_status import native_execution_halt_message
 
 WORKFLOW_SCHEMA = "qalc.workflow"
@@ -350,7 +350,7 @@ def run_research_workflow(request: Mapping[str, Any]) -> dict[str, Any]:
         started = _utc_now()
         clock = time.perf_counter()
         try:
-            envelope = run_engine(task["engine"], task["config"])
+            envelope = run_engine_in_workflow(task["engine"], task["config"])
             if not isinstance(envelope, Mapping):
                 raise EngineError("engine returned a non-object result envelope")
             envelope_hash = hashlib.sha256(_canonical_json(envelope).encode("utf-8")).hexdigest()
