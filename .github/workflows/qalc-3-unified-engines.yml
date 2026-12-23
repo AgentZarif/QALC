@@ -7,7 +7,7 @@ on:
   pull_request:
     branches:
       - main
-      - qalc-3.0.0/superatom-integration
+      - qalc-3.0.0/unified-engines
   workflow_dispatch:
 
 permissions:
