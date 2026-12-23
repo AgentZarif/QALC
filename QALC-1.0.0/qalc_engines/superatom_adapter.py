@@ -132,9 +132,11 @@ def _validate_preflight_parameter_types(parameters: Mapping[str, Any], label: st
             if isinstance(value, bool) or not isinstance(value, int):
                 raise EngineError(f"Superatom {label}.{key} must be a JSON integer.")
         elif key in _INTEGER_ARRAY_PARAMETERS:
-            if not isinstance(value, list) or any(
-                isinstance(item, bool) or not isinstance(item, int) for item in value
-            ):
+            if not isinstance(value, list):
+                raise EngineError(f"Superatom {label}.{key} must be an array of JSON integers.")
+            if len(value) > 4:
+                raise EngineError(f"Superatom {label}.{key} exceeds the four-item work-policy cap.")
+            if any(isinstance(item, bool) or not isinstance(item, int) for item in value):
                 raise EngineError(f"Superatom {label}.{key} must be an array of JSON integers.")
         elif key in _STRING_ENUM_PARAMETERS:
             choices = _STRING_ENUM_PARAMETERS[key]
@@ -180,6 +182,11 @@ def _validate_superatom_config_shape(config: Mapping[str, Any]) -> None:
     calculations = root.get("calculations")
     if not isinstance(calculations, list) or not calculations:
         raise EngineError("Superatom calculations must be a non-empty array.")
+    if len(calculations) > SUPERATOM_RESOURCE_POLICY["max_calculations"]:
+        raise EngineError(
+            "Superatom study exceeds QALC's maximum of "
+            f"{SUPERATOM_RESOURCE_POLICY['max_calculations']} calculations."
+        )
     seen_ids: set[str] = set()
     for index, raw in enumerate(calculations):
         label = f"calculations[{index}]"
@@ -347,6 +354,17 @@ def validate_superatom_workload(config: Mapping[str, Any]) -> dict[str, Any]:
     """
     if not isinstance(config, Mapping):
         raise EngineError("Superatom configuration must be a JSON object.")
+    # Check top-level work cardinality before recursively validating every
+    # value in a potentially oversized user-supplied study.
+    calculations_hint = config.get("calculations")
+    if (
+        isinstance(calculations_hint, list)
+        and len(calculations_hint) > SUPERATOM_RESOURCE_POLICY["max_calculations"]
+    ):
+        raise EngineError(
+            "Superatom study exceeds QALC's maximum of "
+            f"{SUPERATOM_RESOURCE_POLICY['max_calculations']} calculations."
+        )
     _assert_strict_json_shape(config)
     _validate_superatom_config_shape(config)
     model = config["model"]
