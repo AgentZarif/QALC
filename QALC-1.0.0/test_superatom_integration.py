@@ -408,6 +408,31 @@ class SuperatomDependencyRangeTests(unittest.TestCase):
         self.assertEqual(status["missing_requirements"], [])
 
 
+class QALCCoreAdapterValidationTests(unittest.TestCase):
+    def test_numeric_fields_reject_boolean_and_string_coercion(self) -> None:
+        from qalc_engines import run_engine
+
+        cases = [
+            ({"model": "periodic_chain", "steps": True}, "steps must be a JSON integer"),
+            ({"model": "periodic_chain", "n_sites": False}, "n_sites must be a JSON integer"),
+            ({"model": "periodic_chain", "dt": "0.01"}, "dt must be a JSON number"),
+            ({"model": "periodic_chain", "hopping_eV": True}, "hopping_eV must be a JSON number"),
+            ({"model": "periodic_chain", "initial_state_real": [True], "initial_state_imag": [0.0]}, "initial_state_real must be an array"),
+        ]
+        for request, message in cases:
+            with self.subTest(message=message):
+                with self.assertRaisesRegex(EngineError, message):
+                    run_engine("qalc-core", request)
+
+    def test_python_only_mapping_shapes_are_rejected_before_pydantic(self) -> None:
+        from qalc_engines import run_engine
+
+        with self.assertRaisesRegex(EngineError, "object keys must be strings"):
+            run_engine("qalc-core", {1: "not a JSON key"})
+        with self.assertRaisesRegex(EngineError, "non-JSON value"):
+            run_engine("qalc-core", {"model": "periodic_chain", "extension": (1, 2)})
+
+
 class EngineRegistryTests(unittest.TestCase):
     def test_registry_exposes_all_engines(self) -> None:
         engines = list_engines()
