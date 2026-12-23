@@ -45,7 +45,10 @@ _PARAM_LIMITS = {
 def _finite_number(name: str, value: Any, *, upper: float) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise EngineError(f"{name} must be a finite JSON number.")
-    result = float(value)
+    try:
+        result = float(value)
+    except (OverflowError, ValueError) as exc:
+        raise EngineError(f"{name} must be a finite JSON number.") from exc
     if not math.isfinite(result) or result <= 0.0 or result > upper:
         raise EngineError(f"{name} must be finite and in the interval (0, {upper}].")
     return result
@@ -192,8 +195,17 @@ def furqan_runtime_status() -> dict[str, Any]:
     }
 
 
-def run_furqan(config: Mapping[str, Any]) -> dict[str, Any]:
-    """Run one native Furqan solver and preserve its report in QALC's envelope."""
+def run_furqan(
+    config: Mapping[str, Any],
+    *,
+    wait_for_slot: bool = False,
+) -> dict[str, Any]:
+    """Run one native Furqan solver and preserve its report in QALC's envelope.
+
+    Direct calls fail immediately when the process-wide slot is occupied.
+    QALC workflow dispatch may wait for that same slot, preventing races with
+    both direct requests and other workflow invocations.
+    """
     normalized = validate_furqan_configuration(config)
     try:
         from .furqan.engine import (
@@ -206,7 +218,7 @@ def run_furqan(config: Mapping[str, Any]) -> dict[str, Any]:
         orchestrator.register_solver("navier_stokes", NavierStokesSolver)
         orchestrator.register_solver("reaction_diffusion", ReactionDiffusionSolver)
 
-        if not _FURQAN_EXECUTION_LOCK.acquire(blocking=False):
+        if not _FURQAN_EXECUTION_LOCK.acquire(blocking=wait_for_slot):
             raise EngineError(
                 "Furqan is already running in this QALC process; "
                 "submit one Furqan simulation at a time."
