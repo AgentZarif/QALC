@@ -580,7 +580,7 @@ class MultiEngineExperimentTests(unittest.TestCase):
             }],
         }
         with mock.patch(
-            "qalc_engines.workflow.run_engine",
+            "qalc_engines.workflow.run_engine_in_workflow",
             side_effect=lambda engine_id, engine_config: {
                 "schema": "test.result", "engine_id": engine_id, "config": dict(engine_config)
             },
@@ -650,7 +650,7 @@ class MultiEngineExperimentTests(unittest.TestCase):
                 },
             }],
         }
-        with mock.patch("qalc_engines.workflow.run_engine", return_value=halted_result):
+        with mock.patch("qalc_engines.workflow.run_engine_in_workflow", return_value=halted_result):
             report = run_experiment(request)
 
         task = report["tasks"][0]
@@ -668,7 +668,7 @@ class MultiEngineExperimentTests(unittest.TestCase):
             barrier.wait(timeout=5)
             return {"schema": "test.result", "engine_id": engine_id, "config": dict(config)}
 
-        with mock.patch("qalc_engines.workflow.run_engine", side_effect=concurrent_runner):
+        with mock.patch("qalc_engines.workflow.run_engine_in_workflow", side_effect=concurrent_runner):
             report = run_experiment(_experiment_config())
 
         self.assertEqual(report["status"], "succeeded")
@@ -684,7 +684,7 @@ class MultiEngineExperimentTests(unittest.TestCase):
                 raise RuntimeError("intentional test failure")
             return {"schema": "test.result", "engine_id": engine_id}
 
-        with mock.patch("qalc_engines.workflow.run_engine", side_effect=mixed_runner):
+        with mock.patch("qalc_engines.workflow.run_engine_in_workflow", side_effect=mixed_runner):
             report = run_experiment(_experiment_config())
 
         self.assertEqual(report["status"], "partial_failure")
