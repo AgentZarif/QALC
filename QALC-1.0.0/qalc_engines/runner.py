@@ -10,21 +10,25 @@ from .registry import EngineError, canonical_engine_id
 
 def superatom_dependency_status() -> dict[str, Any]:
     """Report whether the vendored Superatom engine's declared dependencies are met."""
-    import re
     import numpy
     import scipy
-
-    def release_tuple(value: str) -> tuple[int, int, int]:
-        parts = re.findall(r"\d+", value)
-        numbers = [int(part) for part in parts[:3]]
-        return tuple((numbers + [0, 0, 0])[:3])
+    from packaging.specifiers import SpecifierSet
+    from packaging.version import InvalidVersion
 
     numpy_version = str(numpy.__version__)
     scipy_version = str(scipy.__version__)
-    numpy_release = release_tuple(numpy_version)
-    scipy_release = release_tuple(scipy_version)
-    numpy_ok = (1, 26, 0) <= numpy_release < (3, 0, 0)
-    scipy_ok = (1, 11, 0) <= scipy_release < (2, 0, 0)
+    try:
+        numpy_ok = SpecifierSet(">=1.26,<3").contains(
+            numpy_version, prereleases=False
+        )
+    except InvalidVersion:
+        numpy_ok = False
+    try:
+        scipy_ok = SpecifierSet(">=1.11,<2").contains(
+            scipy_version, prereleases=False
+        )
+    except InvalidVersion:
+        scipy_ok = False
     missing = []
     if not numpy_ok:
         missing.append("numpy>=1.26,<3")
