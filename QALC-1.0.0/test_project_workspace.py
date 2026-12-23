@@ -415,7 +415,7 @@ class ProjectWorkspaceTests(unittest.TestCase):
                 "config": halted["provenance"]["input_configuration"],
             }],
         }
-        with mock.patch("qalc_engines.research_workflow.run_engine", return_value=halted):
+        with mock.patch("qalc_engines.research_workflow.run_engine_in_workflow", return_value=halted):
             result = run_research_workflow(request)
 
         with tempfile.TemporaryDirectory() as directory:
