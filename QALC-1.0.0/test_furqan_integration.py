@@ -3,13 +3,18 @@
 from __future__ import annotations
 
 import json
+import threading
+import time
 import unittest
 from unittest import mock
 
 from fastapi.testclient import TestClient
 
 from main_api import app
-from qalc_engines import EngineError, get_engine_info, list_engines, run_engine
+from qalc_engines import (
+    EngineError, get_engine_info, list_engines, run_engine,
+    run_experiment, run_research_workflow,
+)
 from qalc_engines.furqan_adapter import validate_furqan_configuration
 
 
@@ -151,6 +156,79 @@ class FurqanAdapterTests(unittest.TestCase):
             with self.assertRaisesRegex(EngineError, "RuntimeError") as caught:
                 run_engine("furqan", navier_stokes_config())
         self.assertNotIn("internal native failure detail", str(caught.exception))
+
+
+class FurqanWorkflowConcurrencyTests(unittest.TestCase):
+    def _assert_workflow_serializes_furqan(self, execute_workflow) -> None:
+        active_runs = 0
+        maximum_active_runs = 0
+        guard = threading.Lock()
+
+        class NativeReport:
+            def to_dict(self) -> dict:
+                return {"completed": True, "halted_reason": None, "n_steps": 1}
+
+        def fake_native_run(*args, **kwargs):
+            nonlocal active_runs, maximum_active_runs
+            with guard:
+                active_runs += 1
+                maximum_active_runs = max(maximum_active_runs, active_runs)
+            try:
+                # Keep the first native run active while the other task reaches
+                # the scheduler, making an accidental concurrent submission
+                # deterministic rather than timing-dependent.
+                time.sleep(0.04)
+                return NativeReport()
+            finally:
+                with guard:
+                    active_runs -= 1
+
+        with mock.patch(
+            "qalc_engines.furqan.engine.FurqanOrchestrator.run_experiment",
+            side_effect=fake_native_run,
+        ):
+            result = execute_workflow()
+
+        self.assertEqual(result["status"], "succeeded", result)
+        self.assertEqual(
+            [task["status"] for task in result["tasks"]],
+            ["succeeded", "succeeded"],
+        )
+        self.assertEqual(maximum_active_runs, 1)
+
+    def test_independent_experiment_serializes_multiple_furqan_tasks(self) -> None:
+        tasks = [
+            {"id": "furqan-one", "engine": "furqan", "config": navier_stokes_config()},
+            {"id": "furqan-two", "engine": "furqan", "config": gray_scott_config()},
+        ]
+
+        def execute():
+            return run_experiment({
+                "schema": "qalc.experiment",
+                "schema_version": 1,
+                "experiment": {"id": "furqan-serial", "title": "Serialized Furqan run"},
+                "execution": {"max_workers": 2},
+                "tasks": tasks,
+            })
+
+        self._assert_workflow_serializes_furqan(execute)
+
+    def test_dependency_dag_serializes_multiple_furqan_tasks(self) -> None:
+        tasks = [
+            {"id": "furqan-one", "kind": "engine", "engine": "furqan", "config": navier_stokes_config()},
+            {"id": "furqan-two", "kind": "engine", "engine": "furqan", "config": gray_scott_config()},
+        ]
+
+        def execute():
+            return run_research_workflow({
+                "schema": "qalc.workflow",
+                "schema_version": 1,
+                "workflow": {"id": "furqan-dag", "title": "Serialized Furqan DAG"},
+                "execution": {"max_workers": 2},
+                "tasks": tasks,
+            })
+
+        self._assert_workflow_serializes_furqan(execute)
 
 
 class FurqanAPITests(unittest.TestCase):
