@@ -103,7 +103,7 @@ Physics engines should not import one another's private implementation details. 
 | CLI and local API dispatch | Implemented |
 | Superatom source pinning, license and regression parity | Implemented |
 | Multi-engine experiment manifest v1 | Implemented in code; CI validation pending |
-| Concurrent independent tasks | Implemented with bounded thread pool |
+| Concurrent independent tasks | Implemented with bounded thread pool; Furqan tasks serialize against the process-wide execution slot |
 | Partial failure and ordered results | Implemented |
 | Input/result SHA-256 fingerprints | Implemented |
 | Typed artifact record and validation API (eight types) | Implemented; semantic validation and published schema have regression coverage |
@@ -208,7 +208,7 @@ The current DAG supports one analysis operation and ordinary Hermitian Hamiltoni
 - [ ] Audit attribution, licenses, citations, supported platforms and failure messages.
 - [ ] Freeze schemas and migration policies for the 3.0 line.
 
-**Current status:** the original experiment-only project workspace passed its full end-to-end and packaging checks in [CI run 50725490660](https://github.com/AgentZarif/QALC/actions/runs/50725490660). Workflow-result persistence, workflow-lineage verification, CLI commands and the backward-compatible manifest extension are now implemented with dedicated tests and installed-wheel smoke coverage; this extension is awaiting its own full CI run. The workspace uses cooperative advisory local interprocess file locks; it is not a distributed transaction, team-collaboration service or hosted platform.
+**Current status:** the local project workspace now includes experiment and dependency-aware workflow persistence, task-lineage verification, CLI commands and a backward-compatible manifest extension, with dedicated tests. Earlier CI runs are historical evidence only; current release sign-off must use one immutable latest head with all required jobs complete. The workspace uses cooperative advisory local interprocess file locks; it is not a distributed transaction, team-collaboration service or hosted platform.
 
 **Gate:** the release candidate passes all automated tests, packaging checks, external reference tests, representative experiment reproductions and an explicit scientific-scope review.
 
