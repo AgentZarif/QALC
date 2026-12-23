@@ -455,7 +455,8 @@
             "type": [
               "number",
               "null"
-            ]
+            ],
+            "minimum": 0
           }
         },
         "final_state_min_summary": {
@@ -488,7 +489,8 @@
             "type": [
               "number",
               "null"
-            ]
+            ],
+            "minimum": 0
           }
         },
         "stability_log": {
@@ -543,7 +545,72 @@
             }
           }
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "completed": {
+                "const": true
+              }
+            },
+            "required": [
+              "completed"
+            ]
+          },
+          "then": {
+            "properties": {
+              "execution_status": {
+                "const": "succeeded"
+              },
+              "halted_reason": {
+                "type": "null"
+              },
+              "final_time": {
+                "type": "number",
+                "minimum": 0
+              },
+              "verification": {
+                "properties": {
+                  "is_valid": {
+                    "const": true
+                  },
+                  "max_residual": {
+                    "type": "number",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "is_valid"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "completed": {
+                "const": false
+              }
+            },
+            "required": [
+              "completed"
+            ]
+          },
+          "then": {
+            "properties": {
+              "execution_status": {
+                "const": "halted"
+              },
+              "halted_reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      ]
     }
   },
   "allOf": [
