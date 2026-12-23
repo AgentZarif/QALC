@@ -13,6 +13,14 @@
 
 ## Numerical workload admission
 
+### QALC Core
+
+- The common engine adapter rejects non-string object keys and Python-only/non-finite values before Pydantic validation.
+- Integer fields reject booleans and non-integer values; numeric fields reject booleans and numeric strings rather than coercing them.
+- The native `SimulationRequest` applies the field bounds and rejects unknown configuration keys.
+- Unexpected native exceptions are converted to `EngineError` with the exception class only; raw internal exception messages are not returned.
+- QALC Core remains a finite/model-Hamiltonian engine. These input checks do not establish physical validity or convergence outside the documented benchmark cases.
+
 ### Furqan
 
 - Strict JSON configuration, type and finite-value checks.
