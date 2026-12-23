@@ -125,7 +125,7 @@ def _relative_generalized_residual(
 
 
 def _relative_hermiticity_residual(matrix: sparse.csr_matrix) -> float:
-    """Compute a scaled Frobenius residual without squaring huge entries."""
+    """Compute ||H-H†||_F/||H||_F without squaring or scaling the raw entries."""
     if matrix.nnz == 0:
         return 0.0
     data = matrix.data
@@ -136,10 +136,13 @@ def _relative_hermiticity_residual(matrix: sparse.csr_matrix) -> float:
     scaled = matrix / scale
     scaled_norm = float(sparse_norm(scaled, ord="fro"))
     difference_norm = float(sparse_norm(scaled - scaled.getH(), ord="fro"))
-    if scale >= 1.0:
-        denominator = max(scaled_norm, 1.0 / scale)
-        return float(difference_norm / denominator)
-    return float((scale * difference_norm) / max(1.0, scale * scaled_norm))
+    if not math.isfinite(scaled_norm) or scaled_norm <= 0.0:
+        raise HamiltonianError("could not compute a finite Hermiticity residual scale")
+    if not math.isfinite(difference_norm):
+        raise HamiltonianError("could not compute a finite Hermiticity difference norm")
+    # The uniform scale cancels in the ratio, so the audit is independent of
+    # the chosen energy unit and does not silently become absolute for ||H||<1.
+    return float(difference_norm / scaled_norm)
 
 
 class HamiltonianTerm:
