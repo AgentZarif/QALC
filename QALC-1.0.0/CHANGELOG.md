@@ -75,7 +75,7 @@
 - Add `qalc project init/run/add-experiment/list/verify` to run experiments into a project, preserve original result records and ingestion reports, and reference content-addressed artifacts.
 - Verify project result/report hashes, ingestion provenance links, artifact references, object-store integrity and unindexed files.
 - Add a formal project-manifest JSON Schema and end-to-end tests for the Python and CLI workflows, including corruption and path-safety checks.
-- Keep the project workspace local and single-writer across processes; transactional locking, hosted collaboration and remote synchronization remain future work.
+- At this project-workspace development checkpoint, storage was still single-writer without interprocess coordination; later QALC 3.0 hardening added cooperative local OS-level file locks. Hosted collaboration and remote synchronization remain future work.
 
 ## 3.0.0 development — explicit experiment artifact ingestion (unreleased)
 
@@ -91,7 +91,7 @@
 - Add a versioned `qalc.artifact-store` manifest and object layout under `objects/<sha256>.json`.
 - Add Python `ArtifactStore.put/get/list/verify` operations, deduplication, atomic file replacement, retrieval-time hash and manifest-metadata checks, and orphan/corruption reporting.
 - Expose `qalc artifact put/get/list/verify` commands and publish the store manifest JSON Schema.
-- Keep v1 explicitly local and single-writer across processes; multi-process locking, remote synchronization, permissions, backups and binary sidecars remain future work.
+- At this artifact-store development checkpoint, v1 did not yet have multi-process locking; later QALC 3.0 hardening added cooperative local OS-level file locks. Remote synchronization, permissions, backups and binary sidecars remain future work.
 
 ## 3.0.0 development — scoped QALC Core validation artifacts (unreleased)
 
