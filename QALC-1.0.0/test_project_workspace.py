@@ -600,10 +600,6 @@ class ProjectWorkspaceTests(unittest.TestCase):
             self.assertEqual(workspace.list_workflows(), [])
             self.assertEqual(workspace.store.list(), [])
 
-    @unittest.skipUnless(
-        superatom_dependencies_available(),
-        "install qalc[superatom] to test Superatom workflow project persistence",
-    )
     def test_project_persists_and_verifies_furqan_diagnostics_artifact(self):
         request = {
             "schema": "qalc.workflow",
@@ -651,6 +647,10 @@ class ProjectWorkspaceTests(unittest.TestCase):
             self.assertEqual(audit["verified_workflow_count"], 1)
             self.assertEqual(audit["artifact_reference_count"], 1)
 
+    @unittest.skipUnless(
+        superatom_dependencies_available(),
+        "install qalc[superatom] to test Superatom workflow project persistence",
+    )
     def test_project_verifies_superatom_engine_normalized_configuration(self):
         configuration = {
             "schema_version": 1,
