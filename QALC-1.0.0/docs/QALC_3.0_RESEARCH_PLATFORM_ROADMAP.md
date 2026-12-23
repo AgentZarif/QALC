@@ -237,7 +237,7 @@ The platform should earn trust by being useful on a laptop first. Remote cluster
 
 ## 9. Release policy
 
-QALC 3.0.0 is a research-platform release target, not a version-number milestone to rush. The package version remains on the 2.0.0 release-candidate baseline while this work is developed on `qalc-3.0.0/superatom-integration`.
+QALC 3.0.0 is a research-platform release target, not a version-number milestone to rush. The package version remains on the 2.0.0 release-candidate baseline while this work is developed on `qalc-3.0.0/unified-engines`.
 
 No version bump, release tag or publication should happen until the experiment runner, artifact contracts, reproducibility gates and independent scientific-software audit have been completed. The draft pull request is the review surface; it is not permission to merge an unfinished platform into the stable baseline.
 
