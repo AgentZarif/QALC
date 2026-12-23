@@ -555,7 +555,7 @@ def _validate_furqan_pde_run_diagnostics(
             label,
         )
         action = entry.get("action")
-        if action not in {"accept", "reduce_dt", "halt"}:
+        if not isinstance(action, str) or action not in {"accept", "reduce_dt", "halt"}:
             raise ArtifactValidationError(f"{label}.action is unsupported")
         current_time = entry.get("time")
         if current_time is not None:
@@ -678,6 +678,10 @@ def validate_artifact(artifact: Mapping[str, Any]) -> dict[str, Any]:
     elif artifact_type == "qalc.validation-report":
         _validate_validation_report(data)
     elif artifact_type == "furqan.pde-run-diagnostics":
+        if producer.get("engine_id") != "furqan":
+            raise ArtifactValidationError(
+                "furqan.pde-run-diagnostics producer.engine_id must be 'furqan'"
+            )
         _validate_furqan_pde_run_diagnostics(context, data)
 
     # A final strict serialization pass catches non-JSON values in any metadata
