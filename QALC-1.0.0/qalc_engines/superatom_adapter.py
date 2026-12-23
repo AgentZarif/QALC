@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from collections.abc import Mapping
 from typing import Any
 
@@ -26,6 +27,205 @@ _SUPPORTED_OPERATIONS = {
     "stability",
     "contour_count",
 }
+
+
+_CONFIG_KEYS = {"schema_version", "study", "model", "calculations"}
+_STUDY_KEYS = {"title", "description", "author", "reference", "tags"}
+_MODEL_KEYS = {"A", "B", "M", "units"}
+_UNIT_KEYS = {"energy", "length", "convention"}
+_CALCULATION_KEYS = {"id", "operation", "parameters", "model_overrides"}
+_NUMBER_PARAMETERS = {
+    "energy", "j", "radius", "radius_min", "radius_max", "energy_min",
+    "energy_max", "tolerance", "lower", "upper", "residual_tolerance",
+    "position_tolerance", "exact_residual_tolerance",
+    "comparison_tolerance", "imaginary_height",
+}
+_INTEGER_PARAMETERS = {"samples", "max_samples", "n", "exact_samples", "max_states"}
+_INTEGER_ARRAY_PARAMETERS = {"grid_sizes", "sample_budgets", "contour_resolutions"}
+_STRING_ENUM_PARAMETERS = {
+    "strategy": {"adaptive", "grid"},
+    "exact_strategy": {"adaptive", "grid"},
+    "scan_variable": {"radius", "energy"},
+}
+_OPERATION_PARAMETERS = {
+    "residual": (
+        {"energy", "j", "parity", "radius"},
+        {"energy", "j", "parity", "radius"},
+    ),
+    "zero_modes": (
+        {"j", "parity", "radius_min", "radius_max"},
+        {"j", "parity", "radius_min", "radius_max", "samples", "tolerance",
+         "strategy", "max_samples"},
+    ),
+    "spectrum": (
+        {"j", "parity", "radius", "energy_min", "energy_max"},
+        {"j", "parity", "radius", "energy_min", "energy_max", "samples",
+         "tolerance", "strategy", "max_samples"},
+    ),
+    "fd_spectrum": (
+        {"j", "parity", "radius", "energy_min", "energy_max"},
+        {"j", "parity", "radius", "energy_min", "energy_max", "n"},
+    ),
+    "fd_eigensystem": (
+        {"j", "parity", "radius", "energy_min", "energy_max"},
+        {"j", "parity", "radius", "energy_min", "energy_max", "n", "max_states"},
+    ),
+    "convergence": (
+        {"j", "parity", "radius", "energy_min", "energy_max"},
+        {"j", "parity", "radius", "energy_min", "energy_max", "grid_sizes"},
+    ),
+    "compare": (
+        {"j", "parity", "radius", "energy_min", "energy_max"},
+        {"j", "parity", "radius", "energy_min", "energy_max", "grid_sizes",
+         "exact_samples", "exact_residual_tolerance", "comparison_tolerance",
+         "exact_strategy", "exact_max_samples"},
+    ),
+    "stability": (
+        {"j", "parity", "scan_variable", "lower", "upper"},
+        {"j", "parity", "scan_variable", "lower", "upper", "radius",
+         "samples", "sample_budgets", "residual_tolerance",
+         "position_tolerance"},
+    ),
+    "contour_count": (
+        {"j", "parity", "radius", "energy_min", "energy_max"},
+        {"j", "parity", "radius", "energy_min", "energy_max",
+         "imaginary_height", "contour_resolutions"},
+    ),
+}
+
+
+def _require_object_fields(
+    value: Any,
+    label: str,
+    *,
+    required: set[str],
+    allowed: set[str],
+) -> Mapping[str, Any]:
+    if not isinstance(value, Mapping):
+        raise EngineError(f"Superatom {label} must be a JSON object.")
+    missing = sorted(required - set(value))
+    unknown = sorted(set(value) - allowed)
+    if missing:
+        raise EngineError(f"Superatom {label} is missing required fields: {', '.join(missing)}.")
+    if unknown:
+        raise EngineError(f"Superatom {label} contains unsupported fields: {', '.join(unknown)}.")
+    return value
+
+
+def _validate_preflight_parameter_types(parameters: Mapping[str, Any], label: str) -> None:
+    for key, value in parameters.items():
+        if value is None:
+            raise EngineError(f"Superatom {label}.{key} cannot be null; omit optional fields to use defaults.")
+        if key == "parity":
+            if isinstance(value, bool) or not isinstance(value, int) or value not in (-1, 1):
+                raise EngineError(f"Superatom {label}.parity must be the integer -1 or +1.")
+        elif key in _NUMBER_PARAMETERS:
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise EngineError(f"Superatom {label}.{key} must be a JSON number.")
+            try:
+                finite = math.isfinite(float(value))
+            except (OverflowError, ValueError):
+                finite = False
+            if not finite:
+                raise EngineError(f"Superatom {label}.{key} must be finite.")
+        elif key in _INTEGER_PARAMETERS:
+            if isinstance(value, bool) or not isinstance(value, int):
+                raise EngineError(f"Superatom {label}.{key} must be a JSON integer.")
+        elif key in _INTEGER_ARRAY_PARAMETERS:
+            if not isinstance(value, list) or any(
+                isinstance(item, bool) or not isinstance(item, int) for item in value
+            ):
+                raise EngineError(f"Superatom {label}.{key} must be an array of JSON integers.")
+        elif key in _STRING_ENUM_PARAMETERS:
+            choices = _STRING_ENUM_PARAMETERS[key]
+            if not isinstance(value, str) or value not in choices:
+                raise EngineError(
+                    f"Superatom {label}.{key} must be one of: {', '.join(sorted(choices))}."
+                )
+
+
+def _validate_superatom_config_shape(config: Mapping[str, Any]) -> None:
+    """Mirror the upstream v1 input contract without importing NumPy/SciPy."""
+    root = _require_object_fields(
+        config, "configuration", required=_CONFIG_KEYS, allowed=_CONFIG_KEYS
+    )
+    version = root.get("schema_version")
+    if isinstance(version, bool) or not isinstance(version, int) or version != 1:
+        raise EngineError("Superatom schema_version must be the integer 1.")
+
+    study = _require_object_fields(
+        root.get("study"), "study", required={"title"}, allowed=_STUDY_KEYS
+    )
+    for field in ("title", "description", "author", "reference"):
+        if field in study and (not isinstance(study[field], str) or not study[field].strip()):
+            raise EngineError(f"Superatom study.{field} must be a non-empty string.")
+    if "tags" in study and (
+        not isinstance(study["tags"], list)
+        or any(not isinstance(tag, str) or not tag.strip() for tag in study["tags"])
+    ):
+        raise EngineError("Superatom study.tags must be an array of non-empty strings.")
+
+    model = _require_object_fields(
+        root.get("model"), "model", required=_MODEL_KEYS, allowed=_MODEL_KEYS
+    )
+    _validate_model_conditioning(model, "model")
+    units = _require_object_fields(
+        model.get("units"), "model.units",
+        required={"energy", "length"}, allowed=_UNIT_KEYS,
+    )
+    for field in ("energy", "length", "convention"):
+        if field in units and (not isinstance(units[field], str) or not units[field].strip()):
+            raise EngineError(f"Superatom model.units.{field} must be a non-empty string.")
+
+    calculations = root.get("calculations")
+    if not isinstance(calculations, list) or not calculations:
+        raise EngineError("Superatom calculations must be a non-empty array.")
+    seen_ids: set[str] = set()
+    for index, raw in enumerate(calculations):
+        label = f"calculations[{index}]"
+        item = _require_object_fields(
+            raw, label,
+            required={"id", "operation", "parameters"},
+            allowed=_CALCULATION_KEYS,
+        )
+        calculation_id = item["id"]
+        if (
+            not isinstance(calculation_id, str)
+            or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", calculation_id)
+        ):
+            raise EngineError(f"Superatom {label}.id must be a valid 1-64 character identifier.")
+        if calculation_id in seen_ids:
+            raise EngineError(f"Superatom configuration contains duplicate calculation id {calculation_id!r}.")
+        seen_ids.add(calculation_id)
+
+        operation = item["operation"]
+        if not isinstance(operation, str) or operation not in _OPERATION_PARAMETERS:
+            raise EngineError(
+                f"Superatom {label}.operation must be one of the supported operations: "
+                f"{', '.join(sorted(_OPERATION_PARAMETERS))}."
+            )
+        required_parameters, allowed_parameters = _OPERATION_PARAMETERS[operation]
+        parameters = _require_object_fields(
+            item["parameters"], f"{label}.parameters",
+            required=required_parameters, allowed=allowed_parameters,
+        )
+        _validate_preflight_parameter_types(parameters, f"{label}.parameters")
+
+        overrides = item.get("model_overrides")
+        if "model_overrides" in item:
+            overrides = _require_object_fields(
+                overrides, f"{label}.model_overrides",
+                required={"A", "B", "M"} & set(overrides or {}),
+                allowed={"A", "B", "M"},
+            )
+            if not overrides:
+                raise EngineError(f"Superatom {label}.model_overrides must not be empty.")
+            for name, value in overrides.items():
+                if isinstance(value, bool) or not isinstance(value, (int, float)):
+                    raise EngineError(f"Superatom {label}.model_overrides.{name} must be a JSON number.")
+            effective_model = dict(model)
+            effective_model.update(overrides)
+            _validate_model_conditioning(effective_model, f"{label}.model_overrides")
 
 
 def _assert_strict_json_shape(value: Any, label: str = "configuration") -> None:
@@ -148,11 +348,9 @@ def validate_superatom_workload(config: Mapping[str, Any]) -> dict[str, Any]:
     if not isinstance(config, Mapping):
         raise EngineError("Superatom configuration must be a JSON object.")
     _assert_strict_json_shape(config)
-    model = config.get("model")
-    if not isinstance(model, Mapping):
-        raise EngineError("Superatom model must be a JSON object.")
-    _validate_model_conditioning(model, "model")
-    calculations = config.get("calculations")
+    _validate_superatom_config_shape(config)
+    model = config["model"]
+    calculations = config["calculations"]
     if not isinstance(calculations, list) or not calculations:
         raise EngineError("Superatom calculations must be a non-empty array.")
     if len(calculations) > SUPERATOM_RESOURCE_POLICY["max_calculations"]:
