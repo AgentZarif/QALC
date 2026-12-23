@@ -19,6 +19,7 @@ from .artifacts import (
     extract_qalc_core_validation_report,
     extract_qalc_core_wavefunction_state,
     extract_superatom_radial_eigensystem,
+    extract_furqan_pde_run_diagnostics,
 )
 
 INGESTION_SCHEMA = "qalc.experiment-artifact-ingestion"
@@ -346,6 +347,19 @@ def ingest_experiment_artifacts(
                         _task_error("qalc_core_hamiltonian_analysis_or_storage", exc)
                     )
                     error_count += 1
+        elif engine_id == "furqan":
+            try:
+                artifact = extract_furqan_pde_run_diagnostics(envelope)
+                entry = _store_one(
+                    target_store, artifact, task_id=task_id, engine_id=engine_id
+                )
+                task_report["artifacts"].append(entry)
+                artifact_entries.append(entry)
+            except Exception as exc:
+                task_report["errors"].append(
+                    _task_error("furqan_diagnostics_extraction_or_storage", exc)
+                )
+                error_count += 1
         elif engine_id == "superatom-ti":
             try:
                 native = _object(
