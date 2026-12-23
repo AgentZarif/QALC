@@ -374,6 +374,17 @@ class SuperatomDependencyRangeTests(unittest.TestCase):
         self.assertFalse(status["available"])
         self.assertIn("scipy>=1.11,<2", status["missing_requirements"])
 
+    def test_prerelease_dependencies_are_not_accepted_as_final_releases(self) -> None:
+        with mock.patch("numpy.__version__", "2.1.0rc1"), mock.patch("scipy.__version__", "1.14.0"):
+            numpy_status = superatom_dependency_status()
+        self.assertFalse(numpy_status["available"])
+        self.assertIn("numpy>=1.26,<3", numpy_status["missing_requirements"])
+
+        with mock.patch("numpy.__version__", "2.2.0"), mock.patch("scipy.__version__", "1.15.0.dev1"):
+            scipy_status = superatom_dependency_status()
+        self.assertFalse(scipy_status["available"])
+        self.assertIn("scipy>=1.11,<2", scipy_status["missing_requirements"])
+
     def test_supported_dependency_interval_is_accepted(self) -> None:
         with mock.patch("numpy.__version__", "2.2.0"), mock.patch("scipy.__version__", "1.14.0"):
             status = superatom_dependency_status()
