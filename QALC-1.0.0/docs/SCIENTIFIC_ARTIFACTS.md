@@ -205,7 +205,7 @@ qalc artifact verify --store research-project/artifacts
 
 The store deduplicates byte-equivalent normalized artifact records by their canonical SHA-256. Retrieval recomputes the artifact fingerprint and compares the artifact identity/type/producer/timestamp against the manifest. Verification distinguishes corrupted or missing indexed objects from unindexed orphan files. Writes use a temporary file and atomic replacement; the object is written before the manifest, so an interrupted write can leave a detectable orphan rather than a manifest entry pointing to a partial file.
 
-The store is local and single-writer across processes in v1. A process-wide lock serializes threads in one Python process, but there is no cross-process lock, database transaction, remote synchronization, user permission model, encryption, backup strategy or distributed object store. Large arrays remain inline JSON; checksummed binary sidecars and scalable storage are future work. Do not point multiple independent processes at the same writable store until cross-process coordination is implemented.
+The store is local and serializes cooperating writers across threads and local processes with advisory OS-level locks. This is not a database transaction, distributed lock, network-filesystem guarantee, or protection against a hostile process with write access. There is no remote synchronization, user permission model, encryption, backup strategy, or distributed object store. Large arrays remain inline JSON; checksummed binary sidecars and scalable storage are future work.
 
 ## Project persistence for dependency-aware workflows
 
@@ -224,7 +224,7 @@ The project writes the complete workflow result under `workflows/<workflow-id>/r
 
 Before accepting a result, the workspace verifies the workflow input-manifest hash, task IDs/order/dependency map, engine-result hashes and every output artifact digest. A successful analysis task must reference an artifact with the exact ID and SHA-256 produced by one of its declared dependencies. The verifier repeats these checks against the preserved result and store, detecting tampered workflow records, artifact files or producer/consumer references.
 
-The `qalc.research-project` v1 schema has an optional `workflows` index and accepts both the older two-directory layout and the newer layout containing `workflows/`. Project manifests created before workflow persistence remain readable and are normalized to an empty workflow list in memory. The local workspace remains single-writer across processes; thread mutations are serialized within one Python process.
+The `qalc.research-project` v1 schema has an optional `workflows` index and accepts both the older two-directory layout and the newer layout containing `workflows/`. Project manifests created before workflow persistence remain readable and are normalized to an empty workflow list in memory. The local workspace serializes cooperating writers across threads and local processes with advisory OS-level locks on supported local filesystems; it is not a distributed lock or hostile-user security boundary.
 
 ## Experiment-to-store ingestion
 
