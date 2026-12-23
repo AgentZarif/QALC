@@ -37,7 +37,8 @@
         "qalc.observable-series",
         "qalc.wavefunction-state",
         "superatom.radial-eigensystem",
-        "qalc.validation-report"
+        "qalc.validation-report",
+        "furqan.pde-run-diagnostics"
       ]
     },
     "created_at_utc": {
@@ -395,6 +396,154 @@
           "type": "boolean"
         }
       }
+    },
+    "furqanDiagnosticsPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "solver_name",
+        "execution_status",
+        "completed",
+        "halted_reason",
+        "final_time",
+        "n_steps",
+        "final_state_summary",
+        "final_state_min_summary",
+        "verification",
+        "verification_history_min_residual",
+        "verification_history_max_residual",
+        "analytic_error",
+        "stability_log"
+      ],
+      "properties": {
+        "solver_name": {
+          "enum": [
+            "navier_stokes",
+            "reaction_diffusion"
+          ]
+        },
+        "execution_status": {
+          "enum": [
+            "succeeded",
+            "halted"
+          ]
+        },
+        "completed": {
+          "type": "boolean"
+        },
+        "halted_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "final_time": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "n_steps": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "final_state_summary": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "final_state_min_summary": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "verification": {
+          "type": "object"
+        },
+        "verification_history_min_residual": {
+          "type": "number",
+          "minimum": 0
+        },
+        "verification_history_max_residual": {
+          "type": "number",
+          "minimum": 0
+        },
+        "analytic_error": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "stability_log": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "time",
+              "dt",
+              "max_velocity",
+              "cfl_limit_dt",
+              "action"
+            ],
+            "properties": {
+              "time": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "dt": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "max_velocity": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "cfl_limit_dt": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "action": {
+                "enum": [
+                  "accept",
+                  "reduce_dt",
+                  "halt"
+                ]
+              }
+            }
+          }
+        }
+      }
     }
   },
   "allOf": [
@@ -570,6 +719,37 @@
         "properties": {
           "payload": {
             "$ref": "#/$defs/validationPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "artifact_type": {
+            "const": "furqan.pde-run-diagnostics"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "producer": {
+            "properties": {
+              "engine_id": {
+                "const": "furqan"
+              }
+            }
+          },
+          "payload": {
+            "$ref": "#/$defs/furqanDiagnosticsPayload"
+          },
+          "scientific_context": {
+            "required": [
+              "units",
+              "boundary_conditions",
+              "conventions",
+              "validation"
+            ]
           }
         }
       }
