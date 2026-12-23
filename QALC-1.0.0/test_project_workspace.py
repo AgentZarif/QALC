@@ -795,6 +795,32 @@ class ProjectWorkspaceTests(unittest.TestCase):
             schema["properties"]["workflows"]["items"]["properties"]["status"]["enum"],
             ["succeeded", "partial_failure", "failed"],
         )
+        self.assertEqual(
+            schema["properties"]["experiments"]["items"]["properties"]["artifact_refs"]["items"]["properties"]["artifact_type"]["enum"],
+            [
+                "qalc.hamiltonian.matrix",
+                "qalc.eigensystem",
+                "qalc.spectrum",
+                "qalc.observable-series",
+                "qalc.wavefunction-state",
+                "superatom.radial-eigensystem",
+                "qalc.validation-report",
+                "furqan.pde-run-diagnostics",
+            ],
+        )
+        self.assertEqual(
+            schema["properties"]["workflows"]["items"]["properties"]["artifact_refs"]["items"]["properties"]["artifact_type"]["enum"],
+            [
+                "qalc.hamiltonian.matrix",
+                "qalc.eigensystem",
+                "qalc.spectrum",
+                "qalc.observable-series",
+                "qalc.wavefunction-state",
+                "superatom.radial-eigensystem",
+                "qalc.validation-report",
+                "furqan.pde-run-diagnostics",
+            ],
+        )
         self.assertIn("workflows", schema["properties"])
         self.assertEqual(
             schema["properties"]["workflows"]["items"]["properties"]["status"]["enum"],
