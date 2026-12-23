@@ -42,7 +42,7 @@ A stable engine contract makes specialist solvers discoverable and executable th
 
 An experiment is a versioned manifest containing multiple engine tasks, execution policy and metadata. QALC should support bounded concurrency, partial-failure reporting, deterministic result ordering, sweeps, replicates and eventually dependency-aware workflows.
 
-**Implemented prototype in this branch:** schema `qalc.experiment` v1 runs independent tasks concurrently in a bounded thread pool. QALC Core, Furqan, and Superatom can be launched within the same experiment. Each task may declare a Cartesian sweep over existing JSON Pointer paths; QALC expands it into stable, independently scheduled variants and stores each variant's overrides and configuration hash. Every task retains its native result envelope. The report also embeds the complete normalized input manifest, engine version when available, result hashes and Python/runtime platform metadata.
+**Implemented prototype in this branch:** schema `qalc.experiment` v1 runs tasks in a bounded thread pool while Furqan executions wait for one shared process-wide slot. QALC Core, Furqan, and Superatom can be launched within the same experiment; non-Furqan tasks remain concurrent with one another and with a single active Furqan run. Each task may declare a Cartesian sweep over existing JSON Pointer paths; QALC expands it into stable, independently scheduled variants and stores each variant's overrides and configuration hash. Every task retains its native result envelope. The report also embeds the complete normalized input manifest, engine version when available, result hashes and Python/runtime platform metadata.
 
 **Important boundary:** v1 tasks are independent. They can run at the same time and be inspected together, but this does not claim that one solver's output is a physically valid input to the other.
 
@@ -52,7 +52,7 @@ The next architectural layer is an artifact model for scientific objects such as
 
 Artifacts must carry enough metadata to interpret them: dimensions, basis ordering, units, conventions, boundary conditions, normalization, source engine, software version and validation status. Converters must be explicit, typed, and tested. Unknown metadata must not be guessed.
 
-**Initial 3.0-C implementation in this branch:** the `qalc.scientific-artifact` v1 record and Python API now cover Hamiltonian matrices (including explicit complex entries), discrete eigensystems, spectra, observable series, Superatom radial eigensystems and validation reports. The validator checks strict JSON, provenance fingerprints, required semantic metadata, matrix dimensions/Hermiticity where declared, eigenvector dimensions, and radial-grid/state consistency. A Draft 2020-12 JSON Schema and artifact guide are included. Two explicit extractors now cover different, non-interchangeable outputs: a Superatom `fd_eigensystem` becomes a `superatom.radial-eigensystem` artifact, while a completed QALC Core run becomes a scoped `qalc.validation-report` documenting propagation, sentinel non-halt and symbolic-law verification separately. Both preserve the native run and source hashes. A first local content-addressed JSON store is now implemented on the branch: `ArtifactStore.put/get/list/verify`, canonical SHA-256 object paths, a versioned index, atomic writes, deduplication, retrieval-time hash/metadata validation and orphan detection. It is intentionally local and single-writer across processes; remote sync, multi-process locking, binary sidecars and cross-engine conversion remain future work.
+**Implemented 3.0-C artifact layer:** the `qalc.scientific-artifact` v1 record and Python API cover eight types: Hamiltonian matrices (including explicit complex entries), discrete eigensystems, spectra, observable series, QALC Core wavefunction states, Superatom radial eigensystems, Furqan PDE run diagnostics and validation reports. Validation covers strict JSON, provenance fingerprints, required semantic metadata, matrix dimensions/Hermiticity where declared, eigenvector dimensions, radial-grid/state consistency and Furqan execution/stability-diagnostic consistency. A Draft 2020-12 JSON Schema and artifact guide are included. Explicit extractors cover non-interchangeable outputs: Superatom `fd_eigensystem` results become `superatom.radial-eigensystem` artifacts; completed QALC Core runs produce scoped validation records and, for `periodic_chain`, wavefunction/Hamiltonian artifacts; Furqan reports produce scalar diagnostic summaries with verifier and stability-log metadata. The Furqan artifact is not a spatial field snapshot and does not certify PDE correctness. The extractors preserve native results and source hashes. The local content-addressed JSON store provides `ArtifactStore.put/get/list/verify`, canonical SHA-256 object paths, a versioned index, atomic writes, deduplication, retrieval-time hash/metadata validation and orphan detection. Cooperative advisory OS-level locks serialize local-process writers; they are not distributed locks or network-filesystem transactions. Remote sync, binary sidecars and cross-engine conversion remain future work.
 
 Existing formats remain distinct:
 - `.qalc` is a validated Hamiltonian/overlap model bundle.
@@ -98,7 +98,7 @@ Physics engines should not import one another's private implementation details. 
 
 | Capability | Current branch state |
 |---|---|
-| QALC Core and Superatom registry | Implemented |
+| QALC Core, Furqan and Superatom registry | Implemented |
 | Common single-engine result envelope | Implemented |
 | CLI and local API dispatch | Implemented |
 | Superatom source pinning, license and regression parity | Implemented |
@@ -106,20 +106,20 @@ Physics engines should not import one another's private implementation details. 
 | Concurrent independent tasks | Implemented with bounded thread pool |
 | Partial failure and ordered results | Implemented |
 | Input/result SHA-256 fingerprints | Implemented |
-| Typed artifact record and validation API (seven initial types) | Implemented and validated in run 50747933653 |
-| Explicit Superatom radial eigensystem extraction | Implemented; previously CI-validated |
-| Scoped QALC Core validation-report extraction | Implemented; previously CI-validated |
-| Periodic-chain QALC Core wavefunction and Hamiltonian artifacts | Implemented and validated in run 50750205856 |
-| Hermitian spectrum/eigenpair derivation with residual checks | Implemented and validated in run 50750205856 |
+| Typed artifact record and validation API (eight types) | Implemented; semantic validation and published schema have regression coverage |
+| Explicit Superatom radial eigensystem extraction | Implemented; native fields and provenance are checked |
+| Scoped QALC Core validation-report extraction | Implemented; source fingerprints and scope caveats are checked |
+| Periodic-chain QALC Core wavefunction and Hamiltonian artifacts | Implemented; configuration fingerprints and native report metadata are cross-checked |
+| Hermitian spectrum/eigenpair derivation with residual checks | Implemented for ordinary Hermitian matrices in orthonormal bases; generalized overlap problems are rejected |
 | General QALC Core observable/eigensystem extraction and typed cross-engine artifact exchange | Not implemented |
-| Dependency-aware typed-artifact workflow DAG (one analysis operation) | Implemented and validated in run 50750205856 |
-| Portable local project workspace and CLI | Implemented; full 15-job CI passed in run 50725490660 |
+| Dependency-aware typed-artifact workflow DAG (one analysis operation) | Implemented with explicit typed references and failure-propagation regression coverage |
+| Portable local project workspace and CLI | Implemented with cooperative local interprocess locks; current-head CI must be checked separately |
 | Basic Cartesian JSON-Pointer sweep expansion | Implemented in experiment schema v1; no aggregate/uncertainty manager yet |
 | Persistent run database, checkpoints and resume | Not implemented |
 | Remote/distributed execution | Not implemented |
 | Team workspace and hosted control plane | Long-term product direction |
 
-The present experiment runner is synchronous and in-memory. It does not yet provide durable queues, process isolation, crash recovery, checkpoints, automatic resource estimation or distributed scheduling. Thread-pool concurrency is an initial local execution mechanism, not the final high-performance computing architecture.
+The present experiment runner is synchronous and in-memory. Furqan tasks wait on the shared process-wide run slot; other engines use bounded thread-pool concurrency. It does not yet provide durable queues, process isolation, crash recovery, checkpoints, hard wall-clock termination or distributed scheduling. Thread-pool concurrency is an initial local execution mechanism, not the final high-performance-computing architecture.
 
 ## 6. Engineering roadmap
 
@@ -160,9 +160,9 @@ The present experiment runner is synchronous and in-memory. It does not yet prov
 - [ ] Add multi-process transactional coordination and crash-recovery policy.
 - [ ] Introduce checksummed binary sidecars for large arrays rather than bloating JSON reports.
 
-**Current status:** the typed record/validation layer, Superatom radial extraction, QALC Core validation extraction, periodic-chain final-state extraction, hash-verified periodic-chain Hamiltonian reconstruction and residual-checked ordinary Hermitian diagonalization are implemented on the integration branch. Experiment ingestion stores the periodic-chain wavefunction, Hamiltonian, spectrum and eigenpairs alongside its validation record. Other QALC Core geometries remain explicitly unsupported for basis-dependent extraction. The content-addressed store, experiment ingestion and local project workspace remain local-first. Cross-engine exchange/dataflow, generalized eigenproblems with overlap matrices, scalable binary storage and multi-process coordination are not implemented.
+**Current status:** the typed record/validation layer, Superatom radial extraction, QALC Core validation and periodic-chain state/Hamiltonian extraction, residual-checked ordinary Hermitian diagonalization, and Furqan scalar PDE diagnostics extraction are implemented. Experiment ingestion stores supported QALC Core, Furqan and Superatom artifacts with source fingerprints. Other QALC Core geometries remain explicitly unsupported for basis-dependent extraction. The content-addressed store, experiment ingestion and local project workspace remain local-first and use cooperative local interprocess file locks. Cross-engine exchange/dataflow, generalized eigenproblems with overlap matrices, scalable binary storage and distributed transactions are not implemented.
 
-The complete 15-job validation matrix passed in [Actions run 50750205856](https://github.com/AgentZarif/QALC/actions/runs/50750205856). The multi-engine/artifact/project/DAG suite passed 171 tests (1 optional skip), and the installed wheel executed both periodic-chain extraction/diagonalization and the dependent DAG workflow. Packaging verified 377 source-distribution entries and 64 wheel entries; all supported Python versions, minimum dependencies, Windows/macOS portability and configured external-provider checks passed.
+**Historical validation snapshot:** earlier development heads passed a complete CI matrix; that evidence does not certify the current branch head. Current release sign-off must use one immutable head SHA with all required jobs complete, plus a current numerical and release audit.
 
 **Gate:** every supported artifact round-trips with metadata intact; unsupported conversions fail loudly.
 
@@ -188,7 +188,7 @@ The complete 15-job validation matrix passed in [Actions run 50750205856](https:
 - [ ] Support resumable execution, checkpointing and content-addressed task caching.
 - [ ] Make large-array sidecars and resource-aware scheduling available to graph nodes.
 
-**Current status:** the first dependency-aware task DAG is implemented and validated in [full CI run 50750205856](https://github.com/AgentZarif/QALC/actions/runs/50750205856). Its dedicated suite passed 171 tests (1 optional skip); the installed wheel ran the producer-to-analysis DAG and verified the typed Hamiltonian reference. The scheduler runs independent ready nodes concurrently, checks dependency cycles before execution, preserves manifest order in reports, and skips downstream work after dependency failure. Artifact-extraction skips/errors affect the overall result status.
+**Current status:** the first dependency-aware task DAG is implemented with dedicated schema, scheduler and project-lineage tests. It schedules independent ready nodes within bounded worker limits, while Furqan tasks wait on the shared process-wide slot. It checks dependency cycles before execution, preserves manifest order, skips downstream work after dependency failure, and includes artifact-extraction errors/skips in overall result status. Historical CI run IDs are not release evidence for the current head.
 
 The current DAG supports one analysis operation and ordinary Hermitian Hamiltonians in explicitly orthonormal bases only. Generalized eigenproblems, arbitrary engine-to-engine converters, chained analysis nodes, checkpoint/resume and distributed scheduling remain future work.
 
@@ -208,7 +208,7 @@ The current DAG supports one analysis operation and ordinary Hermitian Hamiltoni
 - [ ] Audit attribution, licenses, citations, supported platforms and failure messages.
 - [ ] Freeze schemas and migration policies for the 3.0 line.
 
-**Current status:** the original experiment-only project workspace passed its full end-to-end and packaging checks in [CI run 50725490660](https://github.com/AgentZarif/QALC/actions/runs/50725490660). Workflow-result persistence, workflow-lineage verification, CLI commands and the backward-compatible manifest extension are now implemented with dedicated tests and installed-wheel smoke coverage; this extension is awaiting its own full CI run. The workspace remains single-writer across processes, not a team collaboration or hosted platform.
+**Current status:** the original experiment-only project workspace passed its full end-to-end and packaging checks in [CI run 50725490660](https://github.com/AgentZarif/QALC/actions/runs/50725490660). Workflow-result persistence, workflow-lineage verification, CLI commands and the backward-compatible manifest extension are now implemented with dedicated tests and installed-wheel smoke coverage; this extension is awaiting its own full CI run. The workspace uses cooperative advisory local interprocess file locks; it is not a distributed transaction, team-collaboration service or hosted platform.
 
 **Gate:** the release candidate passes all automated tests, packaging checks, external reference tests, representative experiment reproductions and an explicit scientific-scope review.
 
