@@ -13,8 +13,9 @@ from fastapi.testclient import TestClient
 from main_api import app
 from qalc_engines import (
     EngineError, get_engine_info, list_engines, run_engine,
-    run_engine_in_workflow, run_experiment, run_research_workflow,
+    run_experiment, run_research_workflow,
 )
+from qalc_engines.runner import run_engine_in_workflow
 from qalc_engines.furqan_adapter import validate_furqan_configuration
 
 
