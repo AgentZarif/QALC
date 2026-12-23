@@ -298,7 +298,7 @@ class ResearchWorkflowExecutionTests(unittest.TestCase):
             },
         }
         with mock.patch(
-            "qalc_engines.research_workflow.run_engine",
+            "qalc_engines.research_workflow.run_engine_in_workflow",
             return_value=halted,
         ) as engine:
             report = run_research_workflow(request)
