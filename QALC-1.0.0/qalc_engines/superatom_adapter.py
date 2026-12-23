@@ -365,6 +365,20 @@ def validate_superatom_workload(config: Mapping[str, Any]) -> dict[str, Any]:
             "Superatom study exceeds QALC's maximum of "
             f"{SUPERATOM_RESOURCE_POLICY['max_calculations']} calculations."
         )
+    if isinstance(calculations_hint, list):
+        for index, calculation in enumerate(calculations_hint):
+            if not isinstance(calculation, Mapping):
+                continue
+            parameters_hint = calculation.get("parameters")
+            if not isinstance(parameters_hint, Mapping):
+                continue
+            for parameter_name in _INTEGER_ARRAY_PARAMETERS:
+                value_hint = parameters_hint.get(parameter_name)
+                if isinstance(value_hint, (list, tuple)) and len(value_hint) > 4:
+                    raise EngineError(
+                        f"Superatom calculations[{index}].parameters.{parameter_name} "
+                        "exceeds the four-item work-policy cap."
+                    )
     _assert_strict_json_shape(config)
     _validate_superatom_config_shape(config)
     model = config["model"]
