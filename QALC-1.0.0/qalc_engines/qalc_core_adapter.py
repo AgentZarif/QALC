@@ -87,6 +87,10 @@ def run_qalc_core(config: Mapping[str, Any]) -> dict[str, Any]:
         report = simulate(request)
     except (HTTPException, ValidationError, TypeError, ValueError, OverflowError) as exc:
         raise EngineError(f"QALC Core simulation failed: {exc}") from exc
+    except Exception as exc:
+        raise EngineError(
+            f"QALC Core simulation failed with {type(exc).__name__}."
+        ) from exc
 
     result = {
         "schema": QALC_ENGINE_RESULT_SCHEMA,
