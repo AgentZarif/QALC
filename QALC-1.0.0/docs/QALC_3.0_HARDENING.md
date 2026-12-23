@@ -43,6 +43,8 @@ The toolkit retains its own domain checks and scientific warnings. An allowed ca
 - Generalized Hamiltonian solves audit Hermiticity and overlap positivity before solving. Large overlap-matrix positivity is identified as a numerical sparse estimate, not a proof.
 - Dense overlap validation rejects non-finite rescaled eigenvalue results.
 - Eigensolver selectors are type-checked before membership tests.
+- Hermiticity and generalized-eigenpair residuals use scale-normalized calculations; uniform energy/overlap rescaling does not silently relax the relative Hermiticity test.
+- The QALC Core engine adapter rejects bool/string numeric coercion and contains unexpected native exceptions without returning raw internal exception text.
 - Scientific validation artifacts must have aggregate status consistent with their individual checks: a failed check means failed; indeterminate or not-run checks prevent an overall passed status.
 - Artifact input is checked for strict JSON-compatible values, including string-only object keys.
 
