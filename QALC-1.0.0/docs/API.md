@@ -113,6 +113,14 @@ curl -X POST http://127.0.0.1:8000/engines/superatom-ti/run \
   --data-binary @examples/superatom_ti_study.json
 ```
 
+Example Furqan PDE request:
+
+```bash
+curl -X POST http://127.0.0.1:8000/engines/furqan/run \
+  -H "Content-Type: application/json" \
+  --data-binary @examples/furqan_navier_stokes.json
+```
+
 The outer envelope is common, but the native result schemas remain engine-specific: `qalc-core.simulation-result` and `superatom.run-results`. A Superatom execution requires the optional `qalc[superatom]` dependencies. The API performs no automatic unit conversion and preserves the native report. Invalid engine IDs return HTTP 404; invalid configurations or unavailable optional dependencies return HTTP 422 with a structured reason.
 
 This interface is synchronous and intended for loopback research use. Long-running scans occupy the request worker; this is not a durable job queue or a production execution service. See [the QALC 3.0 architecture](QALC_3.0_SUPERATOM_INTEGRATION.md) for boundaries and release gates.
