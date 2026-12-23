@@ -28,6 +28,8 @@ monorepo, not a single blended solver.
   into qalc_engines/furqan.
 - Adds a strict QALC adapter with solver-specific input validation, provenance
   hashing, native-report preservation, and resource bounds.
+- Adds a typed `furqan.pde-run-diagnostics` artifact with native scalar summaries
+  and stability diagnostics; it is not a spatial field snapshot or PDE certificate.
 - Registers furqan in the Python API, CLI, and experiment runner.
 - Adds three-engine example and regression coverage.
 - Does not copy Furqan's standalone FastAPI app into QALC.
@@ -38,7 +40,7 @@ monorepo, not a single blended solver.
 - Reject unknown configuration fields, non-finite values, booleans in numeric
   fields, invalid grids, invalid parameters, and over-budget workloads.
 - Preserve a native halted report as a failed run; never relabel it successful.
-- Permit one active Furqan simulation per process; reject concurrent Furqan requests rather than queueing them.
+- Permit one active Furqan simulation per process. Direct calls fail fast when the slot is occupied; QALC-managed experiment and research-DAG tasks wait for the same slot, so they serialize against both direct requests and other workflows.
 - Make explicit that plugin residual callbacks are not formal proofs.
 - Keep API deployment local-only by default in documentation. Adapter limits
   are not a sandbox, authentication layer, or wall-clock timeout.
