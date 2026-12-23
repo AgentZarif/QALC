@@ -10,6 +10,7 @@
 - Reject non-loopback binds through the unauthenticated qalc serve development CLI.
 - Strengthen project task-record/provenance validation, artifact JSON validation, validation-report status consistency, and Hamiltonian edge-case handling.
 - Keep QALC 3.0.0 unreleased until all CI, numerical, packaging, security-boundary, and independent-review gates pass.
+- Publish measurable 3.0.0 source, portability, engine-specific numerical, artifact/provenance, deployment, and independent-review exit criteria.
 
 ## 3.0.0 development — unified QALC Core, Furqan, and Superatom engines (unreleased)
 
