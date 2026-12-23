@@ -424,6 +424,17 @@ class QALCCoreAdapterValidationTests(unittest.TestCase):
                 with self.assertRaisesRegex(EngineError, message):
                     run_engine("qalc-core", request)
 
+    def test_unexpected_native_exception_is_contained_without_leaking_details(self) -> None:
+        from qalc_engines import run_engine
+
+        with mock.patch(
+            "main_api.simulate",
+            side_effect=RuntimeError("internal native implementation detail"),
+        ):
+            with self.assertRaisesRegex(EngineError, "RuntimeError") as caught:
+                run_engine("qalc-core", {"model": "periodic_chain"})
+        self.assertNotIn("internal native implementation detail", str(caught.exception))
+
     def test_python_only_mapping_shapes_are_rejected_before_pydantic(self) -> None:
         from qalc_engines import run_engine
 
