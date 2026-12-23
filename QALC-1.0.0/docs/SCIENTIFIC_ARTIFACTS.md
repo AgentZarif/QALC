@@ -43,6 +43,29 @@ This first extractor is intentionally narrow. It rejects a QALC Core result, uns
 
 The formal JSON Schema is `docs/schemas/qalc-scientific-artifact-v1.schema.json`. The Python validator adds semantic checks (for example matrix shape, Hermiticity when declared, grid monotonicity and radial-state dimensions) that are not all expressible in the portable schema.
 
+## Explicit native extraction: Furqan PDE run diagnostics
+
+A Furqan engine result can be converted into a typed `furqan.pde-run-diagnostics` artifact:
+
+```python
+from qalc_engines import extract_furqan_pde_run_diagnostics, run_engine
+
+engine_result = run_engine("furqan", {
+    "solver_name": "reaction_diffusion",
+    "params": {"nx": 16, "ny": 16},
+    "total_time": 0.001,
+    "target_dt": 0.0001,
+    "max_steps": 100,
+})
+artifact = extract_furqan_pde_run_diagnostics(engine_result)
+```
+
+The artifact stores the native solver name, execution state, final time and step count, per-field scalar maximum/minimum summaries, verifier report, residual-history bounds, optional analytic error, and up to the last 50 native stability-log entries. It verifies the configuration fingerprint and hashes the complete engine-result envelope.
+
+**This is a diagnostics summary, not a spatial field snapshot.** Furqan's native report currently returns scalar field summaries rather than full final field arrays; the extractor does not reconstruct or fabricate arrays. The full native report remains unchanged and available in the original engine result. Time and velocity units are explicitly marked as native user-defined units because the engine does not impose an SI unit system. Its residual callbacks are plugin-supplied and are not represented as formal proof or automatic certification.
+
+The artifact is included automatically when a successful Furqan task is ingested from a `qalc.experiment-run-result`, and in successful Furqan engine nodes of the dependency-aware research workflow. A halted native run remains a failed task and is not ingested as a successful diagnostic artifact; its original engine envelope and halt reason remain preserved in the task result.
+
 ## Version 1 artifact types
 
 | Type | Payload contract | Scientific context required |
@@ -54,6 +77,7 @@ The formal JSON Schema is `docs/schemas/qalc-scientific-artifact-v1.schema.json`
 | `qalc.wavefunction-state` | Complex amplitudes, time, norm, energy expectation and variance | energy/time/amplitude units; explicit basis dimension and ordering; normalization convention |
 | `superatom.radial-eigensystem` | Radial grid, energies, and component-a/component-b radial state arrays | Energy and length units; radial basis ordering; normalization convention; boundary-condition metadata |
 | `qalc.validation-report` | Explicit overall status and named checks | Optional validation scope and method metadata |
+| `furqan.pde-run-diagnostics` | Native scalar field summaries, execution state, verifier report, residual bounds and stability log | Native user-defined time/velocity units; periodic-domain and solver-parameter conventions; explicit non-certification scope |
 
 All records include an artifact ID, producer, timestamp and provenance. Provenance must identify a source configuration, source result, or one or more parent artifacts.
 
