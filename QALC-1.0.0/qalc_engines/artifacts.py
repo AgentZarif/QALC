@@ -25,6 +25,7 @@ ARTIFACT_TYPES = (
     "qalc.wavefunction-state",
     "superatom.radial-eigensystem",
     "qalc.validation-report",
+    "furqan.pde-run-diagnostics",
 )
 
 _ARTIFACT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,95}$")
@@ -408,6 +409,176 @@ def _validate_validation_report(payload: dict[str, Any]) -> None:
         )
 
 
+def _validate_furqan_pde_run_diagnostics(
+    context: dict[str, Any],
+    payload: dict[str, Any],
+) -> None:
+    """Validate a scalar diagnostic summary without implying a full PDE field snapshot."""
+    allowed = {
+        "solver_name", "execution_status", "completed", "halted_reason",
+        "final_time", "n_steps", "final_state_summary",
+        "final_state_min_summary", "verification",
+        "verification_history_min_residual",
+        "verification_history_max_residual", "analytic_error", "stability_log",
+    }
+    _only_keys(payload, allowed, allowed, "Furqan diagnostic payload")
+    _unit(context, "time", "furqan.pde-run-diagnostics")
+    _unit(context, "velocity", "furqan.pde-run-diagnostics")
+
+    solver_name = _text(payload.get("solver_name"), "payload.solver_name")
+    if solver_name not in {"navier_stokes", "reaction_diffusion"}:
+        raise ArtifactValidationError("payload.solver_name is not a supported Furqan solver")
+    execution_status = payload.get("execution_status")
+    completed = payload.get("completed")
+    if not isinstance(completed, bool):
+        raise ArtifactValidationError("payload.completed must be a boolean")
+    halted_reason = payload.get("halted_reason")
+    if completed:
+        if execution_status != "succeeded" or halted_reason is not None:
+            raise ArtifactValidationError(
+                "completed Furqan diagnostics must have execution_status='succeeded' and no halt reason"
+            )
+    elif (
+        execution_status != "halted"
+        or not isinstance(halted_reason, str)
+        or not halted_reason.strip()
+    ):
+        raise ArtifactValidationError(
+            "halted Furqan diagnostics must preserve execution_status='halted' and a halt reason"
+        )
+
+    final_time = payload.get("final_time")
+    if final_time is not None:
+        final_time = _number(final_time, "payload.final_time")
+        if final_time < 0:
+            raise ArtifactValidationError("payload.final_time must be non-negative")
+    elif completed:
+        raise ArtifactValidationError("a completed Furqan run must have a finite final_time")
+
+    n_steps = payload.get("n_steps")
+    if isinstance(n_steps, bool) or not isinstance(n_steps, int) or n_steps < 0:
+        raise ArtifactValidationError("payload.n_steps must be a non-negative integer")
+
+    def validate_summary(value: Any, label: str, *, nonnegative: bool) -> set[str]:
+        summary = _object(value, label)
+        if not summary:
+            raise ArtifactValidationError(f"{label} must contain at least one field")
+        for name, item in summary.items():
+            _text(name, f"{label} field name")
+            if item is not None:
+                number = _number(item, f"{label}.{name}")
+                if nonnegative and number < 0:
+                    raise ArtifactValidationError(f"{label}.{name} must be non-negative")
+        return set(summary)
+
+    summary_fields = validate_summary(
+        payload.get("final_state_summary"),
+        "payload.final_state_summary",
+        nonnegative=True,
+    )
+    minimum_fields = validate_summary(
+        payload.get("final_state_min_summary"),
+        "payload.final_state_min_summary",
+        nonnegative=False,
+    )
+    if summary_fields != minimum_fields:
+        raise ArtifactValidationError(
+            "final-state maximum and minimum summaries must contain the same fields"
+        )
+
+    verification = _object(payload.get("verification"), "payload.verification")
+    if verification:
+        is_valid = verification.get("is_valid")
+        if not isinstance(is_valid, bool):
+            raise ArtifactValidationError("payload.verification.is_valid must be a boolean")
+        if "max_residual" in verification:
+            residual = _number(
+                verification["max_residual"], "payload.verification.max_residual"
+            )
+            if residual < 0:
+                raise ArtifactValidationError(
+                    "payload.verification.max_residual must be non-negative"
+                )
+        if "laws_checked" in verification:
+            laws = verification["laws_checked"]
+            if not isinstance(laws, list) or any(
+                not isinstance(law, str) or not law.strip() for law in laws
+            ):
+                raise ArtifactValidationError(
+                    "payload.verification.laws_checked must be an array of non-empty strings"
+                )
+        if completed and not is_valid:
+            raise ArtifactValidationError(
+                "a completed Furqan run must preserve a valid native verification record"
+            )
+    elif completed:
+        raise ArtifactValidationError(
+            "a completed Furqan run must preserve its native verification record"
+        )
+
+    residual_min = _number(
+        payload.get("verification_history_min_residual"),
+        "payload.verification_history_min_residual",
+    )
+    residual_max = _number(
+        payload.get("verification_history_max_residual"),
+        "payload.verification_history_max_residual",
+    )
+    if residual_min < 0 or residual_max < residual_min:
+        raise ArtifactValidationError(
+            "Furqan residual-history bounds must be non-negative and ordered"
+        )
+
+    analytic_error = payload.get("analytic_error")
+    if analytic_error is not None:
+        analytic_error = _object(analytic_error, "payload.analytic_error")
+        for name, item in analytic_error.items():
+            _text(name, "payload.analytic_error field name")
+            if item is not None and _number(item, f"payload.analytic_error.{name}") < 0:
+                raise ArtifactValidationError(
+                    f"payload.analytic_error.{name} must be non-negative"
+                )
+
+    stability_log = payload.get("stability_log")
+    if not isinstance(stability_log, list) or len(stability_log) > 50:
+        raise ArtifactValidationError(
+            "payload.stability_log must be an array containing at most 50 native entries"
+        )
+    previous_time: float | None = None
+    for index, entry_value in enumerate(stability_log):
+        label = f"payload.stability_log[{index}]"
+        entry = _object(entry_value, label)
+        _only_keys(
+            entry,
+            {"time", "dt", "max_velocity", "cfl_limit_dt", "action"},
+            {"time", "dt", "max_velocity", "cfl_limit_dt", "action"},
+            label,
+        )
+        action = entry.get("action")
+        if action not in {"accept", "reduce_dt", "halt"}:
+            raise ArtifactValidationError(f"{label}.action is unsupported")
+        current_time = entry.get("time")
+        if current_time is not None:
+            current_time = _number(current_time, f"{label}.time")
+            if current_time < 0 or (
+                previous_time is not None and current_time < previous_time
+            ):
+                raise ArtifactValidationError(
+                    "Furqan stability-log times must be non-negative and non-decreasing"
+                )
+            previous_time = current_time
+        for field, minimum in (
+            ("dt", 0.0),
+            ("max_velocity", 0.0),
+            ("cfl_limit_dt", 0.0),
+        ):
+            value = entry.get(field)
+            if value is not None and _number(value, f"{label}.{field}") < minimum:
+                raise ArtifactValidationError(
+                    f"{label}.{field} must be non-negative when present"
+                )
+
+
 def validate_artifact(artifact: Mapping[str, Any]) -> dict[str, Any]:
     """Validate and return a strict-JSON copy of one versioned artifact."""
     _assert_json_value(artifact)
@@ -506,6 +677,8 @@ def validate_artifact(artifact: Mapping[str, Any]) -> dict[str, Any]:
         _validate_radial_eigensystem(context, data)
     elif artifact_type == "qalc.validation-report":
         _validate_validation_report(data)
+    elif artifact_type == "furqan.pde-run-diagnostics":
+        _validate_furqan_pde_run_diagnostics(context, data)
 
     # A final strict serialization pass catches non-JSON values in any metadata
     # fields that are intentionally extensible.
@@ -734,6 +907,193 @@ def extract_superatom_radial_eigensystem(
         created_at_utc=timestamp,
     )
 
+
+
+def extract_furqan_pde_run_diagnostics(
+    engine_run_result: Mapping[str, Any],
+    *,
+    artifact_id: str | None = None,
+) -> dict[str, Any]:
+    """Extract scalar PDE run diagnostics from a native Furqan result envelope.
+
+    The record contains summaries and up to the native report's final 50
+    stability-log entries. It is not a spatial field snapshot and does not
+    reconstruct or invent field values. The complete native report remains
+    available in the original engine result.
+    """
+    envelope = _object(engine_run_result, "engine_run_result")
+    _canonical_json(envelope)
+    if (
+        envelope.get("schema") != "qalc.engine-run-result"
+        or envelope.get("schema_version") != 1
+    ):
+        raise ArtifactValidationError(
+            "engine_run_result must use qalc.engine-run-result schema version 1"
+        )
+    engine = _object(envelope.get("engine"), "engine_run_result.engine")
+    if engine.get("id") != "furqan":
+        raise ArtifactValidationError(
+            "Furqan diagnostics extraction requires the furqan engine"
+        )
+    engine_version = _text(engine.get("version"), "engine_run_result.engine.version")
+
+    native = _object(envelope.get("native_result"), "engine_run_result.native_result")
+    if native.get("schema") != "furqan.experiment-report" or native.get("schema_version") != 1:
+        raise ArtifactValidationError(
+            "Furqan diagnostics extraction requires furqan.experiment-report schema version 1"
+        )
+    report = _object(native.get("report"), "engine_run_result.native_result.report")
+    provenance = _object(envelope.get("provenance"), "engine_run_result.provenance")
+    config_hash = provenance.get("configuration_sha256")
+    if not isinstance(config_hash, str) or not _SHA256.fullmatch(config_hash):
+        raise ArtifactValidationError(
+            "Furqan engine result must include its source configuration SHA-256"
+        )
+    input_config = _object(
+        provenance.get("input_configuration"),
+        "engine_run_result.provenance.input_configuration",
+    )
+    calculated_config_hash = hashlib.sha256(
+        _canonical_json(input_config).encode("utf-8")
+    ).hexdigest()
+    if calculated_config_hash != config_hash:
+        raise ArtifactValidationError(
+            "Furqan configuration fingerprint does not match its preserved input"
+        )
+
+    solver_name = input_config.get("solver_name")
+    if solver_name not in {"navier_stokes", "reaction_diffusion"}:
+        raise ArtifactValidationError(
+            "Furqan input configuration does not identify a supported solver"
+        )
+    if report.get("solver_name") != solver_name:
+        raise ArtifactValidationError(
+            "Furqan native report solver does not match its preserved input configuration"
+        )
+    completed = report.get("completed")
+    if not isinstance(completed, bool):
+        raise ArtifactValidationError("Furqan native report.completed must be a boolean")
+    execution_status = envelope.get("execution_status")
+    halted_reason = envelope.get("halted_reason")
+    if completed:
+        if execution_status != "succeeded" or halted_reason is not None:
+            raise ArtifactValidationError(
+                "Furqan envelope execution status conflicts with its completed native report"
+            )
+    elif execution_status != "halted" or (
+        not isinstance(halted_reason, str) or not halted_reason.strip()
+    ):
+        raise ArtifactValidationError(
+            "Furqan envelope must preserve a halt status and reason for incomplete native reports"
+        )
+    if report.get("halted_reason") != halted_reason:
+        raise ArtifactValidationError(
+            "Furqan envelope halt reason does not match the native report"
+        )
+
+    params = _object(input_config.get("params"), "Furqan input configuration.params")
+    nx, ny = params.get("nx"), params.get("ny")
+    if (
+        isinstance(nx, bool) or not isinstance(nx, int)
+        or isinstance(ny, bool) or not isinstance(ny, int)
+        or nx < 1 or ny < 1
+    ):
+        raise ArtifactValidationError(
+            "Furqan input configuration must preserve positive grid dimensions"
+        )
+    domain = {
+        "Lx": _number(params.get("Lx"), "Furqan input configuration.params.Lx"),
+        "Ly": _number(params.get("Ly"), "Furqan input configuration.params.Ly"),
+    }
+    if domain["Lx"] <= 0 or domain["Ly"] <= 0:
+        raise ArtifactValidationError("Furqan domain lengths must be positive")
+
+    required_report_fields = {
+        "final_time", "n_steps", "final_state_summary", "final_state_min_summary",
+        "verification", "verification_history_min_residual",
+        "verification_history_max_residual", "analytic_error", "stability_log",
+    }
+    missing_report_fields = sorted(required_report_fields - set(report))
+    if missing_report_fields:
+        raise ArtifactValidationError(
+            "Furqan native report is missing required diagnostic fields: "
+            + ", ".join(missing_report_fields)
+        )
+    timestamp = _text(
+        provenance.get("executed_at_utc"),
+        "engine_run_result.provenance.executed_at_utc",
+    )
+    source_result_sha256 = hashlib.sha256(
+        _canonical_json(envelope).encode("utf-8")
+    ).hexdigest()
+    if artifact_id is None:
+        suffix = hashlib.sha256(source_result_sha256.encode("utf-8")).hexdigest()[:24]
+        artifact_id = f"furqan-{suffix}-pde-diagnostics"
+
+    physics_parameters = {
+        key: value for key, value in params.items()
+        if key not in {"nx", "ny", "Lx", "Ly"}
+    }
+    return create_artifact(
+        artifact_id=artifact_id,
+        artifact_type="furqan.pde-run-diagnostics",
+        producer={"engine_id": "furqan", "engine_version": engine_version},
+        scientific_context={
+            "units": {
+                "time": "native user-defined model time units; not standardized by QALC",
+                "velocity": "native user-defined model length/time units; not standardized by QALC",
+            },
+            "boundary_conditions": {
+                "spatial": "periodic in x and y",
+            },
+            "conventions": {
+                "solver_name": solver_name,
+                "grid": {"nx": nx, "ny": ny},
+                "domain_lengths": domain,
+                "physics_parameters": physics_parameters,
+                "summary_definition": {
+                    "final_state_summary": "maximum absolute value per native field",
+                    "final_state_min_summary": "minimum value per native field",
+                },
+            },
+            "validation": {
+                "verification_source": "native plugin-supplied residual callbacks",
+                "numerical_results_automatically_certified": False,
+                "note": (
+                    "This artifact contains scalar summaries and stability diagnostics, "
+                    "not spatial field arrays or a proof of PDE correctness."
+                ),
+            },
+        },
+        payload={
+            "solver_name": solver_name,
+            "execution_status": execution_status,
+            "completed": completed,
+            "halted_reason": halted_reason,
+            "final_time": report.get("final_time"),
+            "n_steps": report.get("n_steps"),
+            "final_state_summary": report.get("final_state_summary"),
+            "final_state_min_summary": report.get("final_state_min_summary"),
+            "verification": report.get("verification"),
+            "verification_history_min_residual": report.get(
+                "verification_history_min_residual"
+            ),
+            "verification_history_max_residual": report.get(
+                "verification_history_max_residual"
+            ),
+            "analytic_error": report.get("analytic_error"),
+            "stability_log": report.get("stability_log"),
+        },
+        provenance={
+            "source_config_sha256": config_hash,
+            "source_result_sha256": source_result_sha256,
+            "notes": (
+                "Derived from the native Furqan report. This typed record preserves "
+                "scalar diagnostics only; the complete native report remains authoritative."
+            ),
+        },
+        created_at_utc=timestamp,
+    )
 
 
 def extract_qalc_core_validation_report(
