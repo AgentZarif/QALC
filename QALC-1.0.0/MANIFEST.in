@@ -91,7 +91,7 @@ include qalc_engines/qalc_core_adapter.py
 # Multi-engine experiment orchestration and runnable joint-engine example
 include qalc_engines/workflow.py qalc_engines/result_status.py examples/multi_engine_experiment.json
 
-include docs/QALC_3.0_RESEARCH_PLATFORM_ROADMAP.md docs/QALC_3.0_HARDENING.md
+include docs/QALC_3.0_RESEARCH_PLATFORM_ROADMAP.md docs/QALC_3.0_HARDENING.md docs/QALC_3.0_RELEASE_GATES.md
 
 recursive-include docs/schemas *.json
 
