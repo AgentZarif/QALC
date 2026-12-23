@@ -248,7 +248,7 @@ class SuperatomResourcePolicyTests(unittest.TestCase):
                 "strategy": ["adaptive"],
             },
         }
-        with self.assertRaisesRegex(EngineError, "strategy is unsupported"):
+        with self.assertRaisesRegex(EngineError, "strategy must be one of"):
             validate_superatom_workload(request)
 
     def test_malformed_calculation_shape_fails_before_runtime_dependency_check(self) -> None:
