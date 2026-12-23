@@ -22,7 +22,7 @@ import time
 from typing import Any
 
 from .registry import EngineError, canonical_engine_id
-from .runner import run_engine
+from .runner import run_engine_in_workflow
 from .result_status import native_execution_halt_message
 
 EXPERIMENT_SCHEMA = "qalc.experiment"
@@ -251,7 +251,7 @@ def run_experiment(request: Mapping[str, Any]) -> dict[str, Any]:
         task_config_json = _canonical_json(task["config"])
         task_config_sha256 = hashlib.sha256(task_config_json.encode("utf-8")).hexdigest()
         try:
-            native_envelope = run_engine(task["engine"], task["config"])
+            native_envelope = run_engine_in_workflow(task["engine"], task["config"])
             result_json = _canonical_json(native_envelope)
             engine_info = native_envelope.get("engine", {})
             engine_version = engine_info.get("version") if isinstance(engine_info, Mapping) else None
