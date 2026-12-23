@@ -26,6 +26,7 @@ from .artifacts import (
     extract_qalc_core_validation_report,
     extract_qalc_core_wavefunction_state,
     extract_superatom_radial_eigensystem,
+    extract_furqan_pde_run_diagnostics,
 )
 from .registry import EngineError, canonical_engine_id
 from .runner import run_engine_in_workflow
@@ -300,6 +301,14 @@ def _engine_artifacts(envelope: dict[str, Any]) -> tuple[list[dict[str, Any]], l
                 artifacts.append(extractor(envelope))
             except Exception as exc:
                 errors.append({"stage": extractor.__name__, "message": str(exc)[:2000]})
+    elif engine == "furqan":
+        try:
+            artifacts.append(extract_furqan_pde_run_diagnostics(envelope))
+        except Exception as exc:
+            errors.append({
+                "stage": "furqan_diagnostics_extraction",
+                "message": str(exc)[:2000],
+            })
     elif engine == "superatom-ti":
         native = _object(envelope.get("native_result"), "Superatom native result")
         report = _object(native.get("report"), "Superatom native report")
