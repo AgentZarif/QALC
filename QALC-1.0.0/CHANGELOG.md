@@ -4,6 +4,7 @@
 
 - Unify native execution-state interpretation across multi-engine experiments and dependency-aware DAG workflows; halted native reports remain failed and are preserved with result hashes.
 - Add strict Superatom study admission controls for calculation count, scan grids, finite-difference work, stability/contour sweeps, angular momentum, and aggregate estimated work.
+- Serialize Furqan tasks under one shared in-process workflow lock so concurrent tasks in experiment and research-DAG runs do not fail spuriously against the engine's single-run guard.
 - Enforce Superatom optional-dependency upper bounds as well as minimum versions.
 - Add cooperative cross-process locking for project workspace writers and artifact-store writers/verification; add process-level concurrency regression tests.
 - Reject non-loopback binds through the unauthenticated qalc serve development CLI.
