@@ -235,7 +235,9 @@
             "qalc.spectrum",
             "qalc.observable-series",
             "superatom.radial-eigensystem",
-            "qalc.validation-report"
+            "qalc.validation-report",
+            "qalc.wavefunction-state",
+            "furqan.pde-run-diagnostics"
           ]
         },
         "sha256": {
