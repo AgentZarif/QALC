@@ -78,3 +78,44 @@ include test_integrations.py test_bundle.py test_kwant_live.py test_pythtb_live.
 
 # QALC 2.0.0 release notes and audit
 include RELEASE_2.0.0.md docs/RELEASE_AUDIT_2.0.0.md docs/ROADMAP_2.0.md
+
+# QALC 3.0 multi-engine integration: maintained Superatom TI toolkit only
+include qalc_engines/__init__.py qalc_engines/registry.py qalc_engines/runner.py qalc_engines/superatom_adapter.py
+include qalc_engines/superatom_ti/__init__.py qalc_engines/superatom_ti/_exact.py qalc_engines/superatom_ti/api.py qalc_engines/superatom_ti/workflow.py
+include qalc_engines/superatom_ti/UPSTREAM.md qalc_engines/superatom_ti/LICENSE
+include test_superatom_toolkit.py test_superatom_integration.py
+
+include examples/superatom_ti_study.json docs/QALC_3.0_SUPERATOM_INTEGRATION.md
+include qalc_engines/qalc_core_adapter.py
+
+# Multi-engine experiment orchestration and runnable joint-engine example
+include qalc_engines/workflow.py qalc_engines/result_status.py examples/multi_engine_experiment.json
+
+include docs/QALC_3.0_RESEARCH_PLATFORM_ROADMAP.md docs/QALC_3.0_HARDENING.md docs/QALC_3.0_RELEASE_GATES.md
+
+recursive-include docs/schemas *.json
+
+# QALC 3.0 typed scientific artifact contracts
+include qalc_engines/artifacts.py test_scientific_artifacts.py docs/SCIENTIFIC_ARTIFACTS.md
+include docs/schemas/qalc-scientific-artifact-v1.schema.json
+
+# QALC 3.0 content-addressed scientific artifact store
+include qalc_engines/artifact_store.py test_artifact_store.py
+include docs/schemas/qalc-artifact-store-v1.schema.json
+
+# QALC 3.0 experiment-to-store ingestion
+include qalc_engines/ingestion.py test_experiment_ingestion.py
+include docs/schemas/qalc-experiment-artifact-ingestion-v1.schema.json
+
+# QALC 3.0 portable research-project workspace and acceptance tests
+include qalc_engines/project.py qalc_engines/locking.py test_project_workspace.py docs/schemas/qalc-research-project-v1.schema.json
+
+# QALC 3.0 dependency-aware typed-artifact research workflow DAG
+include qalc_engines/research_workflow.py test_research_workflow.py examples/periodic_chain_dag_workflow.json
+include docs/schemas/qalc-workflow-v1.schema.json docs/schemas/qalc-workflow-run-result-v1.schema.json
+
+# QALC 3.0 unified first-party engines and focused integration coverage
+recursive-include qalc_engines/furqan *.py *.md LICENSE
+include qalc_engines/furqan_adapter.py test_furqan_integration.py test_furqan_numerics.py
+include docs/FURQAN_ENGINE.md docs/QALC_3.0_FURQAN_INTEGRATION.md
+include examples/furqan_navier_stokes.json examples/furqan_gray_scott.json

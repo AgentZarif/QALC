@@ -37,6 +37,30 @@ class HamiltonianCompositionTests(unittest.TestCase):
         np.testing.assert_allclose(model.assemble().toarray(), [[0, 3], [3, 0]])
         np.testing.assert_allclose(base.matrix.toarray(), [[0, 1], [1, 0]])
 
+    def test_relative_hermiticity_residual_is_invariant_under_uniform_scaling(self) -> None:
+        matrix = np.array(
+            [[1.0, 2.0 + 3.0e-4j], [2.0, 4.0]],
+            dtype=np.complex128,
+        )
+        residuals = []
+        reports = []
+        for scale in (1.0e-120, 1.0, 1.0e120):
+            report = Hamiltonian.from_matrix(scale * matrix).validate(
+                tolerance=1.0e-5,
+                require_hermitian=True,
+            )
+            reports.append(report)
+            residuals.append(report.hermiticity_residual)
+
+        np.testing.assert_allclose(residuals, [residuals[1]] * 3, rtol=1e-12, atol=1e-15)
+        self.assertTrue(all(not report.valid for report in reports))
+        self.assertTrue(all(any("not Hermitian" in error for error in report.errors) for report in reports))
+
+    def test_zero_hamiltonian_has_zero_relative_hermiticity_residual(self) -> None:
+        report = Hamiltonian(2).validate()
+        self.assertTrue(report.valid)
+        self.assertEqual(report.hermiticity_residual, 0.0)
+
     def test_nonhermitian_model_is_representable_but_rejected_by_hermitian_audit(self) -> None:
         model = Hamiltonian.from_matrix([[0, 1], [0, 0]], name="directed coupling")
         report = model.validate()
@@ -168,6 +192,31 @@ class EigenResultContractTests(unittest.TestCase):
             EigenResult([1.0], [[1.0]], [0.0], 0.0, "dense_eigh", 1)
 
 
+class RelativeEigenpairResidualTests(unittest.TestCase):
+    def test_residual_is_invariant_under_uniform_hamiltonian_metric_rescaling(self) -> None:
+        from qalc_hamiltonian import _relative_generalized_residual
+
+        expected = abs(1.0 - 0.9) / (1.0 + 0.9)
+        for scale in (1.0e-120, 1.0, 1.0e120):
+            with self.subTest(scale=scale):
+                residual = _relative_generalized_residual(
+                    np.asarray([scale, 0.0], dtype=np.complex128),
+                    0.9,
+                    np.asarray([scale, 0.0], dtype=np.complex128),
+                )
+                self.assertAlmostEqual(residual, expected, places=14)
+
+    def test_zero_residual_vectors_return_zero_without_division_by_zero(self) -> None:
+        from qalc_hamiltonian import _relative_generalized_residual
+
+        residual = _relative_generalized_residual(
+            np.zeros(3, dtype=np.complex128),
+            0.0,
+            np.zeros(3, dtype=np.complex128),
+        )
+        self.assertEqual(residual, 0.0)
+
+
 class GeneralizedEigenproblemTests(unittest.TestCase):
     def test_generalized_dense_eigenpairs_solve_hc_equals_esc(self) -> None:
         h = np.diag([2.0, 8.0, 15.0])
@@ -263,6 +312,14 @@ class GeneralizedEigenproblemTests(unittest.TestCase):
         )
         self.assertFalse(indefinite.validate().valid)
 
+    def test_dense_overlap_validation_rejects_nonfinite_rescaled_minimum(self) -> None:
+        scale = np.finfo(np.float64).max
+        overlap = np.asarray([[-scale, -scale], [-scale, -scale]], dtype=np.float64)
+        model = Hamiltonian.from_matrix(np.eye(2), overlap=overlap)
+        audit = model.validate()
+        self.assertFalse(audit.valid)
+        self.assertTrue(any("non-finite minimum eigenvalue" in error for error in audit.errors))
+
     def test_sparse_overlap_positive_definiteness_threshold_is_scale_relative(self) -> None:
         scale = 1.0e-14
         overlap = scale * sparse.identity(257, format="csr")
@@ -327,6 +384,8 @@ class GeneralizedEigenproblemTests(unittest.TestCase):
             model.eigenpairs(k=0)
         with self.assertRaises(ValueError):
             model.eigenpairs(k=1, which="XX")  # type: ignore[arg-type]
+        with self.assertRaisesRegex(ValueError, "which must be one of"):
+            model.eigenpairs(k=1, which=["SA"])  # type: ignore[arg-type]
         with self.assertRaises(ValueError):
             model.eigenpairs(k=1, tolerance=0.0)
         for boolean_tolerance in (True, False):

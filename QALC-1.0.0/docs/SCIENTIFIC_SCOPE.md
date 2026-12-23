@@ -2,7 +2,7 @@
 
 ## What this software is
 
-QALC 0.8.2 is a finite-system model-Hamiltonian and computational-topology research prototype. It combines numerical routines and benchmark tests in a single codebase. Version 0.8.1 added finite simple-graph geometries and graph tight-binding construction; version 0.8.2 adds explicit site/internal basis ordering, spin/orbital states, and block graph Hamiltonians, alongside the 0.8.0 matrix-level Hamiltonian interface. Its output is only as physically meaningful as the Hamiltonian, geometry, boundary conditions, units, and invariant supplied to it.
+This document covers the QALC Core engine in the QALC 2.x package line and the QALC 3 unified-engine development branch. QALC Core is a finite-system model-Hamiltonian and computational-topology research prototype with numerical routines and benchmark tests. It does not describe the separate Furqan PDE engine or Superatom TI continuum solver. Version 0.8.1 added finite simple-graph geometries and graph tight-binding construction; version 0.8.2 adds explicit site/internal basis ordering, spin/orbital states, and block graph Hamiltonians, alongside the 0.8.0 matrix-level Hamiltonian interface. Its output is only as physically meaningful as the Hamiltonian, geometry, boundary conditions, units, and invariant supplied to it.
 
 ## What it is not
 

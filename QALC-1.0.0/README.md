@@ -10,15 +10,117 @@ QALC is a modular computational-physics prototype for finite quantum Hamiltonian
 
 ## Release status
 
-QALC **1.0.0** is the first stable versioned release of this research prototype. The release audit records the mathematical scope, independent numerical reproduction, statistical caveats, software validation, and literature/novelty boundaries in [the release audit](docs/RELEASE_AUDIT_1.0.0.md). The Stage 20 technical note is in [`paper/`](paper/stage20_kitaev_anderson_reproducibility_note.md), and an independent audit script is in [`audit/`](audit/independent_stage20_audit.py).
+QALC **1.0.0** was the first stable versioned release of this research prototype; it is not the current package version. The current package metadata is 2.0.0 on the release-candidate line. The 1.0.0 release audit records its mathematical scope, independent numerical reproduction, statistical caveats, software validation, and literature/novelty boundaries in [the historical release audit](docs/RELEASE_AUDIT_1.0.0.md). The Stage 20 technical note is in [`paper/`](paper/stage20_kitaev_anderson_reproducibility_note.md), and an independent audit script is in [`audit/`](audit/independent_stage20_audit.py).
 
 The Kitaev–Anderson transfer-matrix mapping and generic weak-disorder Born coefficient are established prior results. QALC makes no claim to have discovered them.
 
-![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue) ![Version](https://img.shields.io/badge/version-1.0.0-brightgreen) ![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
+![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue) ![Version](https://img.shields.io/badge/version-2.0.0--rc-blue) ![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
 
 ## Interoperability status
 
-The 2.0 interoperability work is under active development on `main`; the released package version remains **1.0.0**. The current workflow includes dense/sparse/Matrix Market H/S import/export, and `qalc evaluate` for stored matrices plus reconstructed numeric Wannier90/PythTB periodic models. It does not turn QALC into a DFT or self-consistent ab-initio package. See the [2.0 roadmap](docs/ROADMAP_2.0.md), [release audit](docs/RELEASE_AUDIT_2.0.0.md), and [CLI guide](docs/CLI.md) for evidence and limitations.
+QALC 2.0.0 remains a release candidate focused on external-model interoperability; it is not a self-consistent DFT or Hartree–Fock package. The `qalc-3.0.0/unified-engines` branch develops QALC 3.0 as a single monorepo and distribution containing QALC Core, Furqan, and Superatom TI as separate first-party engines. This 3.0.0 work is experimental and is not part of the 2.0.0 release candidate.
+
+## QALC 3.0 multi-engine preview
+
+QALC 3.0 development introduces a first-party engine registry. The original finite/model-Hamiltonian workflows remain available as QALC Core; Furqan supplies periodic Navier–Stokes and Gray–Scott solvers through the `furqan` engine; the maintained Superatom continuum spherical hard-wall TI solver remains a separate `superatom-ti` engine. QALC orchestrates these models but does not combine their physics.
+
+On the integration branch, install the optional solver dependencies and discover the engines:
+
+```bash
+python -m pip install -e ".[superatom]"
+qalc engines --json
+qalc engine info furqan --json
+qalc engine info superatom-ti --json
+```
+
+Run either engine through the same command surface. QALC Core accepts the existing `POST /simulate` request shape:
+
+```bash
+qalc engine run qalc-core --config examples/periodic_chain_request.json --output results/core-study.json
+qalc engine run furqan --config examples/furqan_navier_stokes.json --output results/furqan-ns.json
+qalc engine run superatom-ti --config examples/superatom_ti_study.json --output results/superatom-study.json
+```
+
+All three engines produce the same versioned QALC result envelope while preserving their distinct native result schemas. The Furqan adapter records a normalized configuration fingerprint and preserves the native PDE report; the Superatom report retains its configuration fingerprint, units, radial basis ordering, discretization metadata and numerical warnings. The existing `.qalc` format remains for Hamiltonian/overlap model bundles; Superatom run reports are not misrepresented as generic QALC Hamiltonians. No automatic unit conversion is performed.
+
+The same registry and dispatch are exposed by QALC’s local API as `GET /engines`, `GET /engines/{id}`, and `POST /engines/{id}/run`. Experiment manifests and result contracts are versioned in [`docs/schemas/`](docs/schemas/). The vendored implementation is pinned to [Superatom upstream commit 932e743](https://github.com/AgentZarif/superatom-paper-research/commit/932e7433a593336c39f877d2f19c5cc9b5536728) and keeps its own MIT notice. Its standalone repository and `superatom-ti` / `spherical-ti` commands remain separate and usable. The historical spherical-jellium/SOC archive is not included in the maintained engine.
+
+Run QALC Core, Furqan, and Superatom within one experiment using `qalc experiment run --config examples/multi_engine_experiment.json --output results/joint-study.json`. The manifest uses bounded concurrency and preserves each native report. Furqan tasks wait on the shared process-wide execution slot; other engines remain concurrently schedulable. It does not claim physical coupling between unlike models. Furqan's native report remains preserved; successful runs can also be ingested as a typed `furqan.pde-run-diagnostics` summary artifact. This artifact contains scalar summaries and stability diagnostics, not spatial field arrays or certified PDE solutions. See the [QALC 3.0 product vision and technical roadmap](docs/QALC_3.0_RESEARCH_PLATFORM_ROADMAP.md), [Furqan integration and safety record](docs/QALC_3.0_FURQAN_INTEGRATION.md), [Furqan engine guide](docs/FURQAN_ENGINE.md), and [Superatom integration contract](docs/QALC_3.0_SUPERATOM_INTEGRATION.md). This is a development preview, not a 3.0.0 release. The measurable exit criteria are documented in [QALC 3.0.0 release gates](docs/QALC_3.0_RELEASE_GATES.md).
+
+### Typed scientific artifacts (3.0-C development)
+
+The integration branch also introduces a first typed-artifact API:
+
+```python
+import hashlib
+import json
+from qalc_engines import create_artifact, artifact_sha256
+
+source_config = {"example": "replace with the actual run configuration"}
+source_digest = hashlib.sha256(
+    json.dumps(source_config, sort_keys=True, separators=(",", ":")).encode("utf-8")
+).hexdigest()
+
+artifact = create_artifact(
+    artifact_id="spectrum-check-01",
+    artifact_type="qalc.spectrum",
+    producer={"engine_id": "qalc-core", "engine_version": "2.0.0"},
+    scientific_context={"units": {"energy": "eV"}},
+    payload={"energy_values": [-0.2, 0.0, 0.2]},
+    provenance={"source_config_sha256": source_digest},
+)
+print(artifact_sha256(artifact))
+```
+
+The v1 registry covers matrices, discrete eigensystems, spectra, observable series, QALC Core wavefunction states, Superatom radial eigensystems, Furqan PDE run diagnostics and validation reports. Inspect a saved artifact with `qalc artifact validate --input artifact.json`; automation can use `POST /artifacts/validate`. Explicit extractors cover all three engines: `extract_furqan_pde_run_diagnostics(...)` preserves scalar PDE summaries and native stability diagnostics (not spatial fields or certification); `extract_superatom_radial_eigensystem(...)` preserves Superatom radial states; and `extract_qalc_core_validation_report(...)` records QALC Core propagation, sentinel non-halt and symbolic-law checks without claiming physical validation. Additional periodic-chain QALC Core operations copy the final wavefunction, reconstruct the Hamiltonian from the input whose SHA-256 is verified, and use `diagonalize_hermitian_hamiltonian_artifact(...)` to emit a spectrum and eigensystem with numerical residuals. These operations reject overlap/generalized eigenproblems and do not yet support the Mackay-cluster or projected-surface basis maps. The QALC Core and Superatom extractors have CLI/API entry points; the Furqan diagnostics artifact is emitted by experiment ingestion and research-DAG extraction. These contracts are documented in [the artifact contract](docs/SCIENTIFIC_ARTIFACTS.md) and its [machine-readable JSON Schema](docs/schemas/qalc-scientific-artifact-v1.schema.json). The branch also adds a local content-addressed store: `qalc artifact put/get/list/verify` and the `ArtifactStore` Python API persist validated records by SHA-256 and verify them on retrieval. The `qalc experiment ingest-artifacts` command verifies a saved multi-engine result and deposits currently supported QALC Core, Furqan diagnostics-summary and Superatom radial artifacts into that store, with an auditable ingestion report. Store v1 serializes cooperating local-process writers with advisory OS-level locks and keeps arrays in JSON; it is not a database transaction or distributed lock. General cross-engine converters, binary sidecars and arbitrary task-to-task artifact dataflow are not implemented; the supported QALC Core Hamiltonian-to-diagonalization DAG is a deliberately narrow exception.
+
+### Local research project workspace (3.0-F development)
+
+The branch adds a portable local workspace that keeps the original experiment result, an auditable ingestion report, and a content-addressed artifact store together. It is local-first and does not require an account or hosted service.
+
+```bash
+# Create a project directory.
+qalc project init --root research/my-project --id my-project --title "My computational physics study"
+
+# Run a joint-engine experiment and save its result plus supported artifacts.
+qalc project run --root research/my-project --config examples/multi_engine_experiment.json
+
+# Inspect saved experiments and verify every result, report and artifact hash.
+qalc project list --root research/my-project
+qalc project verify --root research/my-project
+
+# Run a dependency-aware DAG directly into the same project.
+qalc project run-workflow --root research/my-project --config examples/periodic_chain_dag_workflow.json
+qalc project list-workflows --root research/my-project
+```
+
+Existing experiment result JSON can also be added with `qalc project add-experiment --root ... --input ...`. Dependency-aware workflow runs can be saved with `qalc project run-workflow --root ... --config ...` or imported with `qalc project add-workflow --root ... --input ...`; inspect them with `qalc project list-workflows`. Workflow outputs, including producer and analysis artifacts, are preserved in the same content-addressed store. Project verification checks canonical experiment and workflow results, their SHA-256 references, ingestion reports, workflow task dependencies, exact producer-to-consumer artifact references, the underlying store and unindexed files. The versioned manifest schema accepts older v1 projects without a workflow list. The workspace serializes cooperating local writers with advisory OS-level file locks; it does not provide database-style multi-process transactions, remote synchronization, collaboration permissions, or a graphical interface yet. See [the project and artifact architecture](docs/SCIENTIFIC_ARTIFACTS.md).
+
+### QALC Core scientific-output pipeline (3.0-C development)
+
+The integration branch now supports a tested first pipeline for periodic-chain calculations. It extracts the native final wavefunction, reconstructs the Hamiltonian from the hash-verified run configuration, and diagonalizes that Hamiltonian into spectrum and eigenpair artifacts:
+
+```bash
+qalc artifact extract-qalc-core-wavefunction --input outputs/core-run.json --output artifacts/state.json
+qalc artifact extract-qalc-core-hamiltonian --input outputs/core-run.json --output artifacts/H.json
+qalc artifact diagonalize --input artifacts/H.json --spectrum-output artifacts/spectrum.json --eigensystem-output artifacts/eigenpairs.json
+```
+
+The diagonalization path checks the eigenpair and orthogonality residuals and rejects overlap matrices/generalized eigenproblems. These extractors intentionally support `periodic_chain` only until the cluster and projected-surface basis orderings are fully documented and tested. Experiment ingestion stores all five supported QALC Core artifacts (validation report, final state, Hamiltonian, spectrum and eigensystem), Furqan PDE diagnostics summaries, and Superatom radial artifacts where available.
+
+### Dependency-aware typed-artifact workflows (QALC 3.0-E development)
+
+A separate `qalc.workflow` v1 manifest supports an initial directed acyclic workflow: an engine task publishes validated artifacts, and a downstream analysis task consumes a declared artifact reference only after its producer succeeds.
+
+```bash
+qalc workflow run \
+  --config examples/periodic_chain_dag_workflow.json \
+  --output outputs/periodic-chain-dag.json
+```
+
+The example runs QALC Core, extracts its explicitly reconstructed periodic-chain Hamiltonian, then executes a dependent `diagonalize_hermitian` analysis node to produce spectrum and eigensystem artifacts. Ready tasks execute concurrently within bounded worker limits, except Furqan tasks which wait for the shared process-wide execution slot; dependent tasks are skipped when their prerequisites fail. The workflow result records task dependencies, the source artifact ID/hash, output artifacts, residual checks and manifest provenance.
+
+The first DAG release supports one downstream analysis operation and one declared input type: `qalc.hamiltonian.matrix`. It does not yet support arbitrary engine-to-engine conversion, generalized eigenproblems, chained analysis nodes, checkpoint/resume or distributed scheduling. The original `qalc.experiment` v1 contract remains unchanged for independent experiments. See [the dependency-aware workflow schema](docs/schemas/qalc-workflow-v1.schema.json) and [result schema](docs/schemas/qalc-workflow-run-result-v1.schema.json).
 
 ## What is included
 
@@ -49,7 +151,9 @@ The 2.0 interoperability work is under active development on `main`; the release
 - `spinful.py` — Rashba, Kane–Mele, Haldane-type terms, symmetry checks, and spin-Bott diagnostics.
 - `clusters.py`, `stage6_sweep.py` — idealized Mackay icosahedra, Peierls-field model, and finite-cluster sweep.
 - `surface_topology.py`, `stage6_surface_sweep.py` — outer-surface triangulation and a discrete spinor-line-bundle Chern calculation.
-- `qalc_cli.py` — command-line simulation plus `.qalc` import, inspection, H/S matrix export, and stored/new-k model evaluation.
+- `qalc_cli.py` — command-line simulation plus `.qalc` import, inspection, H/S matrix export, stored/new-k evaluation, and a QALC 3.0 engine registry/dispatch preview.
+- `qalc_engines/` — QALC 3.0 engine registry, native-preserving adapters and bounded concurrent multi-engine experiment runner.
+- `examples/multi_engine_experiment.json` — runnable QALC Core + Superatom experiment manifest.
 - `main_api.py` — local FastAPI endpoints (`/health`, `/simulate`).
 - `stage7_figures.py` — generation of the four consolidated figures.
 - `stage11_statistical_audit.py` — auditable Stage 11 post-processing of disorder ensembles, finite-size crossings, uncertainty CSVs/JSON, and figures.

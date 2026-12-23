@@ -1,0 +1,63 @@
+name: QALC 3 unified-engine integration
+
+on:
+  push:
+    branches:
+      - qalc-3.0.0/unified-engines
+  pull_request:
+    branches:
+      - main
+      - qalc-3.0.0/unified-engines
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qalc-3-unified-engines-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+    defaults:
+      run:
+        working-directory: QALC-1.0.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install QALC and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[superatom]"
+          python -m pip install pytest
+      - name: Compile the integrated engine
+        run: |
+          python -m py_compile qalc_engines/furqan/engine.py qalc_engines/furqan_adapter.py
+          python -m py_compile qalc_engines/registry.py qalc_engines/runner.py qalc_cli.py
+      - name: Test Furqan, Superatom, and common engine contracts
+        env:
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+        run: |
+          python -m pytest -q test_furqan_numerics.py test_furqan_integration.py test_superatom_integration.py test_superatom_toolkit.py
+      - name: Check engine discovery and bounded CLI entry point
+        run: |
+          qalc engines --json
+          qalc engine info furqan --json
+          qalc engine run furqan --config examples/furqan_navier_stokes.json --output /tmp/furqan-ci.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          result = json.loads(Path("/tmp/furqan-ci.json").read_text(encoding="utf-8"))
+          assert result["engine"]["id"] == "furqan"
+          assert result["native_result"]["schema"] == "furqan.experiment-report"
+          assert result["native_result"]["report"]["completed"] is True
+          PY

@@ -45,6 +45,11 @@ import test_kwant_live
 import test_real_wannier90
 import test_pythtb_live
 import test_cli
+import test_superatom_integration
+import test_scientific_artifacts
+import test_artifact_store
+import test_experiment_ingestion
+import test_project_workspace
 import test_stage14_audit
 import test_stage15_audit
 import test_stage16_disorder_finite_size
@@ -283,6 +288,19 @@ def _build_unified_suite() -> unittest.TestSuite:
             suite.addTests(unittest.defaultTestLoader.loadTestsFromTestCase(Stage7FigureTests))
         else:
             suite.addTests(unittest.defaultTestLoader.loadTestsFromModule(module))
+    suite.addTests(unittest.defaultTestLoader.loadTestsFromModule(test_superatom_integration))
+    for module in (
+        test_scientific_artifacts,
+        test_artifact_store,
+        test_experiment_ingestion,
+        test_project_workspace,
+    ):
+        suite.addTests(unittest.defaultTestLoader.loadTestsFromModule(module))
+    from qalc_engines import superatom_dependencies_available
+    if superatom_dependencies_available():
+        import test_superatom_toolkit
+
+        suite.addTests(unittest.defaultTestLoader.loadTestsFromModule(test_superatom_toolkit))
     return suite
 
 
