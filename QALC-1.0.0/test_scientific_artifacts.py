@@ -22,6 +22,7 @@ from qalc_engines.artifacts import (
     artifact_sha256,
     create_artifact,
     extract_superatom_radial_eigensystem,
+    extract_furqan_pde_run_diagnostics,
     extract_qalc_core_validation_report,
     extract_qalc_core_wavefunction_state,
     extract_qalc_core_hamiltonian_matrix,
@@ -988,11 +989,75 @@ class ScientificArtifactTests(unittest.TestCase):
         with self.assertRaisesRegex(ArtifactValidationError, "explicitly Hermitian"):
             diagonalize_hermitian_hamiltonian_artifact(non_hermitian)
 
+    def test_furqan_pde_diagnostics_extractor_preserves_hashes_and_native_summary(self):
+        configuration = {
+            "solver_name": "reaction_diffusion",
+            "params": {"nx": 16, "ny": 16},
+            "total_time": 0.001,
+            "target_dt": 0.0001,
+            "max_steps": 100,
+        }
+        result = run_engine("furqan", configuration)
+        self.assertEqual(result["execution_status"], "succeeded")
+        artifact = extract_furqan_pde_run_diagnostics(result)
+        self.assertEqual(artifact["artifact_type"], "furqan.pde-run-diagnostics")
+        self.assertEqual(artifact["producer"]["engine_id"], "furqan")
+        self.assertEqual(
+            artifact["payload"]["final_state_summary"],
+            result["native_result"]["report"]["final_state_summary"],
+        )
+        self.assertEqual(
+            artifact["payload"]["stability_log"],
+            result["native_result"]["report"]["stability_log"],
+        )
+        self.assertEqual(
+            artifact["provenance"]["source_config_sha256"],
+            result["provenance"]["configuration_sha256"],
+        )
+        self.assertEqual(
+            artifact["provenance"]["source_result_sha256"],
+            hashlib.sha256(
+                json.dumps(result, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
+            ).hexdigest(),
+        )
+        self.assertFalse(
+            artifact["scientific_context"]["validation"][
+                "numerical_results_automatically_certified"
+            ]
+        )
+        self.assertEqual(validate_artifact(artifact), artifact)
+
+        tampered = copy.deepcopy(result)
+        tampered["provenance"]["input_configuration"]["params"]["nx"] = 32
+        with self.assertRaisesRegex(ArtifactValidationError, "fingerprint"):
+            extract_furqan_pde_run_diagnostics(tampered)
+
+    def test_furqan_diagnostics_artifact_rejects_inconsistent_execution_and_logs(self):
+        configuration = {
+            "solver_name": "reaction_diffusion",
+            "params": {"nx": 16, "ny": 16},
+            "total_time": 0.001,
+            "target_dt": 0.0001,
+            "max_steps": 100,
+        }
+        artifact = extract_furqan_pde_run_diagnostics(run_engine("furqan", configuration))
+
+        bad_status = copy.deepcopy(artifact)
+        bad_status["payload"]["execution_status"] = "halted"
+        with self.assertRaisesRegex(ArtifactValidationError, "execution_status"):
+            validate_artifact(bad_status)
+
+        bad_log = copy.deepcopy(artifact)
+        bad_log["payload"]["stability_log"][0]["action"] = "certified"
+        with self.assertRaisesRegex(ArtifactValidationError, "action"):
+            validate_artifact(bad_log)
+
     def test_supported_type_registry_is_explicit(self):
-        self.assertEqual(len(ARTIFACT_TYPES), 7)
+        self.assertEqual(len(ARTIFACT_TYPES), 8)
         self.assertIn("qalc.hamiltonian.matrix", ARTIFACT_TYPES)
         self.assertIn("qalc.wavefunction-state", ARTIFACT_TYPES)
         self.assertIn("superatom.radial-eigensystem", ARTIFACT_TYPES)
+        self.assertIn("furqan.pde-run-diagnostics", ARTIFACT_TYPES)
 
     def test_published_json_schema_matches_python_type_registry_and_utc_contract(self):
         schema_path = Path(__file__).resolve().parent / "docs" / "schemas" / "qalc-scientific-artifact-v1.schema.json"
