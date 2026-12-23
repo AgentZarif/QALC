@@ -1052,6 +1052,16 @@ class ScientificArtifactTests(unittest.TestCase):
         with self.assertRaisesRegex(ArtifactValidationError, "action"):
             validate_artifact(bad_log)
 
+        unhashable_action = copy.deepcopy(artifact)
+        unhashable_action["payload"]["stability_log"][0]["action"] = ["accept"]
+        with self.assertRaisesRegex(ArtifactValidationError, "action"):
+            validate_artifact(unhashable_action)
+
+        wrong_producer = copy.deepcopy(artifact)
+        wrong_producer["producer"]["engine_id"] = "qalc-core"
+        with self.assertRaisesRegex(ArtifactValidationError, "producer.engine_id"):
+            validate_artifact(wrong_producer)
+
     def test_supported_type_registry_is_explicit(self):
         self.assertEqual(len(ARTIFACT_TYPES), 8)
         self.assertIn("qalc.hamiltonian.matrix", ARTIFACT_TYPES)
@@ -1075,6 +1085,15 @@ class ScientificArtifactTests(unittest.TestCase):
         self.assertIn(
             "furqan.pde-run-diagnostics",
             schema["properties"]["artifact_type"]["enum"],
+        )
+        furqan_rule = next(
+            rule for rule in schema["allOf"]
+            if rule.get("if", {}).get("properties", {}).get("artifact_type", {}).get("const")
+            == "furqan.pde-run-diagnostics"
+        )
+        self.assertEqual(
+            furqan_rule["then"]["properties"]["producer"]["properties"]["engine_id"]["const"],
+            "furqan",
         )
         furqan_payload = schema["$defs"]["furqanDiagnosticsPayload"]
         self.assertEqual(furqan_payload["properties"]["stability_log"]["maxItems"], 50)
