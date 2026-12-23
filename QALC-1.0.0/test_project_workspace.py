@@ -604,6 +604,53 @@ class ProjectWorkspaceTests(unittest.TestCase):
         superatom_dependencies_available(),
         "install qalc[superatom] to test Superatom workflow project persistence",
     )
+    def test_project_persists_and_verifies_furqan_diagnostics_artifact(self):
+        request = {
+            "schema": "qalc.workflow",
+            "schema_version": 1,
+            "workflow": {
+                "id": "furqan-project-diagnostics",
+                "title": "Furqan diagnostics project persistence",
+            },
+            "execution": {"max_workers": 1},
+            "tasks": [{
+                "id": "furqan-gray-scott",
+                "kind": "engine",
+                "engine": "furqan",
+                "config": {
+                    "solver_name": "reaction_diffusion",
+                    "params": {"nx": 16, "ny": 16},
+                    "total_time": 0.001,
+                    "target_dt": 0.0001,
+                    "max_steps": 100,
+                },
+            }],
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            workspace = ProjectWorkspace.create(
+                Path(directory) / "project",
+                project_id="furqan-project-diagnostics",
+                title="Furqan diagnostics project",
+            )
+            result = run_research_workflow(request)
+            self.assertEqual(result["status"], "succeeded", result)
+            task = result["tasks"][0]
+            self.assertEqual(
+                [item["artifact_type"] for item in task["artifacts"]],
+                ["furqan.pde-run-diagnostics"],
+            )
+
+            addition = workspace.add_workflow_result(result)
+            self.assertEqual(addition["workflow_status"], "succeeded")
+            self.assertEqual(addition["artifact_count"], 1)
+            stored = workspace.store.list()
+            self.assertEqual(len(stored), 1)
+            self.assertEqual(stored[0]["artifact_type"], "furqan.pde-run-diagnostics")
+            audit = workspace.verify()
+            self.assertEqual(audit["status"], "valid", audit)
+            self.assertEqual(audit["verified_workflow_count"], 1)
+            self.assertEqual(audit["artifact_reference_count"], 1)
+
     def test_project_verifies_superatom_engine_normalized_configuration(self):
         configuration = {
             "schema_version": 1,
