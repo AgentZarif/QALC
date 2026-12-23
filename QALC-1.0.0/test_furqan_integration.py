@@ -229,6 +229,11 @@ class FurqanWorkflowConcurrencyTests(unittest.TestCase):
             ["succeeded", "succeeded"],
         )
         self.assertEqual(maximum_active_runs, 1)
+        for task in result["tasks"]:
+            self.assertEqual(
+                [item["artifact_type"] for item in task["artifacts"]],
+                ["furqan.pde-run-diagnostics"],
+            )
 
     def test_independent_experiment_serializes_multiple_furqan_tasks(self) -> None:
         tasks = [
