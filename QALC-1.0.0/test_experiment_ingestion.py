@@ -334,6 +334,37 @@ class ExperimentArtifactIngestionTests(unittest.TestCase):
             self.assertEqual(core["status"], "source_task_failed")
             self.assertEqual(core["skipped"][0]["message"], "simulated source failure")
 
+    def test_ingests_typed_furqan_diagnostics_from_a_real_engine_task(self) -> None:
+        request = {
+            "schema": "qalc.experiment",
+            "schema_version": 1,
+            "experiment": {"id": "furqan-ingestion", "title": "Furqan diagnostics ingestion"},
+            "execution": {"max_workers": 1},
+            "tasks": [{
+                "id": "furqan-gray-scott",
+                "engine": "furqan",
+                "config": {
+                    "solver_name": "reaction_diffusion",
+                    "params": {"nx": 16, "ny": 16},
+                    "total_time": 0.001,
+                    "target_dt": 0.0001,
+                    "max_steps": 100,
+                },
+            }],
+        }
+        result = run_experiment(request)
+        self.assertEqual(result["status"], "succeeded", result)
+        with tempfile.TemporaryDirectory() as directory:
+            store = ArtifactStore(directory)
+            report = ingest_experiment_artifacts(result, store)
+            self.assertEqual(report["status"], "ingested", report)
+            self.assertEqual(report["summary"]["artifact_count"], 1)
+            self.assertEqual(
+                report["artifacts"][0]["artifact_type"],
+                "furqan.pde-run-diagnostics",
+            )
+            self.assertEqual(store.verify()["status"], "valid")
+
     def test_ingestion_report_schema_matches_python_contract(self):
         schema_path = (
             Path(__file__).resolve().parent
