@@ -15,6 +15,39 @@ QALC_ENGINE_RESULT_SCHEMA_VERSION = 1
 SUPERATOM_UPSTREAM_REPOSITORY = "https://github.com/AgentZarif/superatom-paper-research"
 SUPERATOM_UPSTREAM_COMMIT = "932e7433a593336c39f877d2f19c5cc9b5536728"
 
+_SUPPORTED_OPERATIONS = {
+    "residual",
+    "zero_modes",
+    "spectrum",
+    "fd_spectrum",
+    "fd_eigensystem",
+    "convergence",
+    "compare",
+    "stability",
+    "contour_count",
+}
+
+
+def _assert_strict_json_shape(value: Any, label: str = "configuration") -> None:
+    """Reject Python-only values before preflight or optional-runtime checks."""
+    if isinstance(value, Mapping):
+        for key, child in value.items():
+            if not isinstance(key, str):
+                raise EngineError(f"Superatom {label} object keys must be strings.")
+            _assert_strict_json_shape(child, f"{label}.{key}")
+    elif isinstance(value, list):
+        for index, child in enumerate(value):
+            _assert_strict_json_shape(child, f"{label}[{index}]")
+    elif value is None or isinstance(value, (str, bool, int)):
+        return
+    elif isinstance(value, float) and math.isfinite(value):
+        return
+    else:
+        raise EngineError(
+            f"Superatom {label} contains a non-JSON value or non-finite number."
+        )
+
+
 SUPERATOM_RESOURCE_POLICY = {
     "max_calculations": 8,
     "max_angular_momentum_j": 100.5,
@@ -114,6 +147,7 @@ def validate_superatom_workload(config: Mapping[str, Any]) -> dict[str, Any]:
     """
     if not isinstance(config, Mapping):
         raise EngineError("Superatom configuration must be a JSON object.")
+    _assert_strict_json_shape(config)
     model = config.get("model")
     if not isinstance(model, Mapping):
         raise EngineError("Superatom model must be a JSON object.")
@@ -135,17 +169,24 @@ def validate_superatom_workload(config: Mapping[str, Any]) -> dict[str, Any]:
             raise EngineError(f"Superatom {label} must be a JSON object.")
         operation = raw.get("operation")
         parameters = raw.get("parameters")
-        if not isinstance(operation, str) or not isinstance(parameters, Mapping):
-            # The upstream configuration validator will give the detailed
-            # schema error; do not attempt to estimate malformed data.
-            continue
+        if not isinstance(operation, str) or operation not in _SUPPORTED_OPERATIONS:
+            raise EngineError(
+                f"Superatom {label}.operation must be one of the supported operations: "
+                f"{', '.join(sorted(_SUPPORTED_OPERATIONS))}."
+            )
+        if not isinstance(parameters, Mapping):
+            raise EngineError(f"Superatom {label}.parameters must be a JSON object.")
         p = parameters
         overrides = raw.get("model_overrides", {})
         if not isinstance(overrides, Mapping):
             raise EngineError(f"Superatom {label}.model_overrides must be a JSON object.")
+        unknown_overrides = sorted(set(overrides) - {"A", "B", "M"})
+        if unknown_overrides:
+            raise EngineError(
+                f"Superatom {label}.model_overrides contains unsupported fields: "
+                f"{', '.join(unknown_overrides)}."
+            )
         for model_name, override in overrides.items():
-            if model_name not in {"A", "B", "M"}:
-                continue
             if isinstance(override, bool) or not isinstance(override, (int, float)):
                 raise EngineError(
                     f"Superatom {label}.model_overrides.{model_name} must be a JSON number."
