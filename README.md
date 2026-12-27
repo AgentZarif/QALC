@@ -25,6 +25,10 @@ Start with the detailed [QALC 1.0.0 README](QALC-1.0.0/README.md), [scientific s
 
 The release directory contains setup instructions, tests, reference calculations, validation records, and instructions for reproducing selected sweeps. Use the documented Python version and commands in the release README. Optional integration paths have their own dependencies and validation notes.
 
+## Contributing
+
+Contributions are welcome, especially improvements to numerical validation, reproducibility, documentation, and scientific correctness. Please read the [contribution guidelines](QALC-1.0.0/CONTRIBUTING.md) before opening a pull request; they describe the conventions and validation evidence expected for changes to research code.
+
 ## Authorship and citation
 
 This independent project is maintained by **Hasanul H. Zarif**. The versioned release retains its contributor attribution in its own CITATION.cff. The top-level CITATION.cff identifies the project maintainer and the contributor group for repository-level citation.
